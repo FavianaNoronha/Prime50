@@ -3,6 +3,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowLeft, CalendarHeart, CassetteTape, FolderHeart, HandHeart, Landmark, Mic, PhoneCall, Pill, ShieldAlert, Siren } from "lucide-react";
 import type { MedView } from "@/lib/meds";
+import { slotsOf } from "@/lib/reminder-times";
+import { PhoneReminders } from "./NativeApp";
 import { fmtDayLong, fmtTime } from "@/lib/format";
 import { Avatar } from "./bits";
 import { ChaiRadio, type ChaiProps } from "./ChaiRadio";
@@ -43,7 +45,7 @@ export function SeniorHome(p: SeniorProps) {
     return (
       <div className="mx-auto max-w-2xl px-4 py-5">
         <a href="#home" className="btn btn-quiet mb-5 w-full !justify-start text-[22px]"><ArrowLeft size={28} aria-hidden /> Back</a>
-        {view === "medicines" && <><h1 className="mb-4 text-[32px] font-bold leading-tight">Today&rsquo;s medicines</h1><MedList meds={p.meds} big /></>}
+        {view === "medicines" && <><h1 className="mb-4 text-[32px] font-bold leading-tight">Today&rsquo;s medicines</h1><MedList meds={p.meds} big /><PhoneReminders slots={slotsOf(p.meds)} /></>}
         {view === "scam" && <><h1 className="mb-2 text-[32px] font-bold leading-tight">Is this call or message real?</h1><p className="mb-5">Tell us what they said. Do not pay or share any code while you wait.</p><ScamForm parentId={p.parentId} /></>}
         {view === "yaadein" && <><h1 className="mb-4 text-[32px] font-bold leading-tight">Yaadein, your voice postcard</h1><YaadeinRecorder parentId={p.parentId} {...p.yaadein} /></>}
         {view === "visit" && (

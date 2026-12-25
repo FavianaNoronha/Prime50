@@ -117,17 +117,41 @@ While the app runs, it checks job requests, missed chai, missed medicines and do
 - ₹150 travel pay and ₹150 for an extra hour to the companion, and $3 as the overseas price of the credit and of an extra hour (`src/lib/booking-rules.ts`).
 - Browser voice input does not support Konkani or Tulu, so those speakers type or use another language. Some browsers send speech to their own online service.
 
-## Before real families use it
+## Put it online
 
-1. Set `NEXT_PUBLIC_DEMO_MODE="false"`. While it is on, anyone can sign in as a demo person.
-2. Move to PostgreSQL: set `provider = "postgresql"` in `prisma/schema.prisma` and a new `DATABASE_URL`.
-3. Set a long random `JWT_SECRET` and the real `APP_URL`.
-4. Keep uploads in private cloud storage. `src/lib/storage.ts` writes to the local disk, which many hosts wipe.
-5. Take a paid Open-Meteo plan, or set `WEATHER="off"`. Its free service is for non-commercial use.
-6. Back up `FILE_KEY` somewhere safe. Without it, stored documents cannot be opened again.
-7. Get legal advice on health data and consent under India's DPDP Act, and medical advice on the Voice Wellness wording.
+GitHub stores this code but does not run it. `render.yaml` describes everything a host needs on Render: the app, a PostgreSQL database and a private disk for encrypted documents. It has been checked as a file, but not yet used on Render.
 
-GitHub stores this code but does not run it. It needs a host that runs Node.js and a database.
+1. Make the GitHub repository private.
+2. On Render choose New, then Blueprint, and pick the repository. Fill in the address and contact details it asks for.
+3. Copy `FILE_KEY` from Render to somewhere safe. Without it, stored documents cannot be opened again.
+4. In Render's shell run `npm run live:admin -- you@your-domain "Your Name"`. It prints a link, valid once, to choose the first admin password.
+5. Add the keys below as each account is ready: Resend for password emails, WhatsApp, Razorpay.
+
+The live site refuses to start in demo mode, or with weak secrets, no https address or no permanent disk. Its log lists what is not connected yet. **Until WhatsApp and `OPS_WHATSAPP` are set, an SOS only shows on the desk's screen, so someone must be watching it.** It does not call 112.
+
+After a change to `prisma/schema.prisma`, run `npm run live:migration -- short_name`, read the file it writes, and commit it.
+
+Before the first real family: get legal advice on the privacy and terms pages and on health data under India's DPDP Act, and medical advice on the Voice Wellness wording.
+
+### Contact details
+
+`NEXT_PUBLIC_CONTACT_EMAIL`, `NEXT_PUBLIC_CAREERS_EMAIL`, `NEXT_PUBLIC_CONTACT_PHONE`, `NEXT_PUBLIC_CONTACT_ADDRESS` and `NEXT_PUBLIC_COMPANY_NAME` fill the Contact, Careers, Privacy and Terms pages. Until they are set, the pages say so and point to the form. Build again after changing them. Messages and applications are under Messages for an admin.
+
+## Phone apps
+
+`android/` and `ios/` are Capacitor projects that show the live site, so there is one app to maintain. On top of the website they add daily medicine reminders that ring without internet, the phone's own voice, the phone's document viewer and an offline page.
+
+**Neither app has been built or run on a phone yet.** Tests run the pages against Capacitor's real Android bridge script with a stand-in for the phone. Android needs Android Studio. The iPhone app needs Xcode on a Mac.
+
+1. Put the site online first. Then run `PRIME50_APP_URL=https://your-domain npm run app:sync`.
+2. `npm run app:android` or `npm run app:ios` opens the project, ready to run on a phone.
+3. `in.prime50.app` in `capacitor.config.ts` and both projects is the app's permanent name. Change it before the first upload or never.
+
+Check on real phones: UPI apps opening from the payment page, camera and file uploads, voice notes, location, reminders, and printing, which opens the browser.
+
+Known risks: Apple can refuse an app that is only a website in a wrapper (guideline 4.2), and Capacitor describes loading a live address (`server.url`) as not intended for production. Both stores expect a health app to come from a registered organisation. Alerts from the server to a closed app (push) are not built; they need Firebase and Apple accounts. WhatsApp carries those alerts.
+
+Without any store, Android's Chrome offers Install app and iPhone's Safari offers Add to Home Screen on the live site.
 
 ## Checks
 

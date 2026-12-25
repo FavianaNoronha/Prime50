@@ -27,7 +27,7 @@ export function TopBar({ user, initialMode }: { user: { name: string; role: Role
   const nav = user ? (path.startsWith("/dashboard/shared") ? SHARED : NAV[user.role] ?? []) : PUBLIC;
   const active = (href: string) => (["/", "/dashboard", "/admin", "/companion"].includes(href) ? path === href : path.startsWith(href));
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-white">
+    <header className="sticky top-0 z-40 border-b border-line bg-white pt-[var(--safe-top)]">
       <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2">
         <Link href={user ? homeHref[user.role] : "/"} className="display text-[1.55rem] text-teal">{BRAND}</Link>
         <div className="ml-auto flex items-center gap-2">

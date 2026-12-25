@@ -1,4 +1,5 @@
 "use client";
+import { hush } from "./useVoice";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Ctor, Recognition } from "./useVoice";
 
@@ -56,7 +57,7 @@ export function useRecorder(speechLang: string) {
   const start = useCallback(async () => {
     setError("");
     reset();
-    window.speechSynthesis?.cancel();
+    hush();
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") return setError("This phone cannot record here. Please write it instead.");
     let stream: MediaStream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { return setError("The microphone is blocked. Allow it in your browser settings, or write it instead."); }

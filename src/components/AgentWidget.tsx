@@ -9,7 +9,7 @@ import { ratingText } from "@/lib/review-rules";
 import { MedList } from "./MedList";
 import { ScamResult } from "./ScamResult";
 import { startMeter } from "./useRecorder";
-import { VOICE_LANGS, speak, useVoice } from "./useVoice";
+import { VOICE_LANGS, hush, speak, useVoice } from "./useVoice";
 
 const EVENT = "p50:agent";
 /** Opens the assistant from anywhere. Pass true to start listening straight away. */
@@ -84,7 +84,7 @@ export function AgentWidget({ parentId, parentName, isMember, measure }: { paren
 
   const whose = isMember ? "my" : `${parentName}'s`;
   const ideas = [isMember ? "Book a doctor visit tomorrow at 10 AM" : `Book a doctor visit for ${parentName} tomorrow at 10 AM`, `What are ${whose} medicines today?`, "What changed at the last doctor visit?", "Is this call a scam?"];
-  const close = () => { voice.stop(); window.speechSynthesis?.cancel(); ref.current?.close(); };
+  const close = () => { voice.stop(); hush(); ref.current?.close(); };
 
   return (
     <>
@@ -98,7 +98,7 @@ export function AgentWidget({ parentId, parentName, isMember, measure }: { paren
             <select aria-label="Speaking language" className="field ml-auto !w-auto !min-w-0 !px-2" value={lang} onChange={(e) => setLang(e.target.value)}>
               {VOICE_LANGS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
-            <button type="button" className="btn btn-quiet !px-3" aria-pressed={aloud} aria-label={aloud ? "Stop reading replies aloud" : "Read replies aloud"} onClick={() => { if (aloud) window.speechSynthesis?.cancel(); setAloud(!aloud); }}>{aloud ? <Volume2 size={20} aria-hidden /> : <VolumeX size={20} aria-hidden />}</button>
+            <button type="button" className="btn btn-quiet !px-3" aria-pressed={aloud} aria-label={aloud ? "Stop reading replies aloud" : "Read replies aloud"} onClick={() => { if (aloud) hush(); setAloud(!aloud); }}>{aloud ? <Volume2 size={20} aria-hidden /> : <VolumeX size={20} aria-hidden />}</button>
             <button type="button" className="btn btn-quiet !px-3" aria-label="Close helper" onClick={close}><X size={20} aria-hidden /></button>
           </div>
 

@@ -5,7 +5,7 @@ import { Coffee, Radio, Square } from "lucide-react";
 import { fmtTime } from "@/lib/format";
 import { sendOrKeep } from "@/lib/outbox";
 import { call } from "@/lib/client";
-import { speak } from "./useVoice";
+import { hush, speak } from "./useVoice";
 
 export interface ChaiProps {
   parentId: string;
@@ -25,7 +25,7 @@ export function ChaiRadio({ parentId, done, lines, weather, note }: ChaiProps) {
   const audio = useRef<HTMLAudioElement>(null);
   const on = useRef(false); // stopping the voice also fires its "finished" event
   useEffect(() => { if (done) setTap(done); }, [done]);
-  useEffect(() => () => { window.speechSynthesis?.cancel(); }, []);
+  useEffect(() => () => { hush(); }, []);
 
   const send = async (mood?: string) => {
     const before = tap;
@@ -36,7 +36,7 @@ export function ChaiRadio({ parentId, done, lines, weather, note }: ChaiProps) {
     } catch (e) { setTap(before); setError((e as Error).message); }
   };
   const heard = () => { if (note) void call(`/api/yaadein/replies/${note.id}/heard`, "PATCH").catch(() => {}); };
-  const stop = () => { on.current = false; window.speechSynthesis?.cancel(); audio.current?.pause(); setPlaying(false); };
+  const stop = () => { on.current = false; hush(); audio.current?.pause(); setPlaying(false); };
   const play = () => {
     setPlaying(true);
     on.current = true;

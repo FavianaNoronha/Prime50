@@ -1,4 +1,5 @@
 "use client";
+import { hushInApp, inApp, speakInApp } from "@/lib/native";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 // Minimal typing for the browser speech API, which TypeScript does not ship.
@@ -26,14 +27,14 @@ export function useVoice(lang: string, onFinal: (text: string) => void) {
   useEffect(() => {
     const w = window as unknown as { SpeechRecognition?: Ctor; webkitSpeechRecognition?: Ctor };
     setSupported(!!(w.SpeechRecognition ?? w.webkitSpeechRecognition));
-    return () => { rec.current?.abort(); window.speechSynthesis?.cancel(); };
+    return () => { rec.current?.abort(); hush(); };
   }, []);
 
   const start = useCallback(() => {
     const w = window as unknown as { SpeechRecognition?: Ctor; webkitSpeechRecognition?: Ctor };
     const C = w.SpeechRecognition ?? w.webkitSpeechRecognition;
     if (!C) return setError("This browser cannot listen. Please type instead.");
-    window.speechSynthesis?.cancel();
+    hush();
     const r = new C();
     let text = "";
     r.lang = lang;
@@ -55,14 +56,23 @@ export function useVoice(lang: string, onFinal: (text: string) => void) {
   return { supported, listening, heard, error, start, stop };
 }
 
+/** Stops whatever is being read aloud. */
+export function hush() {
+  if (typeof window === "undefined") return;
+  if (inApp()) hushInApp();
+  window.speechSynthesis?.cancel();
+}
+
 export function speak(text: string, lang = "en-IN", then?: () => void) {
+  const easy = typeof document !== "undefined" && document.documentElement.dataset.uiMode === "senior";
+  const rate = easy ? 0.82 : 0.92, pitch = easy ? 0.95 : 1; // slower and a little lower in Easy Mode
+  if (typeof window !== "undefined" && inApp()) return void speakInApp(text, lang, rate, pitch, then);
   if (typeof window === "undefined" || !window.speechSynthesis) return then?.();
   window.speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
   u.lang = lang;
-  const easy = document.documentElement.dataset.uiMode === "senior";
-  u.rate = easy ? 0.82 : 0.92; // slower and a little lower in Easy Mode
-  u.pitch = easy ? 0.95 : 1;
+  u.rate = rate;
+  u.pitch = pitch;
   if (then) u.onend = () => then();
   window.speechSynthesis.speak(u);
 }

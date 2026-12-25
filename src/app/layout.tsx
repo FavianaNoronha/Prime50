@@ -9,6 +9,7 @@ import { DemoBar } from "@/components/DemoBar";
 import { ClickSound } from "@/components/ClickSound";
 import { Outbox } from "@/components/Outbox";
 import { SiteFooter } from "@/components/SiteFooter";
+import { NativeLinks } from "@/components/NativeApp";
 import { PwaRegister } from "@/components/PwaRegister";
 
 export const metadata: Metadata = {
@@ -17,7 +18,7 @@ export const metadata: Metadata = {
   applicationName: BRAND,
   appleWebApp: { capable: true, title: BRAND },
 };
-export const viewport: Viewport = { themeColor: "#0F6A5E", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#0F6A5E", width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const user = await getUser();
@@ -31,6 +32,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <Outbox />
         <main id="main" className="flex-1">{children}</main>
         <SiteFooter />
+        <NativeLinks />
         <PwaRegister />
         <ClickSound />
       </body>

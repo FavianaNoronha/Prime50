@@ -10,6 +10,9 @@
     "start": "next start",
     "build:live": "node scripts/live-schema.mjs && prisma generate --schema prisma/live/schema.prisma && next build",
     "start:live": "node scripts/check-live.mjs && prisma migrate deploy --schema prisma/live/schema.prisma && next start",
+    "app:sync": "cap sync",
+    "app:android": "cap open android",
+    "app:ios": "cap open ios",
     "live:admin": "tsx scripts/make-admin.ts",
     "live:migration": "node scripts/postgres.mjs migration",
     "test:live": "node scripts/postgres.mjs test",
@@ -25,6 +28,10 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
+    "@capacitor-community/text-to-speech": "^9.0.1",
+    "@capacitor/browser": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/local-notifications": "^9.0.1",
     "@fontsource-variable/jetbrains-mono": "^6.0.0",
     "@fontsource-variable/plus-jakarta-sans": "^6.0.0",
     "@fontsource/instrument-serif": "^6.0.0",
@@ -42,6 +49,9 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/cli": "^9.2.1",
+    "@capacitor/ios": "^9.2.1",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/leaflet": "^1.9.23",

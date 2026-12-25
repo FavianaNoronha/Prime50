@@ -28,6 +28,9 @@
    One attribute on <html> switches the whole app. Type grows through rem, spacing is held
    back on purpose so big text does not turn into endless scrolling. */
 :root {
+  /* Room for the notch and the home bar. Zero everywhere except phones that have them. */
+  --safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
   --tap: 44px;
   --edge: 1px solid var(--color-line);
 }
@@ -237,3 +240,5 @@ body {
   .doctor :is(dl, .doc-two) { grid-template-columns: 1fr; gap: 6px; }
   .doctor :is(th, td) { padding: 4px; font-size: 13px; }
 }
+
+body { padding-bottom: var(--safe-bottom); padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
