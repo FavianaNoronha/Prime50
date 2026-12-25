@@ -1,6 +1,8 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
+import type { CompanionTier } from "@prisma/client";
+import { TIERS, TIER_KEYS } from "@/lib/dispatch-rules";
 import { call } from "@/lib/client";
 import { ErrorNote } from "./bits";
 
@@ -23,6 +25,12 @@ export function AssignForm({ bookingId, options, current }: { bookingId: string;
       <ErrorNote>{error}</ErrorNote>
     </div>
   );
+}
+
+export function TierPick({ id, tier, name }: { id: string; tier: CompanionTier; name: string }) {
+  const router = useRouter();
+  const [error, setError] = useState("");
+  return <span className="max-w-full"><select aria-label={`Kind of work for ${name}`} className="field w-auto max-w-full" value={tier} onChange={async (e) => { setError(""); try { await call(`/api/admin/companions/${id}`, "PATCH", { tier: e.target.value }); router.refresh(); } catch (x) { setError((x as Error).message); } }}>{TIER_KEYS.map((t) => <option key={t} value={t}>{TIERS[t].name}</option>)}</select><ErrorNote>{error}</ErrorNote></span>;
 }
 
 /** Like JsonForm, but keeps the server's reply on screen. Used where it holds a one-time password. */

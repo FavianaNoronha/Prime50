@@ -1,6 +1,6 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
-import type { Payment } from "@prisma/client";
+import type { Payment, PaymentMethod } from "@prisma/client";
 import { HttpError } from "./api";
 import { BRAND } from "./catalog";
 
@@ -10,6 +10,9 @@ import { BRAND } from "./catalog";
 export const providerFor = (currency: string) => (currency === "INR" ? "RAZORPAY" : "STRIPE");
 export const isLive = (provider: string) =>
   provider === "RAZORPAY" ? !!(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET) : !!process.env.STRIPE_SECRET_KEY;
+
+/** Razorpay's word for how someone paid, in ours. */
+export const methodFrom = (m?: string | null): PaymentMethod | undefined => ({ upi: "UPI", card: "CARD", netbanking: "NETBANKING", wallet: "WALLET" } as Record<string, PaymentMethod>)[m ?? ""];
 
 export type CheckoutStart =
   | { mode: "sandbox" }

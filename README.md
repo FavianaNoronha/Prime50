@@ -25,6 +25,7 @@ Use the **Demo: view as** list at the top of the page to become any of these peo
 | `suresh` | Pays for himself | `/dashboard` |
 | `meera` | Member, 50+ Easy Mode | `/parent` |
 | `sharmila`, `savio` | Care companions | `/companion` |
+| `preethi` | Club host | `/companion` |
 | `admin` | Ops desk | `/admin` |
 | `hospital` | Hospital discharge desk | `/admin/hospital-intake` |
 | `hr` | Company HR | `/admin/corporate` |
@@ -32,10 +33,16 @@ Use the **Demo: view as** list at the top of the page to become any of these peo
 ## What is in it
 
 - **50+ Easy Mode**: warm paper, brass buttons, large type, one column. Soft button clicks can be switched off.
-- **Morning Chai & Radio**: a read-aloud bulletin and one button that tells the family all is well. If someone who usually checks in has not by 11:00 AM, ops is asked to call.
+- **Morning Chai & Radio**: a read-aloud bulletin and one button that tells the family all is well. If someone who usually checks in has not, they get a reminder at 11:05, ops is asked to call at 11:30 and the family is told at 11:45.
 - **Yaadein**: weekly voice postcards in six languages, with family replies.
 - **Sunday Fridge Gazette**: the week on one printed A4 sheet.
 - **Voice Wellness**: off until the member switches it on. It compares pace and pauses with that person's own last 90 days. It is not a medical test.
+- **Changing a visit**: the family sees the cost before cancelling. More than 4 hours ahead is free, 1 to 4 hours costs half, and later than that costs 75 to 100%. A medical emergency is always free. A visit can move once, free, until 2 hours before.
+- **If a companion does not come**: ops finds another, the visit is refunded and the family gets ₹250 credit.
+- **Live map**: the family sees the companion on the way. During the visit it needs the member's own consent. Only the latest position is kept, and it is wiped when the visit ends.
+- **Documents**: every paper in one place, encrypted on disk, with search, renewal reminders and a history. Ops sees only papers marked for emergencies.
+- **Two-way WhatsApp**: families and members send in papers and worrying messages. Medicines read from a paper wait for someone to approve them.
+- **Clubs**: limited places, a waiting list that fills itself, and one tap to move or cancel for rain.
 - **Reviews**: only after a finished visit. Low ratings go to ops for a call. "Do not match again" is never shown to the companion.
 - **Weak signal**: medicine ticks and chai check-ins made offline are kept on the phone and sent the same day. Health pages are never stored for offline use.
 
@@ -43,14 +50,45 @@ Use the **Demo: view as** list at the top of the page to become any of these peo
 
 | Part | Today | To make it real |
 | --- | --- | --- |
-| WhatsApp and SMS | Saved and shown in the app, never sent | Add a provider in `src/lib/notifications.ts` |
+| WhatsApp | Saved and shown in the app, never sent. A practice chat stands in for a phone | See "Connect WhatsApp" |
+| Voice calls and SMS | Recorded, **never placed** | Add a provider in `src/lib/notifications.ts` |
+| Reading photos of papers | Offline, only PDFs with real text can be read. Photos are filed for someone to check | Add `ANTHROPIC_API_KEY` |
+| Map | OpenStreetMap pictures | See "Connect Google Maps" |
+| Refunds | Listed for ops, who send them by hand | Send them from the payment provider's own dashboard |
 | Emergency SOS | Recorded for the ops desk, **no one is called** | Same as above, plus a staffed phone line |
-| Payments | Sandbox, no money moves | Add Razorpay or Stripe keys to `.env`, then test in their test mode |
+| Payments | Sandbox, no money moves. UPI, cards, net banking and wallets can be picked | See "Connect Razorpay" |
 | AI helper | Built-in offline assistant | Add `ANTHROPIC_API_KEY`, or `OPENAI_API_KEY` and `OPENAI_MODEL` |
 | English version of postcards told in other languages | Needs an AI key. Without one, the person can type a line in English | Same key as the AI helper |
 | Aadhaar and police checks | Ops staff tick them by hand | Connect a verification service |
 
-The live payment and AI connections are written but have not been tried with real keys.
+The live WhatsApp, Google Maps, payment and AI connections are written but have not been tried with real keys.
+
+## Connect the outside services
+
+All keys go in the `.env` file in this folder, which git ignores. Restart the app after changing it. Never put them in the code or in a chat.
+
+### Connect WhatsApp
+
+1. At https://developers.facebook.com, create a business app and add WhatsApp. Meta gives you a test number.
+2. Copy into `.env`: `WHATSAPP_TOKEN` (from a system user, so it does not run out), `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET` and `WHATSAPP_NUMBER`. Make up any long word for `WHATSAPP_VERIFY_TOKEN`.
+3. **Prime50 needs a public HTTPS address**, because Meta cannot reach `localhost`. Host the app first, and set `APP_URL` to that address.
+4. In Meta's WhatsApp settings, set the webhook to `https://YOUR-ADDRESS/api/whatsapp/webhook` with the same verify token, and subscribe to `messages`.
+5. Outside 24 hours from a person's last message, WhatsApp only allows approved templates. `.env.example` describes the one to create.
+6. In the app, open **WhatsApp**, choose **Connect my phone** and send the code. Phones that are not connected get a polite no.
+
+### Connect Google Maps
+
+In Google Cloud, switch on the Maps JavaScript API and create a key limited to your web address. Put it in `NEXT_PUBLIC_GOOGLE_MAPS_KEY`. Without it, the map uses OpenStreetMap.
+
+### Connect Razorpay
+
+1. In Razorpay's **test mode**, create keys and put them in `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`.
+2. Add a webhook to `https://YOUR-ADDRESS/api/payments/webhook` for `payment.captured`, and put its secret in `RAZORPAY_WEBHOOK_SECRET`.
+3. Switch on UPI, cards, net banking and wallets in your Razorpay account. Try each in test mode before using live keys.
+
+### Timed jobs
+
+While the app runs, it checks missed chai and document renewals every minute by itself. On a host that sleeps, set `TIMERS="off"` and have its scheduler call `/api/cron/chai-check` with the header `Authorization: Bearer CRON_SECRET`.
 
 ## Rules the code enforces
 
@@ -58,12 +96,16 @@ The live payment and AI connections are written but have not been tried with rea
 - A visit report changes medicines only after the companion checks the draft against the prescription.
 - One family cannot open another family's records or files.
 - A companion cannot be assigned before all three checks are done and ops approves them.
-- Aadhaar numbers are never stored.
+- A companion cannot have two visits within 60 minutes of each other, travel time included.
+- A paper sent by WhatsApp never changes the medicine list until someone approves it.
+- Messages that claim to come from Meta or Razorpay are ignored unless their signature is right.
+- Full Aadhaar numbers in typed text and messages are masked. A photo cannot be masked, so people are asked not to send one.
 
 ## Assumptions to check
 
 - Visits per plan: Essential 3 a month, Complete 8 a month, Recovery 12 in 30 days.
 - What each companion earns per visit (`src/lib/catalog.ts`).
+- ₹150 travel pay and ₹150 for an extra hour to the companion, and $3 as the overseas price of the credit and of an extra hour (`src/lib/booking-rules.ts`).
 - Browser voice input does not support Konkani or Tulu, so those speakers type or use another language. Some browsers send speech to their own online service.
 
 ## Before real families use it
@@ -73,7 +115,8 @@ The live payment and AI connections are written but have not been tried with rea
 3. Set a long random `JWT_SECRET` and the real `APP_URL`.
 4. Keep uploads in private cloud storage. `src/lib/storage.ts` writes to the local disk, which many hosts wipe.
 5. Take a paid Open-Meteo plan, or set `WEATHER="off"`. Its free service is for non-commercial use.
-6. Get legal advice on health data and consent under India's DPDP Act, and medical advice on the Voice Wellness wording.
+6. Back up `FILE_KEY` somewhere safe. Without it, stored documents cannot be opened again.
+7. Get legal advice on health data and consent under India's DPDP Act, and medical advice on the Voice Wellness wording.
 
 GitHub stores this code but does not run it. It needs a host that runs Node.js and a database.
 

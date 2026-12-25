@@ -178,6 +178,7 @@ body {
   body:has(.print-sheet) .print-sheet, body:has(.print-sheet) .print-sheet * { visibility: visible; }
   body:has(.print-sheet) { background: #fff !important; min-height: 0; }
   main:has(.print-sheet), main :has(> .print-sheet) { padding: 0 !important; margin: 0 !important; min-height: 0 !important; max-width: none !important; }
+  .gazette { zoom: var(--gz, 1); }
   .print-sheet { width: 100% !important; max-width: none !important; margin: 0 !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 @media print {

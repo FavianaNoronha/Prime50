@@ -32,14 +32,41 @@ enum PayerSegment {
   HOSPITAL_REFERRAL
 }
 
+// The six launch micro-zones, then three more towns where members already live.
 enum City {
-  GOA_PANJIM
-  GOA_MARGAO
-  GOA_MAPUSA
-  MANGALORE
+  HYD_GACHIBOWLI
+  HYD_KONDAPUR
+  MNG_CENTRAL
+  MNG_BC_ROAD
+  NORTH_GOA_PANJIM_PORVORIM
+  NORTH_GOA_MAPUSA
+  HYD_SECUNDERABAD
   UDUPI
-  HYDERABAD_WEST
-  HYDERABAD_CENTRAL
+  SOUTH_GOA_MARGAO
+}
+
+enum PaymentMethod {
+  UPI
+  CARD
+  NETBANKING
+  WALLET
+}
+
+// Lowest first. A higher tier may also do the work of a lower one.
+enum CompanionTier {
+  CLUB_HOST
+  CARE_COMPANION
+  LICENSED_NURSE
+}
+
+enum CancellationReason {
+  USER_EARLY
+  USER_LATE
+  USER_LAST_MIN
+  MEDICAL_EMERGENCY_WAIVER
+  COMPANION_NO_SHOW
+  PARENT_REFUSED_AT_DOOR
+  WEATHER_CLUB_CANCEL
 }
 
 enum BookingStatus {
@@ -76,13 +103,16 @@ enum SubscriptionStatus {
 }
 
 // UNPAID: checkout was started but not finished. PAY_LATER: due before the visit.
+// PAY_LATER_INVOICE: a plan member's card failed or visits ran out, so an urgent visit goes ahead and is paid after.
 enum PaymentStatus {
   UNPAID
   PAY_LATER
+  PAY_LATER_INVOICE
   PAID
   PLAN_CREDIT
   NOT_REQUIRED
   REFUND_DUE
+  REFUNDED
 }
 
 enum MedSlot {
@@ -129,6 +159,7 @@ model User {
   currency           String            @default("INR")
   corporateAccountId String?
   corporateAccount   CorporateAccount? @relation(fields: [corporateAccountId], references: [id])
+  goodwillCredit     Int               @default(0) // in the payer's currency, taken off the next paid visit
   createdAt          DateTime          @default(now())
 
   paidParents   ParentProfile[]     @relation("PayerParents")
@@ -139,6 +170,7 @@ model User {
   payments      Payment[]
   conversations AgentConversation[]
   rsvps         EventRsvp[]
+  whatsappLinks WhatsappLink[]
 }
 
 model ParentProfile {
@@ -169,19 +201,25 @@ model ParentProfile {
   voiceWellnessOptIn     Boolean   @default(false)
   voiceWellnessBy        String?
   voiceWellnessAt        DateTime?
+  liveLocationBy         String? // who agreed that the family may see the member on the map during a visit
+  liveLocationAt         DateTime?
   createdAt              DateTime  @default(now())
 
-  bookings     Booking[]
-  medications  Medication[]
-  vitals       VitalLog[]
-  vaultDocs    EmergencyVaultDoc[]
-  scamChecks   ScamCheckRequest[]
-  sosAlerts    SosAlert[]
-  reviews      VisitReview[]
-  preferences  CompanionPreference[]
-  postcards    MemoryPostcard[]
-  chaiCheckIns ChaiCheckIn[]
-  voiceLogs    VoiceWellnessLog[]
+  bookings      Booking[]
+  medications   Medication[]
+  vitals        VitalLog[]
+  vaultDocs     EmergencyVaultDoc[]
+  scamChecks    ScamCheckRequest[]
+  sosAlerts     SosAlert[]
+  reviews       VisitReview[]
+  preferences   CompanionPreference[]
+  postcards     MemoryPostcard[]
+  chaiCheckIns  ChaiCheckIn[]
+  voiceLogs     VoiceWellnessLog[]
+  docEvents     DocEvent[]
+  chaiSteps     ChaiEscalation[]
+  whatsappLinks WhatsappLink[]
+  medProposals  MedProposal[]
 }
 
 model CompanionProfile {
@@ -199,10 +237,15 @@ model CompanionProfile {
   rating            Float                 @default(0) // the mean of its VisitReviews, recalculated on every review
   reviewCount       Int                   @default(0)
   completedVisits   Int                   @default(0)
+  tier              CompanionTier         @default(CARE_COMPANION)
+  penaltyFlags      Int                   @default(0) // missed visits that ops has not cleared
+  scheduleVersion   Int                   @default(0) // raised inside each assignment, so two cannot happen at once
   createdAt         DateTime              @default(now())
   bookings          Booking[]
   reviews           VisitReview[]
   preferences       CompanionPreference[]
+  hosting           CommunityEvent[]
+  bookingEvents     BookingEvent[]
 }
 
 model Subscription {
@@ -212,7 +255,7 @@ model Subscription {
   planTier         PlanTier
   currency         String
   amount           Int
-  creditsRemaining Int
+  creditsRemaining Float // halves are possible after a late cancellation
   status           SubscriptionStatus @default(ACTIVE)
   provider         String
   renewsAt         DateTime
@@ -220,22 +263,22 @@ model Subscription {
 }
 
 model Booking {
-  id                 String            @id @default(cuid())
+  id                 String              @id @default(cuid())
   parentId           String
-  parent             ParentProfile     @relation(fields: [parentId], references: [id])
+  parent             ParentProfile       @relation(fields: [parentId], references: [id])
   payerId            String
-  payer              User              @relation(fields: [payerId], references: [id])
+  payer              User                @relation(fields: [payerId], references: [id])
   companionId        String?
-  companion          CompanionProfile? @relation(fields: [companionId], references: [id])
+  companion          CompanionProfile?   @relation(fields: [companionId], references: [id])
   serviceType        ServiceType
-  status             BookingStatus     @default(PENDING)
+  status             BookingStatus       @default(PENDING)
   scheduledAt        DateTime
   hospitalOrLocation String
   specialNotes       String?
-  bookedViaAgent     Boolean           @default(false)
+  bookedViaAgent     Boolean             @default(false)
   priceAmount        Int
   currency           String
-  paymentStatus      PaymentStatus     @default(UNPAID)
+  paymentStatus      PaymentStatus       @default(UNPAID)
   benefitCode        String?
   assignedAt         DateTime?
   enRouteAt          DateTime?
@@ -243,9 +286,29 @@ model Booking {
   checkInLat         Float?
   checkInLng         Float?
   checkOutAt         DateTime?
-  checklistJson      String            @default("[]")
-  createdAt          DateTime          @default(now())
+  checklistJson      String              @default("[]")
+  createdAt          DateTime            @default(now())
+  durationMin        Int                 @default(180)
+  rescheduledCount   Int                 @default(0)
+  goodwillUsed       Int                 @default(0)
+  cancellationReason CancellationReason?
+  cancelledAt        DateTime?
+  cancelledBy        String?
+  feeAmount          Int                 @default(0) // what the family still pays for a cancelled visit
+  refundAmount       Int                 @default(0)
+  overtimeStatus     String? // REQUESTED, APPROVED or DECLINED
+  overtimeHours      Int                 @default(0)
+  addOnAmount        Int                 @default(0)
+  addOnPaid          Int                 @default(0)
+  backupDueAt        DateTime? // P1: a new companion is promised by this time
+  refusedAt          DateTime?
+  escalatedAt        DateTime? // P1: a medical emergency was raised during the visit
+  liveLat            Float? // the latest position only, wiped when the visit ends
+  liveLng            Float?
+  liveAccuracy       Float?
+  liveAt             DateTime?
   report             VisitReport?
+  events             BookingEvent[]
   payments           Payment[]
   reviews            VisitReview[]
 
@@ -253,19 +316,20 @@ model Booking {
 }
 
 model Payment {
-  id          String    @id @default(cuid())
+  id          String         @id @default(cuid())
   payerId     String
-  payer       User      @relation(fields: [payerId], references: [id])
+  payer       User           @relation(fields: [payerId], references: [id])
   bookingId   String?
-  booking     Booking?  @relation(fields: [bookingId], references: [id])
+  booking     Booking?       @relation(fields: [bookingId], references: [id])
   planTier    PlanTier?
   provider    String // RAZORPAY or STRIPE
-  isSandbox   Boolean   @default(true)
+  isSandbox   Boolean        @default(true)
   amount      Int
   currency    String
-  status      String    @default("CREATED") // CREATED, PAID, FAILED
+  status      String         @default("CREATED") // CREATED, PAID, FAILED
+  method      PaymentMethod?
   providerRef String?
-  createdAt   DateTime  @default(now())
+  createdAt   DateTime       @default(now())
 }
 
 model VisitReport {
@@ -325,34 +389,67 @@ model EmergencyVaultDoc {
   id                 String        @id @default(cuid())
   parentId           String
   parent             ParentProfile @relation(fields: [parentId], references: [id])
-  docType            String // INSURANCE, HOSPITAL_LIST, CONSENT, ID, OTHER
+  docType            String // one of the keys in lib/doc-rules.ts
   title              String
   providerOrPolicyNo String?
   fileUrl            String?
   notes              String?
+  inEmergency        Boolean       @default(false) // also open to ops, and to the companion during a medical emergency
+  expiresOn          String? // YYYY-MM-DD
+  addedById          String?
+  addedByName        String?
+  addedVia           String        @default("APP") // APP or WHATSAPP
+  needsCheck         Boolean       @default(false) // filed by machine, so a person should look at the type and name
+  proposals          MedProposal[]
+  createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt
+
+  @@index([parentId, docType])
+}
+
+/// Who added, changed, opened or removed a document. Kept after the document itself is gone.
+model DocEvent {
+  id        String        @id @default(cuid())
+  parentId  String
+  parent    ParentProfile @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  docId     String
+  title     String
+  action    String // ADDED, CHANGED, NEW_FILE, REMOVED, OPENED, or REMINDED_<days>_<date> so each reminder goes once
+  byName    String
+  createdAt DateTime      @default(now())
+
+  @@index([parentId, createdAt])
+  @@index([docId, action])
 }
 
 model CommunityEvent {
-  id          String      @id @default(cuid())
-  city        City
-  title       String
-  category    String
-  description String?
-  eventDate   DateTime
-  location    String
-  rsvpCount   Int         @default(0)
-  rsvps       EventRsvp[]
+  id                 String              @id @default(cuid())
+  city               City
+  title              String
+  category           String
+  description        String?
+  eventDate          DateTime
+  location           String
+  rsvpCount          Int                 @default(0)
+  maxCapacity        Int?
+  hostId             String?
+  host               CompanionProfile?   @relation(fields: [hostId], references: [id])
+  cancellationReason CancellationReason?
+  weatherNote        String?
+  rsvps              EventRsvp[]
 }
 
 model EventRsvp {
-  id      String         @id @default(cuid())
-  eventId String
-  event   CommunityEvent @relation(fields: [eventId], references: [id])
-  userId  String
-  user    User           @relation(fields: [userId], references: [id])
+  id        String         @id @default(cuid())
+  eventId   String
+  event     CommunityEvent @relation(fields: [eventId], references: [id])
+  userId    String
+  user      User           @relation(fields: [userId], references: [id])
+  status    String         @default("GOING") // GOING or WAITLIST
+  createdAt DateTime       @default(now())
 
   @@unique([eventId, userId])
+  @@index([eventId, status, createdAt])
 }
 
 model AgentConversation {
@@ -433,15 +530,17 @@ model HospitalReferral {
 }
 
 model NotificationLog {
-  id        String   @id @default(cuid())
-  userId    String? // the family member whose feed it appears in
-  parentId  String?
-  bookingId String?
-  channel   String   @default("WHATSAPP") // WHATSAPP, SMS, EMAIL
-  recipient String
-  body      String
-  status    String   @default("SIMULATED")
-  createdAt DateTime @default(now())
+  id         String   @id @default(cuid())
+  userId     String? // the family member whose feed it appears in
+  parentId   String?
+  bookingId  String?
+  channel    String   @default("WHATSAPP") // WHATSAPP, SMS, EMAIL, VOICE
+  recipient  String
+  body       String
+  status     String   @default("SIMULATED") // SIMULATED, QUEUED, SENT, DELIVERED, READ, FAILED
+  providerId String?  @unique
+  error      String?
+  createdAt  DateTime @default(now())
 
   @@index([userId, createdAt])
 }
@@ -561,4 +660,82 @@ model VoiceWellnessLog {
   recordedAt       DateTime      @default(now())
 
   @@index([parentId, recordedAt])
+}
+
+/// Everything out of the ordinary that happened to a visit, with any money owed to a companion for it.
+model BookingEvent {
+  id          String            @id @default(cuid())
+  bookingId   String
+  booking     Booking           @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  companionId String?
+  companion   CompanionProfile? @relation(fields: [companionId], references: [id])
+  kind        String // CANCELLED, NO_SHOW, RESCHEDULED, OVERTIME, REFUSED_AT_DOOR, EMERGENCY, BACKUP
+  byName      String
+  note        String?
+  lat         Float?
+  lng         Float?
+  photoUrl    String?
+  payoutInr   Int               @default(0)
+  createdAt   DateTime          @default(now())
+
+  @@index([bookingId, createdAt])
+  @@index([companionId, createdAt])
+}
+
+/// One row per rung of the missed-chai ladder, so no step is ever repeated in a day.
+model ChaiEscalation {
+  id        String        @id @default(cuid())
+  parentId  String
+  parent    ParentProfile @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  dateKey   String
+  step      String // NUDGE, OPS, FAMILY or WELFARE
+  createdAt DateTime      @default(now())
+
+  @@unique([parentId, dateKey, step])
+}
+
+/// A phone that proved itself by sending us a code from WhatsApp. Only these phones get messages or may send files in.
+model WhatsappLink {
+  id            String         @id @default(cuid())
+  userId        String
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parentId      String? // set when this is a member's own phone
+  parent        ParentProfile? @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  code          String?        @unique
+  codeExpiresAt DateTime?
+  phone         String?        @unique // digits only, set when the code arrives
+  linkedAt      DateTime?
+  lastInboundAt DateTime? // free text is allowed for 24 hours after this
+  pendingJson   String? // a file waiting to hear which member it belongs to
+  createdAt     DateTime       @default(now())
+
+  @@index([userId])
+}
+
+/// One row per incoming WhatsApp message, so a repeat from Meta is never handled twice. The words are not kept.
+model WhatsappMessage {
+  id        String   @id // Meta's own message id
+  kind      String
+  outcome   String?
+  createdAt DateTime @default(now())
+}
+
+/// A medicine read from a photo or PDF. Nothing changes until a person approves it.
+model MedProposal {
+  id        String             @id @default(cuid())
+  parentId  String
+  parent    ParentProfile      @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  docId     String?
+  doc       EmergencyVaultDoc? @relation(fields: [docId], references: [id], onDelete: SetNull)
+  name      String
+  dosage    String
+  slotsJson String             @default("[]")
+  change    String // NEW, CHANGED or STOPPED
+  note      String?
+  status    String             @default("PENDING") // PENDING, APPROVED or DECLINED
+  decidedBy String?
+  decidedAt DateTime?
+  createdAt DateTime           @default(now())
+
+  @@index([parentId, status])
 }

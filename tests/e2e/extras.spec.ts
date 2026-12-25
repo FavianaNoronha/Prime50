@@ -1,6 +1,6 @@
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { as, mode } from "./helpers";
+import { as, mode, noTiles } from "./helpers";
 
 test("a tap made without signal is kept and sent later", async ({ page, context }) => {
   await as(page, "clara", "/dashboard");
@@ -14,10 +14,11 @@ test("a tap made without signal is kept and sent later", async ({ page, context 
 });
 
 const PAGES: Record<string, string[]> = {
-  rohan: ["/dashboard", "/dashboard/book", "/dashboard/health", "/dashboard/yaadein", "/dashboard/gazette"],
-  meera: ["/parent", "/parent#yaadein", "/parent#medicines", "/parent#scam", "/dashboard/health", "/dashboard/yaadein"],
-  savio: ["/companion", "/companion/profile"],
-  admin: ["/admin", "/admin/dispatch", "/admin/alerts", "/admin/quality", "/admin/companions"],
+  rohan: ["/dashboard", "/dashboard/book", "/dashboard/health", "/dashboard/yaadein", "/dashboard/gazette", "/dashboard/documents", "/dashboard/whatsapp", "/dashboard/community", "/dashboard/plan", "/dashboard/visits"],
+  clara: ["/dashboard", "VISIT"],
+  meera: ["/parent", "/parent#yaadein", "/parent#medicines", "/parent#scam", "/dashboard/health", "/dashboard/yaadein", "/dashboard/documents", "/dashboard/whatsapp"],
+  savio: ["/companion", "COMPANION_VISIT", "/companion/profile"],
+  admin: ["/admin", "/admin/dispatch", "/admin/alerts", "/admin/quality", "/admin/clubs", "/admin/companions"],
 };
 for (const [who, list] of Object.entries(PAGES))
   test(`every ${who} screen fits a phone and a laptop in both styles`, async ({ page }) => {
@@ -25,7 +26,14 @@ for (const [who, list] of Object.entries(PAGES))
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("console", (m) => { if (m.type() === "error") errors.push(`${page.url()} ${m.text()}`); });
+    await noTiles(page);
     await as(page, who);
+    // The visit happening now has its own address, so it is looked up.
+    for (const [name, home, link] of [["VISIT", "/dashboard/visits", "a[href^='/dashboard/visits/']"], ["COMPANION_VISIT", "/companion", "a[href^='/companion/visit/']"]]) if (list.includes(name)) {
+      await page.goto(home);
+      const hrefs = await page.locator(link).filter({ hasText: /Maria/ }).evaluateAll((a) => a.map((x) => x.getAttribute("href")!));
+      list[list.indexOf(name)] = hrefs[0];
+    }
     for (const style of ["Family", "50+ Easy"] as const) {
       await page.goto(list[0]);
       await mode(page, style);
@@ -34,7 +42,7 @@ for (const [who, list] of Object.entries(PAGES))
         await page.goto(url);
         await page.waitForLoadState("networkidle");
         expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${style} ${url} at ${width}`).toBeLessThanOrEqual(0);
-        if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `${who}-${style === "Family" ? "f" : "e"}-${width}${url.replace(/[/#]/g, "_")}.png`), fullPage: true });
+        if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `${who}-${style === "Family" ? "f" : "e"}-${width}${url.replace(/[/#]/g, "_").replace(/_c[a-z0-9]{20,}/, "_id")}.png`), fullPage: true });
       }
     }
     // Leave each person in the style they started with, since it is saved to their account.

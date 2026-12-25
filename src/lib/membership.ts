@@ -1,6 +1,6 @@
 // Who may join, and what their card number looks like. Pure, so it can be unit tested.
 import type { City } from "@prisma/client";
-import { MIN_AGE } from "./catalog";
+import { CITIES, MIN_AGE } from "./catalog";
 import { ageOn } from "./format";
 
 /** Accepts an age ("62", 62) or a date of birth ("1964-02-10"). */
@@ -12,5 +12,4 @@ export function checkEligibility(ageOrDob: string | number, now = new Date()) {
   return { age, eligible: age >= MIN_AGE, yearsToGo: Math.max(0, MIN_AGE - age) };
 }
 
-const PREFIX: Record<string, string> = { GOA: "GOA", MANGALORE: "MNG", UDUPI: "UDP", HYDERABAD: "HYD" };
-export const cardNumber = (city: City, number: number) => `P50-${PREFIX[city.split("_")[0]]}-${number}`;
+export const cardNumber = (city: City, number: number) => `P50-${CITIES[city].card}-${number}`;

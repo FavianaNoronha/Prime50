@@ -1,23 +1,27 @@
 import type { Metadata } from "next";
+import { ActionButton } from "@/components/ActionButton";
 import { JsonForm } from "@/components/JsonForm";
 import { LiveRefresh } from "@/components/LiveRefresh";
 import { Empty, PageHead } from "@/components/bits";
 import { requirePage } from "@/lib/auth";
 import { CITIES, CITY_KEYS } from "@/lib/catalog";
 import { CHAI_CUTOFF_HOUR, missedChai } from "@/lib/chai";
+import { CHAI_LADDER } from "@/lib/chai-ladder";
 import { db } from "@/lib/db";
-import { fmtDateTime, firstName, istClock } from "@/lib/format";
+import { fmtDateTime, fmtTime, firstName, istClock, istDate } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Alerts" };
 
 export default async function Page() {
   await requirePage("ADMIN");
-  const [sos, scams, closed, chai] = await Promise.all([
+  const [steps, sos, scams, closed, chai] = await Promise.all([
+    db.chaiEscalation.findMany({ where: { dateKey: istDate() }, orderBy: { createdAt: "asc" } }),
     db.sosAlert.findMany({ where: { status: "OPEN" }, include: { parent: true }, orderBy: { createdAt: "asc" } }),
     db.scamCheckRequest.findMany({ where: { status: "OPEN" }, include: { parent: true }, orderBy: [{ createdAt: "asc" }] }),
     db.sosAlert.findMany({ where: { status: "RESOLVED" }, include: { parent: true }, orderBy: { resolvedAt: "desc" }, take: 5 }),
     missedChai([...CITY_KEYS]),
   ]);
+  chai.sort((a, b) => Number(steps.some((s) => s.parentId === b.id && s.step === "WELFARE")) - Number(steps.some((s) => s.parentId === a.id && s.step === "WELFARE")));
   scams.sort((a, b) => Number(b.aiRiskLevel === "HIGH") - Number(a.aiRiskLevel === "HIGH"));
   return (
     <>
@@ -38,9 +42,11 @@ export default async function Page() {
         </li>
       ))}</ul> : <Empty>No one is waiting for a call-back.</Empty>}
       <h2 id="chai" className="mb-3 mt-8 scroll-mt-32 font-semibold text-muted">Morning chai: please call and say hello</h2>
+      <p className="mb-3 text-sm text-muted">By itself: a reminder to the member at 11:05, our desk at 11:30, the family at 11:45.</p>
+      {process.env.NEXT_PUBLIC_DEMO_MODE === "true" && <p className="mb-3 flex flex-wrap items-center gap-3 text-sm">Demo, pretend it is: {["11:05", "11:30", "11:45"].map((t) => <ActionButton key={t} url={`/api/cron/chai-check?at=${t}`} method="POST" className="link cursor-pointer">{t} AM</ActionButton>)}</p>}
       {chai.length ? <ul className="space-y-4">{chai.map((p) => (
         <li key={p.id} className="card grid gap-4 p-5 md:grid-cols-2">
-          <div><p className="font-semibold">{p.fullName}, {p.age}</p><p>{CITIES[p.city].label}. Usually checks in, but has not today.</p>{p.phone && <a className="btn btn-quiet mt-3" href={`tel:${p.phone.replace(/\s/g, "")}`}>Call {firstName(p.fullName)}</a>}</div>
+          <div><p className="flex flex-wrap items-center gap-2 font-semibold">{p.fullName}, {p.age}{steps.some((s) => s.parentId === p.id && s.step === "WELFARE") && <span className="tag tag-red">P1: family asks for a visit</span>}</p><p>{CITIES[p.city].label}. Usually checks in, but has not today.</p><p className="text-sm text-muted">{p.address}</p><ul className="mt-1 text-sm">{steps.filter((s) => s.parentId === p.id).map((s) => <li key={s.id}>{fmtTime(s.createdAt)}: {CHAI_LADDER.find((l) => l.step === s.step)?.what ?? "Family asked us to send someone"}</li>)}</ul>{p.phone && <a className="btn btn-quiet mt-3" href={`tel:${p.phone.replace(/\s/g, "")}`}>Call {firstName(p.fullName)}</a>}</div>
           <JsonForm url="/api/admin/chai-call" extra={{ parentId: p.id }} submit="Save and tell the family"><label className="label" htmlFor={`t-${p.id}`}>How are they?</label><textarea id={`t-${p.id}`} name="note" className="field" rows={2} required minLength={3} /></JsonForm>
         </li>
       ))}</ul> : <Empty>{istClock().getUTCHours() < CHAI_CUTOFF_HOUR ? "Anyone who usually checks in and has not by 11:00 AM will appear here." : "Everyone who usually checks in has done so."}</Empty>}

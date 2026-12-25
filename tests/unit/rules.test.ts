@@ -23,7 +23,7 @@ describe("1. eligibility starts at 50", () => {
     expect(checkEligibility("not a date")).toBeNull();
   });
   it("makes card numbers as P50-CITY-NUMBER", () => {
-    const cities: City[] = ["GOA_MARGAO", "MANGALORE", "UDUPI", "HYDERABAD_WEST"];
+    const cities: City[] = ["SOUTH_GOA_MARGAO", "MNG_CENTRAL", "UDUPI", "HYD_GACHIBOWLI"];
     expect(cities.map((c) => cardNumber(c, 1042))).toEqual(["P50-GOA-1042", "P50-MNG-1042", "P50-UDP-1042", "P50-HYD-1042"]);
   });
 });
@@ -93,9 +93,9 @@ describe("5. reviews and matching", () => {
     expect([needsFollowUp(3), needsFollowUp(3.2), needsFollowUp(5, "NOT_COMFORTABLE")]).toEqual([true, false, true]);
   });
   it("puts favourites first and leaves out do-not-match", () => {
-    const c = (id: string, city: City, languages: string, rating: number) => ({ id, city, languages, rating });
-    const all = [c("near", "MANGALORE", "Konkani, English", 4.9), c("fav", "UDUPI", "Tulu", 4), c("no", "MANGALORE", "Konkani, English", 5), c("far", "GOA_MARGAO", "Konkani", 5)];
-    const ids = rankCompanions({ city: "MANGALORE", languages: "Konkani, English" }, all, [{ companionId: "fav", preference: "FAVORITE" }, { companionId: "no", preference: "DO_NOT_MATCH" }]).map((x) => x.c.id);
+    const c = (id: string, city: City, languages: string, rating: number) => ({ id, city, languages, rating, tier: "CARE_COMPANION" as const, penaltyFlags: 0 });
+    const all = [c("near", "MNG_CENTRAL", "Konkani, English", 4.9), c("fav", "UDUPI", "Tulu", 4), c("no", "MNG_CENTRAL", "Konkani, English", 5), c("far", "SOUTH_GOA_MARGAO", "Konkani", 5)];
+    const ids = rankCompanions({ city: "MNG_CENTRAL", languages: "Konkani, English" }, all, [{ companionId: "fav", preference: "FAVORITE" }, { companionId: "no", preference: "DO_NOT_MATCH" }]).map((x) => x.c.id);
     expect(ids).toEqual(expect.arrayContaining(["fav", "near"]));
     expect(ids[0]).toBe("fav");
     expect(ids).not.toContain("no");

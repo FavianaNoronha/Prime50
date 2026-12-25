@@ -1,6 +1,7 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowLeft, CalendarHeart, CassetteTape, Mic, PhoneCall, Pill, ShieldAlert, Siren } from "lucide-react";
+import { ArrowLeft, CalendarHeart, CassetteTape, FolderHeart, Mic, PhoneCall, Pill, ShieldAlert, Siren } from "lucide-react";
 import type { MedView } from "@/lib/meds";
 import { fmtDayLong, fmtTime } from "@/lib/format";
 import { Avatar } from "./bits";
@@ -54,10 +55,12 @@ export function SeniorHome(p: SeniorProps) {
                 <p>{p.visit.service}<br />{p.visit.where}</p>
                 {p.visit.companion ? (
                   <>
+                    {p.visit.status === "EN_ROUTE" && <p className="rounded-lg bg-sage p-4 font-bold">On the way to you now.</p>}
                     <div className="flex items-center gap-4"><Avatar name={p.visit.companion.name} big /><p><strong className="text-[26px]">{p.visit.companion.name}</strong><br />{p.visit.companion.qualification}</p></div>
                     {p.visit.companion.phone && <a href={`tel:${p.visit.companion.phone.replace(/\s/g, "")}`} className="btn btn-primary min-h-[76px] w-full text-[24px]"><PhoneCall size={30} aria-hidden /> Call {p.visit.companion.name.split(" ")[0]}</a>}
                   </>
                 ) : <p className="rounded-lg bg-sage p-4">We are choosing your companion. We will tell you their name soon.</p>}
+                <Link href={`/dashboard/visits/${p.visit.id}`} className="btn btn-quiet min-h-[64px] w-full">Change or cancel</Link>
               </div>
             ) : (
               <div className="card space-y-4 p-5"><p>No visit is booked.</p><button type="button" className="btn btn-primary min-h-[76px] w-full text-[24px]" onClick={() => openAgent()}><Mic size={30} aria-hidden /> Ask to book one</button></div>
@@ -78,6 +81,7 @@ export function SeniorHome(p: SeniorProps) {
       <a href="#visit" className="tile"><CalendarHeart size={44} className="shrink-0 text-teal" aria-hidden /><span><strong className="block text-[24px] leading-tight">Your next visit</strong><span>{p.visit ? `${fmtDayLong(p.visit.when)}, ${fmtTime(p.visit.when)}` : "Nothing booked"}</span></span></a>
       {p.review && <StampReview key={p.review.bookingId} {...p.review} />}
       <a href="#medicines" className="tile"><Pill size={44} className="shrink-0 text-teal" aria-hidden /><span><strong className="block text-[24px] leading-tight">Today&rsquo;s medicines</strong><span>{!p.meds.length ? "None on your list" : left ? `${left} left to take` : "All taken"}</span></span></a>
+      <Link href="/dashboard/documents" className="tile"><FolderHeart size={44} className="shrink-0 text-teal" aria-hidden /><span><strong className="block text-[24px] leading-tight">My papers</strong><span>Reports, prescriptions and insurance</span></span></Link>
       <a href="#yaadein" className="tile"><CassetteTape size={44} className="shrink-0 text-clay" aria-hidden /><span><strong className="block text-[24px] leading-tight">Yaadein</strong><span>Record a memory for the family</span></span></a>
       <a href="#scam" className="tile"><ShieldAlert size={44} className="shrink-0 text-clay" aria-hidden /><span><strong className="block text-[24px] leading-tight">Check a suspicious call</strong><span>Or a message that feels wrong</span></span></a>
       <div className="flex justify-center"><ClickToggle /></div>

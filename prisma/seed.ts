@@ -36,15 +36,15 @@ async function main() {
   const meera = await db.parentProfile.create({
     data: {
       payerId: rohan.id, userId: meeraU.id, memberCardNumber: "P50-MNG-1042", fullName: "Meera Pai", relation: "Mother", age: 68, dob: new Date("1958-03-14"),
-      city: "MANGALORE", address: "Kadri Temple Road, Kadri, Mangalore 575002", languages: "Konkani, Kannada, English", bloodGroup: "B+", phone: "+91 00000 10422",
+      city: "MNG_CENTRAL", address: "Kadri Temple Road, Kadri, Mangalore 575002", languages: "Konkani, Kannada, English", bloodGroup: "B+", phone: "+91 00000 10422",
       chronicConditions: "High blood pressure, Type 2 diabetes", allergies: "Penicillin", preferredHospital: "KMC Hospital Attavar",
-      emergencyContactName: "Rohan Pai", emergencyContactPhone: "+91 00000 10421", emergencyConsentBy: "Meera Pai", voiceWellnessOptIn: true, voiceWellnessBy: "Meera Pai", voiceWellnessAt: day(-40), ...consent,
+      emergencyContactName: "Rohan Pai", emergencyContactPhone: "+91 00000 10421", emergencyConsentBy: "Meera Pai", voiceWellnessOptIn: true, voiceWellnessBy: "Meera Pai", voiceWellnessAt: day(-40), liveLocationBy: "Meera Pai", liveLocationAt: day(-40), ...consent,
     },
   });
   const joseph = await db.parentProfile.create({
     data: {
       payerId: clara.id, memberCardNumber: "P50-GOA-2081", fullName: "Joseph Fernandes", relation: "Father", age: 74, dob: new Date("1952-06-02"),
-      city: "GOA_MARGAO", address: "Borda, Margao, Goa 403602", languages: "Konkani, English", bloodGroup: "O+", phone: "+91 00000 20811",
+      city: "SOUTH_GOA_MARGAO", address: "Borda, Margao, Goa 403602", languages: "Konkani, English", bloodGroup: "O+", phone: "+91 00000 20811",
       chronicConditions: "High blood pressure, knee arthritis", allergies: "None known", preferredHospital: "Manipal Hospital Goa",
       emergencyContactName: "Clara Fernandes", emergencyContactPhone: "+44 0000 208100", emergencyConsentBy: "Joseph Fernandes", ...consent,
     },
@@ -52,9 +52,9 @@ async function main() {
   const maria = await db.parentProfile.create({
     data: {
       payerId: clara.id, memberCardNumber: "P50-GOA-2082", fullName: "Maria Fernandes", relation: "Mother", age: 70, dob: new Date("1956-09-08"),
-      city: "GOA_MARGAO", address: "Borda, Margao, Goa 403602", languages: "Konkani, English", bloodGroup: "A+", phone: "+91 00000 20812",
+      city: "SOUTH_GOA_MARGAO", address: "Borda, Margao, Goa 403602", languages: "Konkani, English", bloodGroup: "A+", phone: "+91 00000 20812",
       chronicConditions: "Hypothyroid", allergies: "Sulfa drugs", preferredHospital: "Manipal Hospital Goa",
-      emergencyContactName: "Clara Fernandes", emergencyContactPhone: "+44 0000 208100", is50PlusVerified: true,
+      emergencyContactName: "Clara Fernandes", emergencyContactPhone: "+44 0000 208100", liveLocationBy: "Maria Fernandes", liveLocationAt: day(-12), is50PlusVerified: true,
     },
   });
   const sureshP = await db.parentProfile.create({
@@ -68,7 +68,7 @@ async function main() {
   const rao = await db.parentProfile.create({
     data: {
       payerId: ananya.id, memberCardNumber: "P50-HYD-3015", fullName: "Venkateshwar Rao", relation: "Father", age: 72, dob: new Date("1954-11-19"),
-      city: "HYDERABAD_CENTRAL", address: "West Marredpally, Secunderabad 500026", languages: "Telugu, Hindi, English", bloodGroup: "O-", phone: "+91 00000 30152",
+      city: "HYD_SECUNDERABAD", address: "West Marredpally, Secunderabad 500026", languages: "Telugu, Hindi, English", bloodGroup: "O-", phone: "+91 00000 30152",
       chronicConditions: "Recovering from knee replacement, Type 2 diabetes", allergies: "Aspirin", preferredHospital: "KIMS Secunderabad",
       emergencyContactName: "Ananya Reddy", emergencyContactPhone: "+91 00000 30151", emergencyConsentBy: "Venkateshwar Rao", ...consent,
     },
@@ -80,14 +80,15 @@ async function main() {
       data: { userId: u.id, city, languages, qualification, completedVisits: visits, aadhaarVerified: true, policeVerified: true, credentialChecked: true, isActive: true, policeVerifiedAt: day(-120), ...extra },
     });
   };
-  const savio = await companion("savio", "Savio D'Souza", "GOA_MARGAO", "Konkani, English, Hindi", "B.Sc Nursing", 142);
-  await companion("anjali", "Anjali Naik", "GOA_PANJIM", "Konkani, Marathi, English", "General Nursing and Midwifery", 97);
-  const sharmila = await companion("sharmila", "Sharmila Shetty", "MANGALORE", "Tulu, Kannada, Konkani, English", "B.Sc Nursing, KMC Mangalore", 188);
+  const savio = await companion("savio", "Savio D'Souza", "SOUTH_GOA_MARGAO", "Konkani, English, Hindi", "B.Sc Nursing", 142);
+  await companion("anjali", "Anjali Naik", "NORTH_GOA_PANJIM_PORVORIM", "Konkani, Marathi, English", "General Nursing and Midwifery", 97, { tier: "LICENSED_NURSE" });
+  const sharmila = await companion("sharmila", "Sharmila Shetty", "MNG_CENTRAL", "Tulu, Kannada, Konkani, English", "B.Sc Nursing, KMC Mangalore", 188);
   const nithin = await companion("nithin", "Nithin Lobo", "UDUPI", "Tulu, Kannada, Konkani, English", "B.Sc Nursing, Father Muller", 76);
-  const lakshmi = await companion("lakshmi", "Lakshmi Prasanna", "HYDERABAD_CENTRAL", "Telugu, Hindi, English", "Bachelor of Physiotherapy", 121);
-  await companion("imran", "Imran Khan", "HYDERABAD_WEST", "Telugu, Hindi, Urdu, English", "B.Sc Nursing", 109);
+  const lakshmi = await companion("lakshmi", "Lakshmi Prasanna", "HYD_SECUNDERABAD", "Telugu, Hindi, English", "Bachelor of Physiotherapy", 121, { tier: "LICENSED_NURSE" });
+  await companion("imran", "Imran Khan", "HYD_GACHIBOWLI", "Telugu, Hindi, Urdu, English", "B.Sc Nursing", 109);
+  const host = await companion("preethi", "Preethi Rego", "MNG_CENTRAL", "Tulu, Konkani, English", "Retired schoolteacher", 34, { tier: "CLUB_HOST" });
   // One applicant, so the vetting queue has something to review.
-  await companion("applicant", "Deepa Salian", "MANGALORE", "Tulu, Kannada, English", "General Nursing and Midwifery", 0, { aadhaarVerified: true, policeVerified: false, credentialChecked: false, isActive: false, policeVerifiedAt: null });
+  await companion("applicant", "Deepa Salian", "MNG_CENTRAL", "Tulu, Kannada, English", "General Nursing and Midwifery", 0, { aadhaarVerified: true, policeVerified: false, credentialChecked: false, isActive: false, policeVerifiedAt: null });
 
   await db.subscription.createMany({
     data: [
@@ -113,13 +114,13 @@ async function main() {
   const upcoming = await db.booking.create({
     data: {
       parentId: meera.id, payerId: rohan.id, companionId: sharmila.id, serviceType: "OPD_ESCORT", status: "ASSIGNED", scheduledAt: day(1), hospitalOrLocation: "KMC Hospital Attavar",
-      specialNotes: "Diabetes review. Carry the sugar diary.", priceAmount: 999, currency: "INR", paymentStatus: "PLAN_CREDIT", assignedAt: day(-1), checklistJson: checklist("OPD_ESCORT", 0),
+      specialNotes: "Diabetes review. Carry the sugar diary.", priceAmount: 999, currency: "INR", paymentStatus: "PLAN_CREDIT", createdAt: day(-2), assignedAt: day(-1), checklistJson: checklist("OPD_ESCORT", 0),
     },
   });
   const live = await db.booking.create({
     data: {
       parentId: maria.id, payerId: clara.id, companionId: savio.id, serviceType: "DIAGNOSTICS_PHARMACY", status: "IN_PROGRESS", scheduledAt: new Date(Date.now() - 40 * 60_000), hospitalOrLocation: "Home, Borda, Margao",
-      specialNotes: "Thyroid panel. Fasting sample.", priceAmount: 8, currency: "USD", paymentStatus: "PLAN_CREDIT", assignedAt: day(-1), enRouteAt: new Date(Date.now() - 70 * 60_000), checkInAt: new Date(Date.now() - 38 * 60_000), checkInLat: 15.2832, checkInLng: 73.9862, checklistJson: checklist("DIAGNOSTICS_PHARMACY", 2),
+      specialNotes: "Thyroid panel. Fasting sample.", priceAmount: 8, currency: "USD", paymentStatus: "PLAN_CREDIT", createdAt: day(-2), assignedAt: day(-1), enRouteAt: new Date(Date.now() - 70 * 60_000), checkInAt: new Date(Date.now() - 38 * 60_000), checkInLat: 15.2832, checkInLng: 73.9862, liveLat: 15.2836, liveLng: 73.9868, liveAccuracy: 20, liveAt: new Date(), checklistJson: checklist("DIAGNOSTICS_PHARMACY", 2), durationMin: service("DIAGNOSTICS_PHARMACY").minutes,
     },
   });
   await db.booking.create({
@@ -131,7 +132,7 @@ async function main() {
   const errand = await db.booking.create({
     data: {
       parentId: sureshP.id, payerId: suresh.id, companionId: nithin.id, serviceType: "LIFE_ADMIN_ERRAND", status: "COMPLETED", scheduledAt: day(-1, "11:00"), hospitalOrLocation: "Canara Bank, Udupi",
-      specialNotes: "Jeevan Pramaan certificate", priceAmount: 699, currency: "INR", paymentStatus: "PLAN_CREDIT", assignedAt: day(-3), enRouteAt: day(-1, "10:30"), checkInAt: day(-1, "11:00"), checkOutAt: day(-1, "12:15"), checklistJson: checklist("LIFE_ADMIN_ERRAND", 4),
+      specialNotes: "Jeevan Pramaan certificate", priceAmount: 699, currency: "INR", paymentStatus: "PLAN_CREDIT", createdAt: day(-4), assignedAt: day(-3), enRouteAt: day(-1, "10:30"), checkInAt: day(-1, "11:00"), checkOutAt: day(-1, "12:15"), checklistJson: checklist("LIFE_ADMIN_ERRAND", 4), durationMin: service("LIFE_ADMIN_ERRAND").minutes,
     },
   });
 
@@ -189,24 +190,34 @@ async function main() {
     ],
   });
 
+  const added = { inEmergency: true, addedById: rohan.id, addedByName: rohan.name, createdAt: day(-50) };
   await db.emergencyVaultDoc.createMany({
     data: [
-      { parentId: meera.id, docType: "INSURANCE", title: "Star Health senior citizen policy", providerOrPolicyNo: "SAMPLE-POLICY-0000", notes: "Sample record. Cover ₹5 lakh, room rent limit 1%." },
-      { parentId: meera.id, docType: "HOSPITAL_LIST", title: "Cashless hospitals near home", notes: "KMC Hospital Attavar\nFather Muller Medical College Hospital\nCheck the insurer's current list before admission." },
-      { parentId: meera.id, docType: "CONSENT", title: "Hospital admission consent", providerOrPolicyNo: "Signed by Meera Pai", notes: "Allows the companion to help with admission forms and contact Rohan. Treatment decisions stay with Meera and her family." },
+      { parentId: meera.id, docType: "INSURANCE", title: "Star Health senior citizen policy", providerOrPolicyNo: "SAMPLE-POLICY-0000", notes: "Sample record. Cover ₹5 lakh, room rent limit 1%.", expiresOn: istDate(day(25)), ...added },
+      { parentId: meera.id, docType: "HOSPITAL_LIST", title: "Cashless hospitals near home", notes: "KMC Hospital Attavar\nFather Muller Medical College Hospital\nCheck the insurer's current list before admission.", ...added },
+      { parentId: meera.id, docType: "CONSENT", title: "Hospital admission consent", providerOrPolicyNo: "Signed by Meera Pai", notes: "Allows the companion to help with admission forms and contact Rohan. Treatment decisions stay with Meera and her family.", ...added },
     ],
   });
+  for (const d of await db.emergencyVaultDoc.findMany()) await db.docEvent.create({ data: { docId: d.id, parentId: d.parentId, title: d.title, action: "ADDED", byName: rohan.name, createdAt: d.createdAt } });
 
   await db.communityEvent.createMany({
     data: [
-      { city: "GOA_PANJIM", title: "Miramar morning walk", category: "Walk", eventDate: day(3, "06:45"), location: "Miramar Circle, Panjim", rsvpCount: 14, description: "An easy 2 km on the beach road, then tea. Pick-up from Margao if you ask a day ahead." },
-      { city: "MANGALORE", title: "Kadri Park coffee club", category: "Coffee", eventDate: day(4, "17:00"), location: "Kadri Park main gate, Mangalore", rsvpCount: 11, description: "Filter coffee and conversation. This week: how to spot a fake police call." },
-      { city: "HYDERABAD_WEST", title: "KBR Park walk", category: "Walk", eventDate: day(5, "06:30"), location: "KBR Park gate 1, Jubilee Hills", rsvpCount: 19, description: "Two groups, slow and slower. A physiotherapist walks with us." },
+      { city: "NORTH_GOA_PANJIM_PORVORIM", title: "Miramar morning walk", category: "Walk", eventDate: day(3, "06:45"), location: "Miramar Circle, Panjim", rsvpCount: 14, description: "An easy 2 km on the beach road, then tea. Pick-up from Margao if you ask a day ahead." },
+      { city: "MNG_CENTRAL", title: "Kadri Park coffee club", category: "Coffee", eventDate: day(4, "17:00"), location: "Kadri Park main gate, Mangalore", rsvpCount: 11, description: "Filter coffee and conversation. This week: how to spot a fake police call." },
+      { city: "HYD_GACHIBOWLI", title: "KBR Park walk", category: "Walk", eventDate: day(5, "06:30"), location: "KBR Park gate 1, Jubilee Hills", rsvpCount: 19, description: "Two groups, slow and slower. A physiotherapist walks with us." },
     ],
   });
 
+  // A full event with someone waiting, so the waiting list has something to show.
+  await db.communityEvent.create({
+    data: {
+      city: "MNG_CENTRAL", title: "Panambur beach sunrise", category: "Walk", eventDate: day(6, "06:15"), location: "Panambur beach entrance, Mangalore", maxCapacity: 12, rsvpCount: 12, hostId: host.id, description: "A slow walk on firm sand, then idlis. Chairs for anyone who would rather sit.",
+      rsvps: { create: [{ userId: meeraU.id, createdAt: day(-4) }, { userId: suresh.id, status: "WAITLIST", createdAt: day(-2) }] },
+    },
+  });
+
   await db.hospitalReferral.create({
-    data: { hospitalName: "KMC Hospital Attavar", city: "MANGALORE", patientName: "Ganesh Bhat", patientAge: 71, familyContact: "Priya Bhat", familyPhone: "+91 00000 77001", dischargeDate: day(2), diagnosis: "Stroke recovery, left-side weakness", careNeeded: "Day nurse for two weeks, physio three times a week, one follow-up escort", packDays: 30 },
+    data: { hospitalName: "KMC Hospital Attavar", city: "MNG_CENTRAL", patientName: "Ganesh Bhat", patientAge: 71, familyContact: "Priya Bhat", familyPhone: "+91 00000 77001", dischargeDate: day(2), diagnosis: "Stroke recovery, left-side weakness", careNeeded: "Day nurse for two weeks, physio three times a week, one follow-up escort", packDays: 30 },
   });
   await db.scamCheckRequest.create({
     data: {

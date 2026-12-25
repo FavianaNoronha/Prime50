@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Coffee, Printer } from "lucide-react";
 import { redirect } from "next/navigation";
+import { ActionButton } from "@/components/ActionButton";
 import { CardActions } from "@/components/PrintButton";
 import { Consent } from "@/components/Consent";
 import { Feed } from "@/components/Feed";
+import { LocationConsent } from "@/components/LocationConsent";
 import { LiveRefresh } from "@/components/LiveRefresh";
 import { MedList } from "@/components/MedList";
 import { MemberCard } from "@/components/MemberCard";
@@ -14,8 +16,9 @@ import { Avatar, Empty, PageHead, StatusTag } from "@/components/bits";
 import { activePlan } from "@/lib/bookings";
 import { CITIES, plan, service } from "@/lib/catalog";
 import { todaysChai } from "@/lib/chai";
+import { expiry } from "@/lib/doc-rules";
 import { db } from "@/lib/db";
-import { firstName, fmtDate, fmtDateTime, fmtTime } from "@/lib/format";
+import { firstName, fmtDate, fmtDateTime, fmtTime, istDate } from "@/lib/format";
 import { REFILL_AT, toMedView } from "@/lib/meds";
 import { memberContext, nextVisit, seniorProps } from "@/lib/member";
 import { cardQr } from "@/lib/qr";
@@ -25,7 +28,10 @@ export const metadata: Metadata = { title: "Home" };
 export default async function Page() {
   const { user, parents, parent } = await memberContext();
   if (!parent) redirect("/dashboard/members/new");
-  const [visit, medRows, vital, feed, sub, sos, qr, senior, report, chai, memory] = await Promise.all([
+  const [asked, papers, proposals, visit, medRows, vital, feed, sub, sos, qr, senior, report, chai, memory] = await Promise.all([
+    db.chaiEscalation.findMany({ where: { parentId: parent.id, dateKey: istDate() } }),
+    db.emergencyVaultDoc.findMany({ where: { parentId: parent.id, expiresOn: { not: null } } }),
+    db.medProposal.count({ where: { parentId: parent.id, status: "PENDING" } }),
     nextVisit(parent.id),
     db.medication.findMany({ where: { parentId: parent.id, isActive: true }, orderBy: { name: "asc" } }),
     db.vitalLog.findFirst({ where: { parentId: parent.id, systolic: { not: null } }, orderBy: { recordedAt: "desc" } }),
@@ -41,6 +47,8 @@ export default async function Page() {
   const meds = medRows.map(toMedView);
   const low = [...new Map(meds.filter((m) => m.daysLeft <= REFILL_AT).map((m) => [m.name, m])).values()];
   const name = firstName(parent.fullName);
+  const renew = papers.filter((d) => ["soon", "expired"].includes(expiry(d.expiresOn).state));
+  const step = (s: string) => asked.some((a) => a.step === s);
 
   return (
     <>
@@ -53,7 +61,11 @@ export default async function Page() {
 
         {sos && <div role="alert" className="mb-6 rounded-[14px] bg-sos p-5 text-white"><p className="text-lg font-bold">SOS open since {fmtDateTime(sos.createdAt)}</p><p>Pressed by {sos.triggeredBy}. Our emergency desk has it. Call {name}{parent.phone ? ` on ${parent.phone}` : ""}, and call 112 if you cannot reach them.</p></div>}
 
-        <p className={`mb-6 flex items-center gap-3 rounded-[14px] p-4 ${chai ? "bg-sage" : "border border-dashed border-[#8a9a93]"}`}><Coffee size={24} className="shrink-0 text-clay" aria-hidden /><span>{chai?.checkedInAt ? <><strong>{name} had chai at {fmtTime(chai.checkedInAt)}. All good.</strong>{chai.moodNote && ` “${chai.moodNote}”`}</> : chai ? <><strong>Our team called {name} this morning.</strong> {chai.opsNote}</> : <>{name} has not checked in with morning chai yet. If they usually do, our team calls after 11:00 AM.</>}</span></p>
+        <p className={`mb-6 flex flex-wrap items-center gap-3 rounded-[14px] p-4 sm:flex-nowrap ${chai ? "bg-sage" : "border border-dashed border-[#8a9a93]"}`}><Coffee size={24} className="shrink-0 text-clay" aria-hidden /><span>{chai?.checkedInAt ? <><strong>{name} had chai at {fmtTime(chai.checkedInAt)}. All good.</strong>{chai.moodNote && ` “${chai.moodNote}”`}</> : chai ? <><strong>Our team called {name} this morning.</strong> {chai.opsNote}</> : <>{name} has not checked in with morning chai yet. {step("WELFARE") ? "We are sending someone to check on them." : step("OPS") ? "Our team is trying to call them." : "If they usually do, we remind them at 11:05 AM and our team calls at 11:30."}</>}</span>{!chai && step("OPS") && !step("WELFARE") && user.role === "PAYER" && <span className="ml-auto"><ActionButton url={`/api/parents/${parent.id}/welfare-check`} method="POST" confirm={`Send someone to ${name}'s home now?`} className="btn btn-primary">Send someone to check</ActionButton></span>}</p>
+
+        {visit?.overtimeStatus === "REQUESTED" && <p className="mb-6 rounded-[14px] bg-clay-soft p-4"><strong>{visit.companion?.user.name} asks to stay one more hour.</strong> <Link className="link" href={`/dashboard/visits/${visit.id}`}>Answer now</Link></p>}
+        {proposals > 0 && <p className="mb-6 rounded-[14px] bg-clay-soft p-4"><strong>{proposals} {proposals === 1 ? "medicine" : "medicines"} to check</strong> from a paper you sent. <Link className="link" href="/dashboard/documents">Compare and approve</Link></p>}
+        {renew.length > 0 && <p className="mb-6 rounded-[14px] bg-clay-soft p-4"><strong>Needs renewing:</strong> {renew.map((d) => d.title).join(", ")}. <Link className="link" href="/dashboard/documents">Open Documents</Link></p>}
 
         <div className="grid items-start gap-6 lg:grid-cols-[1.6fr_1fr]">
           <div className="space-y-6">
@@ -81,7 +93,9 @@ export default async function Page() {
             <section className="card p-5"><h2 className="font-semibold text-muted">For the fridge</h2><p className="my-2">{name}&rsquo;s week in large print, with a code that calls the family.</p><Link href="/dashboard/gazette" className="btn btn-quiet"><Printer size={18} aria-hidden /> Print Sunday Fridge Gazette</Link></section>
             <section aria-label="Member card"><MemberCard p={parent} qr={qr} /><CardActions text={`${parent.fullName}, ${parent.memberCardNumber}. Blood group ${parent.bloodGroup ?? "not recorded"}. Allergies: ${parent.allergies ?? "not recorded"}. Emergency: ${parent.emergencyContactName ?? ""} ${parent.emergencyContactPhone ?? ""}`} /></section>
             <Consent parentId={parent.id} name={parent.fullName} signed={parent.emergencyConsentSigned} by={parent.emergencyConsentBy} at={parent.emergencyConsentAt ? fmtDate(parent.emergencyConsentAt) : null} />
+            <LocationConsent parentId={parent.id} name={name} by={parent.liveLocationBy} at={parent.liveLocationAt ? fmtDate(parent.liveLocationAt) : null} />
             <section className="card divide-y divide-line px-5">
+              <Link href="/dashboard/documents" className="flex items-baseline justify-between py-4 hover:text-teal"><span>Documents</span><span className="font-semibold">Open</span></Link>
               <Link href="/dashboard/health" className="flex items-baseline justify-between py-4 hover:text-teal"><span>Latest blood pressure</span><span className="font-mono text-lg font-semibold">{vital ? `${vital.systolic}/${vital.diastolic}` : "None yet"}</span></Link>
               <Link href="/dashboard/plan" className="flex items-baseline justify-between py-4 hover:text-teal"><span>{sub ? plan(sub.planTier)!.name : "No plan, pay per visit"}</span><span className="font-mono text-lg font-semibold">{sub ? `${sub.creditsRemaining} left` : ""}</span></Link>
             </section>

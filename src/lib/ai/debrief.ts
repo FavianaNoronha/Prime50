@@ -5,6 +5,7 @@ import { MedSlot, type Booking, type ParentProfile, type User, type VisitReport 
 import { db } from "../db";
 import { HttpError } from "../api";
 import { firstName, istDate } from "../format";
+import { applyMedicine } from "../med-changes";
 import { notifyFamily } from "../notifications";
 import { readUpload } from "../storage";
 import { CLAUDE_MODEL, claude, engine, openaiChat } from "./config";
@@ -108,22 +109,7 @@ export async function publishDebrief(user: User, b: Booking & { parent: ParentPr
 
     // "Recently changed" describes the latest visit only.
     await tx.medication.updateMany({ where: { parentId: b.parentId }, data: { isRecentlyChanged: false } });
-    const active = await tx.medication.findMany({ where: { parentId: b.parentId, isActive: true } });
-    for (const m of d.medications) {
-      const mine = active.filter((x) => x.name.toLowerCase() === m.name.toLowerCase());
-      if (m.change === "STOPPED") {
-        await tx.medication.updateMany({ where: { id: { in: mine.map((x) => x.id) } }, data: { isActive: false } });
-        continue;
-      }
-      const changed = m.change !== "CONTINUED";
-      await tx.medication.updateMany({ where: { id: { in: mine.filter((x) => !m.slots.includes(x.scheduleSlot)).map((x) => x.id) } }, data: { isActive: false } });
-      for (const slot of m.slots) {
-        const same = mine.find((x) => x.scheduleSlot === slot);
-        const data = { dosage: m.dosage, isRecentlyChanged: changed, changeNote: changed ? m.note || (m.change === "NEW" ? "New from this visit" : `Now ${m.dosage}`) : null, sourceReportId: report.id };
-        if (same) await tx.medication.update({ where: { id: same.id }, data });
-        else await tx.medication.create({ data: { ...data, parentId: b.parentId, name: m.name, scheduleSlot: slot, instructions: m.change === "NEW" ? m.note : undefined } });
-      }
-    }
+    for (const m of d.medications) await applyMedicine(tx, b.parentId, m, { reportId: report.id, newNote: "New from this visit" });
   });
   const v = d.vitals;
   const changes = d.medications.filter((m) => m.change !== "CONTINUED").map((m) => (m.change === "STOPPED" ? `${m.name} stopped` : `${m.name} ${m.dosage}${m.change === "NEW" ? " (new)" : " (changed)"}`));

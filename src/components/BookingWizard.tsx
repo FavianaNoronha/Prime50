@@ -1,15 +1,16 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import type { ServiceType } from "@prisma/client";
+import type { PaymentMethod, ServiceType } from "@prisma/client";
 import { LAYERS, SERVICES, service } from "@/lib/catalog";
 import { call } from "@/lib/client";
 import { fmtDateTime, fromIst, istDate, money } from "@/lib/format";
-import { useCheckout } from "./Checkout";
+import { URGENT } from "@/lib/booking-rules";
+import { MethodPicker, useCheckout } from "./Checkout";
 import { ErrorNote } from "./bits";
 
-interface Quote { amount: number; base: number; currency: string; company?: string; percent?: number }
-interface Props { parentId: string; parentName: string; hospitals: string[]; preferred: string | null; currency: string; credits: number; hasPlan: boolean }
+interface Quote { amount: number; base: number; currency: string; goodwill?: number; company?: string; percent?: number }
+interface Props { parentId: string; parentName: string; hospitals: string[]; preferred: string | null; currency: string; credits: number; hasPlan: boolean; goodwill: number }
 
 export function BookingWizard(p: Props) {
   const router = useRouter();
@@ -21,7 +22,8 @@ export function BookingWizard(p: Props) {
   const [notes, setNotes] = useState("");
   const [code, setCode] = useState("");
   const [quote, setQuote] = useState<Quote | null>(null);
-  const [payWith, setPayWith] = useState<"credit" | "checkout">(p.credits > 0 ? "credit" : "checkout");
+  const [payWith, setPayWith] = useState<"credit" | "checkout" | "later">(p.credits >= 1 ? "credit" : "checkout");
+  const [method, setMethod] = useState<PaymentMethod>("UPI");
   const [created, setCreated] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -29,10 +31,14 @@ export function BookingWizard(p: Props) {
   const s = service(type);
   const free = !!s.quote || (type === "EMERGENCY_SUPPORT" && p.hasPlan);
   const base = free ? 0 : p.currency === "USD" ? s.usd : s.inr;
-  const total = quote?.amount ?? base;
+  const goodwill = quote?.goodwill ?? Math.min(p.goodwill, base);
+  const total = quote?.amount ?? base - goodwill;
+  // A plan member's urgent visit can always be booked now and paid for afterwards.
+  const canWait = p.hasPlan && URGENT.includes(type);
+  const options = [p.credits >= 1 && (["credit", `Use 1 plan visit (${p.credits} left)`] as const), ["checkout", `Pay ${money(total, p.currency)} now`] as const, canWait && (["later", `Book now, pay ${money(total, p.currency)} after the visit`] as const)].filter((x) => !!x);
   const atHome = !["OPD_ESCORT", "EMERGENCY_SUPPORT"].includes(type);
 
-  useEffect(() => { setQuote(null); setPlace(atHome ? "Home" : p.preferred ?? ""); }, [type, atHome, p.preferred]);
+  useEffect(() => { setQuote(null); setPayWith(p.credits >= 1 ? "credit" : "checkout"); setPlace(atHome ? "Home" : p.preferred ?? ""); }, [type, atHome, p.preferred, p.credits]);
   const shown = useRef(step);
   useEffect(() => {
     if (shown.current !== step) window.scrollTo({ top: 0 });
@@ -62,7 +68,7 @@ export function BookingWizard(p: Props) {
         id = booking.id;
         setCreated(id);
       }
-      if (total > 0 && payWith === "checkout") await checkout.pay({ kind: "booking", bookingId: id });
+      if (total > 0 && payWith === "checkout") await checkout.pay({ kind: "booking", bookingId: id }, p.currency === "INR" ? method : undefined);
       else router.push(`/dashboard/visits/${id}`);
     } catch (e) {
       setError((e as Error).message);
@@ -118,20 +124,21 @@ export function BookingWizard(p: Props) {
           {s.quote && <p className="rounded-lg bg-sage p-3 text-sm">The assessment is free. Ongoing care is quoted after it: {s.quote}.</p>}
           {total > 0 && (
             <>
-              {p.credits > 0 && (
+              {options.length > 1 && (
                 <fieldset className="space-y-2">
                   <legend className="label">How would you like to pay?</legend>
-                  <label className="flex min-h-[var(--tap)] items-center gap-2"><input type="radio" className="size-4 accent-teal" checked={payWith === "credit"} onChange={() => setPayWith("credit")} /> Use 1 plan visit ({p.credits} left)</label>
-                  <label className="flex min-h-[var(--tap)] items-center gap-2"><input type="radio" className="size-4 accent-teal" checked={payWith === "checkout"} onChange={() => setPayWith("checkout")} /> Pay {money(total, p.currency)} now</label>
+                  {options.map(([k, l]) => <label key={k} className="flex min-h-[var(--tap)] items-center gap-2"><input type="radio" className="size-4 accent-teal" checked={payWith === k} disabled={!!created} onChange={() => setPayWith(k)} /> {l}</label>)}
                 </fieldset>
               )}
-              {payWith === "checkout" && (
+              {payWith === "checkout" && p.currency === "INR" && <MethodPicker value={method} onChange={setMethod} />}
+              {payWith !== "credit" && (
                 <div>
                   <label className="label" htmlFor="b-code">Employer benefit code (optional)</label>
                   <div className="flex gap-2"><input id="b-code" className="field uppercase" value={code} onChange={(e) => { setCode(e.target.value); setQuote(null); }} disabled={!!created} /><button type="button" className="btn btn-quiet" disabled={!code.trim() || !!created} onClick={() => void applyCode()}>Apply</button></div>
                   {quote?.company && <p role="status" className="mt-2 text-sm font-semibold text-teal">{quote.percent}% off from {quote.company}</p>}
                 </div>
               )}
+              {payWith !== "credit" && goodwill > 0 && <p className="flex justify-between text-teal"><span>Goodwill credit</span><span className="font-mono">-{money(goodwill, p.currency)}</span></p>}
               <p className="flex items-baseline justify-between border-t border-line pt-4"><span className="font-semibold">Total</span><span className="font-mono text-2xl font-semibold">{payWith === "credit" ? "1 visit" : <>{quote && quote.amount < quote.base && <s className="mr-2 text-base font-normal text-muted">{money(quote.base, p.currency)}</s>}{money(total, p.currency)}</>}</span></p>
             </>
           )}

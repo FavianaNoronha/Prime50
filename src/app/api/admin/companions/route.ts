@@ -2,12 +2,13 @@ import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { HttpError, body, requireUser, route } from "@/lib/api";
 import { CITY_KEYS } from "@/lib/catalog";
+import { TIER_KEYS } from "@/lib/dispatch-rules";
 import { db } from "@/lib/db";
 import { hashPassword } from "@/lib/password";
 
 const schema = z.object({
   name: z.string().trim().min(2).max(80), email: z.email(), phone: z.string().trim().min(6).max(20),
-  city: z.enum(CITY_KEYS), languages: z.string().trim().min(2).max(120), qualification: z.string().trim().min(2).max(120),
+  city: z.enum(CITY_KEYS), tier: z.enum(TIER_KEYS).default("CARE_COMPANION"), languages: z.string().trim().min(2).max(120), qualification: z.string().trim().min(2).max(120),
 });
 
 export const GET = route(async () => {

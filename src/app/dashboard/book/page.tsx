@@ -18,7 +18,7 @@ export default async function Page() {
     <div className="mx-auto max-w-6xl px-4 py-8 pb-28">
       <EasyBar user={user} parent={parent} />
       <PageHead title="Book a visit" sub={`For ${parent.fullName}`}><ParentSwitcher parents={parents.map((p) => ({ id: p.id, name: firstName(p.fullName) }))} current={parent.id} /></PageHead>
-      <BookingWizard key={parent.id} parentId={parent.id} parentName={firstName(parent.fullName)} hospitals={REGIONS[regionOf(parent.city)].hospitals} preferred={parent.preferredHospital} currency={payer.currency} credits={sub?.creditsRemaining ?? 0} hasPlan={!!sub} />
+      <BookingWizard key={parent.id} parentId={parent.id} parentName={firstName(parent.fullName)} hospitals={REGIONS[regionOf(parent.city)].hospitals} preferred={parent.preferredHospital} currency={payer.currency} credits={sub?.creditsRemaining ?? 0} hasPlan={!!sub} goodwill={payer.goodwillCredit} />
     </div>
   );
 }

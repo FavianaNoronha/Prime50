@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { BookingStatus } from "@prisma/client";
 import { HttpError, body, requireUser, route } from "@/lib/api";
-import { assignCompanion, moveBooking } from "@/lib/bookings";
+import { moveBooking } from "@/lib/bookings";
+import { assignCompanion } from "@/lib/dispatch-engine";
 
 const schema = z.object({
   status: z.enum(BookingStatus),

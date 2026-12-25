@@ -1,5 +1,5 @@
 import "server-only";
-import { randomUUID } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { HttpError } from "./api";
@@ -32,6 +32,22 @@ const KINDS = {
   audio: { ok: (t: string) => t.startsWith("audio/"), ask: "That recording could not be read. Please try again." },
 };
 
+// Files are encrypted on disk (AES-256-GCM). Losing FILE_KEY means losing the files, so keep it safe and never change it.
+const MARK = Buffer.from("P50E1");
+const key = () => createHash("sha256").update(`files:${process.env.FILE_KEY || process.env.JWT_SECRET}`).digest();
+export function seal(data: Buffer) {
+  const iv = randomBytes(12), c = createCipheriv("aes-256-gcm", key(), iv);
+  const body = Buffer.concat([c.update(data), c.final()]);
+  return Buffer.concat([MARK, iv, c.getAuthTag(), body]);
+}
+/** Files saved before encryption was added have no mark, and are read as they are. */
+export function unseal(b: Buffer) {
+  if (!b.subarray(0, MARK.length).equals(MARK)) return b;
+  const at = MARK.length, d = createDecipheriv("aes-256-gcm", key(), b.subarray(at, at + 12));
+  d.setAuthTag(b.subarray(at + 12, at + 28));
+  return Buffer.concat([d.update(b.subarray(at + 28)), d.final()]);
+}
+
 /** Saves an upload and returns the URL to store. The type is read from the bytes, not the name. */
 export async function saveUpload(file: File, kind: keyof typeof KINDS = "document") {
   if (file.size > MAX) throw new HttpError(400, "That file is over 8 MB. Please choose a smaller one.");
@@ -40,7 +56,7 @@ export async function saveUpload(file: File, kind: keyof typeof KINDS = "documen
   if (!type || !KINDS[kind].ok(type)) throw new HttpError(400, KINDS[kind].ask);
   await mkdir(DIR, { recursive: true });
   const name = `${randomUUID()}.${TYPES[type]}`;
-  await writeFile(path.join(DIR, name), buf);
+  await writeFile(path.join(DIR, name), seal(buf), { mode: 0o600 });
   return `/api/files/${name}`;
 }
 
@@ -48,11 +64,8 @@ export async function readUpload(url: string) {
   const name = path.basename(url);
   const type = Object.entries(TYPES).find(([, ext]) => name.endsWith(`.${ext}`))?.[0];
   if (!/^[0-9a-f-]{36}\.\w+$/.test(name) || !type) throw new HttpError(404, "File not found.");
-  try {
-    return { data: await readFile(path.join(DIR, name)), type };
-  } catch {
-    throw new HttpError(404, "File not found.");
-  }
+  const raw = await readFile(path.join(DIR, name)).catch(() => { throw new HttpError(404, "File not found."); });
+  return { data: unseal(raw), type };
 }
 
 export const removeUpload = (url: string) => rm(path.join(DIR, path.basename(url)), { force: true });

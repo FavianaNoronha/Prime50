@@ -5,7 +5,8 @@ const NEXT: Record<BookingStatus, readonly BookingStatus[]> = {
   PENDING: ["ASSIGNED", "CANCELLED"],
   // EN_ROUTE is optional: a companion who walks across the road can check in straight away.
   ASSIGNED: ["EN_ROUTE", "IN_PROGRESS", "PENDING", "CANCELLED"],
-  EN_ROUTE: ["IN_PROGRESS"],
+  // PENDING again when the companion cannot come and we send someone else.
+  EN_ROUTE: ["IN_PROGRESS", "PENDING", "CANCELLED"],
   IN_PROGRESS: ["COMPLETED"],
   COMPLETED: ["REPORT_SENT"],
   REPORT_SENT: [],

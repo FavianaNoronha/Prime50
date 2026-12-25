@@ -1,13 +1,15 @@
 import "server-only";
-import type { BookingStatus, ServiceType, User } from "@prisma/client";
+import type { BookingStatus, Prisma, ServiceType, User } from "@prisma/client";
 import { db } from "./db";
 import { HttpError } from "./api";
 import { assertParent } from "./access";
 import { benefitProblem } from "./benefits";
 import { canMove } from "./booking-state";
 import { discounted, service, servicePrice } from "./catalog";
-import { firstName, fmtDateTime } from "./format";
-import { notifyFamily, notifyOther } from "./notifications";
+import { BACKUP_SLA_HOURS, GOODWILL, MAX_OVERTIME_HOURS, NO_SHOW_AFTER_MIN, OVERTIME_PAYOUT_INR, cancelOutcome, explainCancel, graceApplies, inCurrency, overtimePrice, type CancelInput, type UserReason } from "./booking-rules";
+import { dispatchBackup, findClash } from "./dispatch-engine";
+import { firstName, fmtDateTime, money } from "./format";
+import { notifyFamily, notifyOps, notifyOther } from "./notifications";
 
 export const activePlan = (payerId: string) =>
   db.subscription.findFirst({ where: { payerId, status: "ACTIVE", renewsAt: { gt: new Date() } }, orderBy: { createdAt: "desc" } });
@@ -49,13 +51,15 @@ export async function createBooking(user: User, input: NewBooking) {
   const code = input.benefitCode && price > 0 && input.payWith !== "credit" ? await checkBenefitCode(input.benefitCode, payer) : null;
   if (code) price = discounted(price, code.acct.discountPercent);
 
-  const useCredit = price > 0 && input.payWith === "credit";
+  const grace = graceApplies(input.serviceType, !!sub);
+  // With visits used up, an urgent visit is still booked and goes on the invoice.
+  const useCredit = price > 0 && input.payWith === "credit" && !(grace && sub!.creditsRemaining < 1);
   if (useCredit && !sub) throw new HttpError(400, "There is no active plan to use. Please choose another way to pay.");
 
   const booking = await db.$transaction(async (tx) => {
     if (useCredit) {
       const used = await tx.subscription.updateMany({
-        where: { id: sub!.id, creditsRemaining: { gt: 0 } },
+        where: { id: sub!.id, creditsRemaining: { gte: 1 } },
         data: { creditsRemaining: { decrement: 1 } },
       });
       if (!used.count) throw new HttpError(400, "This month's plan visits are used up. Please choose another way to pay.");
@@ -68,6 +72,14 @@ export async function createBooking(user: User, input: NewBooking) {
       if (!seat.count) throw new HttpError(400, `All ${code.acct.companyName} seats are in use.`);
       await tx.user.update({ where: { id: payer.id }, data: { corporateAccountId: code.acct.id } });
     }
+    // Goodwill from an earlier missed visit comes off the price.
+    const wallet = price > 0 && !useCredit ? (await tx.user.findUniqueOrThrow({ where: { id: payer.id } })).goodwillCredit : 0;
+    const goodwill = Math.min(wallet, price);
+    if (goodwill) {
+      const taken = await tx.user.updateMany({ where: { id: payer.id, goodwillCredit: { gte: goodwill } }, data: { goodwillCredit: { decrement: goodwill } } });
+      if (!taken.count) throw new HttpError(409, "Your credit just changed. Please try again.");
+      price -= goodwill;
+    }
     return tx.booking.create({
       data: {
         parentId: parent.id,
@@ -78,9 +90,11 @@ export async function createBooking(user: User, input: NewBooking) {
         specialNotes: input.specialNotes || null,
         bookedViaAgent: !!input.viaAgent,
         priceAmount: price,
+        goodwillUsed: goodwill,
+        durationMin: service(input.serviceType).minutes,
         currency: payer.currency,
         benefitCode: code?.acct.benefitCode,
-        paymentStatus: price === 0 ? "NOT_REQUIRED" : useCredit ? "PLAN_CREDIT" : input.payWith === "later" ? "PAY_LATER" : "UNPAID",
+        paymentStatus: price === 0 ? "NOT_REQUIRED" : useCredit ? "PLAN_CREDIT" : input.payWith === "checkout" ? "UNPAID" : grace ? "PAY_LATER_INVOICE" : "PAY_LATER",
         checklistJson: JSON.stringify(service(input.serviceType).checklist.map((label) => ({ label, done: false }))),
       },
     });
@@ -93,27 +107,133 @@ export async function createBooking(user: User, input: NewBooking) {
   return booking;
 }
 
-export async function assignCompanion(bookingId: string, companionId: string) {
-  const [b, c] = await Promise.all([
-    db.booking.findUnique({ where: { id: bookingId }, include: { parent: true } }),
-    db.companionProfile.findUnique({ where: { id: companionId }, include: { user: true } }),
-  ]);
+type Full = Prisma.BookingGetPayload<{ include: { parent: true; companion: { include: { user: true } } } }>;
+const load = async (id: string): Promise<Full> => {
+  const b = await db.booking.findUnique({ where: { id }, include: { parent: true, companion: { include: { user: true } } } });
   if (!b) throw new HttpError(404, "Booking not found.");
-  if (!c || !c.isActive || !c.aadhaarVerified || !c.policeVerified) throw new HttpError(400, "Only active, fully verified companions can be assigned.");
-  if (b.status !== "PENDING" && b.status !== "ASSIGNED") throw new HttpError(400, "This visit has already started.");
-  const blocked = await db.companionPreference.findUnique({ where: { parentId_companionId: { parentId: b.parentId, companionId } } });
-  if (blocked?.preference === "DO_NOT_MATCH") throw new HttpError(400, `This family has asked for someone other than ${c.user.name}.`);
-  const clash = await db.booking.findFirst({
-    where: {
-      companionId, id: { not: b.id }, status: { in: ["ASSIGNED", "EN_ROUTE", "IN_PROGRESS"] },
-      scheduledAt: { gt: new Date(b.scheduledAt.getTime() - 3 * 3600_000), lt: new Date(b.scheduledAt.getTime() + 3 * 3600_000) },
-    },
+  return b;
+};
+const cancelInput = (b: Full): CancelInput => ({
+  status: b.status, scheduledAt: b.scheduledAt, hasCompanion: !!b.companionId, price: b.priceAmount, currency: b.currency, paymentStatus: b.paymentStatus, goodwillUsed: b.goodwillUsed, payoutInr: service(b.serviceType).payoutInr,
+});
+
+/** Who may use which reason. A companion can only say they cannot come, or that they were turned away. */
+async function checkCancel(user: User, b: Full, reason?: UserReason) {
+  if (user.role === "COMPANION") {
+    if (b.companion?.userId !== user.id) throw new HttpError(403, "That visit is not yours.");
+    if (reason !== "COMPANION_NO_SHOW" && reason !== "PARENT_REFUSED_AT_DOOR") throw new HttpError(403, "Only the family or our ops desk can cancel this visit.");
+  } else if (user.role !== "ADMIN") await assertParent(user, b.parentId);
+  if (!["PENDING", "ASSIGNED", "EN_ROUTE"].includes(b.status)) throw new HttpError(400, "This visit has already started, so it cannot be cancelled here. Please call us.");
+  if (reason === "COMPANION_NO_SHOW") {
+    if (!b.companionId) throw new HttpError(400, "No companion was assigned to this visit yet.");
+    if (["PAYER", "PARENT"].includes(user.role) && Date.now() < b.scheduledAt.getTime() + NO_SHOW_AFTER_MIN * 60_000) throw new HttpError(400, `You can report this from ${NO_SHOW_AFTER_MIN} minutes after the visit time. Please call the companion first.`);
+  }
+  if (reason === "PARENT_REFUSED_AT_DOOR" && !b.refusedAt) throw new HttpError(400, "The companion has not recorded reaching the door.");
+}
+
+/** What cancelling would cost right now, for the screen that asks "are you sure?". */
+export async function quoteCancel(user: User, id: string, reason?: UserReason) {
+  const b = await load(id);
+  await checkCancel(user, b, reason);
+  const input = cancelInput(b), o = cancelOutcome(input, reason);
+  return { reason: o.reason, fee: o.fee, refund: o.refund, creditBack: o.creditBack, currency: b.currency, lines: explainCancel(o, input) };
+}
+
+const returnCredits = async (tx: Prisma.TransactionClient, payerId: string, n: number) => {
+  if (!n) return;
+  const sub = await tx.subscription.findFirst({ where: { payerId, status: "ACTIVE" }, orderBy: { createdAt: "desc" } });
+  if (sub) await tx.subscription.update({ where: { id: sub.id }, data: { creditsRemaining: { increment: n } } });
+};
+
+export async function cancelBooking(user: User, id: string, { reason, expectFee, note }: { reason?: UserReason; expectFee?: number; note?: string } = {}) {
+  const b = await load(id);
+  await checkCancel(user, b, reason);
+  if (reason === "COMPANION_NO_SHOW") return reportNoShow(user, b, note);
+  const o = cancelOutcome(cancelInput(b), reason);
+  // The clock moves while people decide. Nobody is charged more than the figure they agreed to.
+  if (expectFee !== undefined && o.fee > expectFee) throw new HttpError(409, "The time left has changed, and so has the charge. Please look at it again.");
+  await db.$transaction(async (tx) => {
+    const done = await tx.booking.updateMany({
+      where: { id: b.id, status: b.status, companionId: b.companionId, paymentStatus: b.paymentStatus },
+      data: { status: "CANCELLED", cancellationReason: o.reason, cancelledAt: new Date(), cancelledBy: user.name, feeAmount: o.fee, refundAmount: { increment: o.refund }, paymentStatus: o.paymentStatus, ...NO_LOCATION },
+    });
+    if (!done.count) throw new HttpError(409, "This visit just changed. Please refresh.");
+    await returnCredits(tx, b.payerId, o.creditBack);
+    if (o.goodwillBack) await tx.user.update({ where: { id: b.payerId }, data: { goodwillCredit: { increment: o.goodwillBack } } });
+    await tx.bookingEvent.create({ data: { bookingId: b.id, companionId: b.companionId, kind: "CANCELLED", byName: user.name, note: note || null, payoutInr: o.payoutInr + o.travelInr } });
   });
-  if (clash) throw new HttpError(400, `${c.user.name} already has a visit within 3 hours of this one.`);
-  const updated = await db.booking.update({ where: { id: b.id }, data: { companionId, status: "ASSIGNED", assignedAt: new Date() } });
-  await notifyFamily(b.parent, `${c.user.name} (${c.qualification}) will be with ${firstName(b.parent.fullName)} on ${fmtDateTime(b.scheduledAt)}. Aadhaar and police checks are done.`, b.id);
-  await notifyOther(c.user.phone ?? c.user.email, `New visit: ${b.parent.fullName}, ${fmtDateTime(b.scheduledAt)}, ${b.hospitalOrLocation}.`, { bookingId: b.id });
-  return updated;
+  const cost = o.fee ? ` Charge: ${money(o.fee, b.currency)}.` : "", back = o.refund ? ` Refund: ${money(o.refund, b.currency)}.` : o.creditBack ? ` ${o.creditBack === 1 ? "Your plan visit is" : "Half a plan visit is"} back on your plan.` : "";
+  await notifyFamily(b.parent, `Cancelled: the visit on ${fmtDateTime(b.scheduledAt)}.${cost}${back}${o.reason === "MEDICAL_EMERGENCY_WAIVER" ? ` Nothing is charged. We hope ${firstName(b.parent.fullName)} is better soon.` : ""}`, b.id);
+  if (b.companion) await notifyOther(b.companion.user.phone ?? b.companion.user.email, `Cancelled: ${b.parent.fullName}, ${fmtDateTime(b.scheduledAt)}. That time is free again.${o.payoutInr + o.travelInr ? ` You will be paid ${money(o.payoutInr + o.travelInr, "INR")} for it.` : ""}`, { bookingId: b.id });
+  if (o.reason === "MEDICAL_EMERGENCY_WAIVER") await notifyOps(`Medical waiver used by ${user.name} for ${b.parent.fullName}, ${fmtDateTime(b.scheduledAt)}.${note ? ` ${note}` : ""} Please check on them.`, { parentId: b.parentId, bookingId: b.id });
+  return { ...o, reassigned: null };
+}
+
+/** The visit lives on: the family pays nothing for it, and the next suitable companion is sent. */
+async function reportNoShow(user: User, b: Full, note?: string) {
+  const o = cancelOutcome(cancelInput(b), "COMPANION_NO_SHOW");
+  const gift = inCurrency(GOODWILL, b.currency), who = b.companion!;
+  // If the time has already passed, the new companion needs an hour to get there.
+  const soonest = new Date(Math.ceil((Date.now() + 60 * 60_000) / 300_000) * 300_000);
+  const at = b.scheduledAt > soonest ? b.scheduledAt : soonest;
+  await db.$transaction(async (tx) => {
+    const done = await tx.booking.updateMany({
+      where: { id: b.id, status: b.status, companionId: b.companionId, paymentStatus: b.paymentStatus },
+      data: { status: "PENDING", companionId: null, assignedAt: null, enRouteAt: null, refusedAt: null, scheduledAt: at, backupDueAt: new Date(Date.now() + BACKUP_SLA_HOURS * 3600_000), refundAmount: { increment: o.refund }, paymentStatus: o.paymentStatus, goodwillUsed: 0, ...NO_LOCATION },
+    });
+    if (!done.count) throw new HttpError(409, "This visit just changed. Please refresh.");
+    await returnCredits(tx, b.payerId, o.creditBack);
+    await tx.user.update({ where: { id: b.payerId }, data: { goodwillCredit: { increment: gift + o.goodwillBack } } });
+    await tx.companionProfile.update({ where: { id: who.id }, data: { penaltyFlags: { increment: 1 } } });
+    await tx.bookingEvent.create({ data: { bookingId: b.id, companionId: who.id, kind: "NO_SHOW", byName: user.name, note: note || null } });
+  });
+  const free = o.refund ? ` You will get ${money(o.refund, b.currency)} back in full` : o.creditBack ? " Your plan visit is back on your plan" : " You will not be charged for this visit";
+  await notifyFamily(b.parent, `We are sorry. ${who.user.name} cannot be with ${firstName(b.parent.fullName)}. We are sending someone else.${free}, and we have added ${money(gift, b.currency)} for next time.`, b.id);
+  await notifyOther(who.user.phone ?? who.user.email, `The visit with ${b.parent.fullName} has moved to someone else, and a missed visit is noted on your profile. If that is wrong, please call our ops desk.`, { bookingId: b.id });
+  await notifyOps(`P1: ${who.user.name} did not come for ${b.parent.fullName}. Finding a replacement.`, { parentId: b.parentId, bookingId: b.id });
+  const backup = await dispatchBackup(b.id);
+  return { ...o, goodwill: gift, scheduledAt: at, reassigned: backup && { companionId: backup.id, name: backup.user.name } };
+}
+
+/** Wiped whenever a visit ends, so nobody's position outlives it. */
+const NO_LOCATION = { liveLat: null, liveLng: null, liveAccuracy: null, liveAt: null };
+
+/** The companion asks for one more hour. On Peace of Mind Complete it is given at once, otherwise the family is asked. */
+export async function requestOvertime(user: User, id: string) {
+  const b = await load(id);
+  if (b.companion?.userId !== user.id) throw new HttpError(403, "That visit is not yours.");
+  if (b.status !== "IN_PROGRESS") throw new HttpError(400, "You can ask for more time once the visit has started.");
+  if (b.overtimeStatus === "REQUESTED") throw new HttpError(400, "The family has already been asked. Please wait for their answer.");
+  if (b.overtimeHours >= MAX_OVERTIME_HOURS) throw new HttpError(400, "Please call our ops desk to go on longer.");
+  const price = overtimePrice(b.currency, (await activePlan(b.payerId))?.planTier);
+  await db.booking.update({ where: { id: b.id }, data: { overtimeStatus: "REQUESTED" } });
+  if (price === 0) return approveOvertime(b, user.name, 0);
+  await notifyFamily(b.parent, `The doctor is running late. ${user.name} asks to stay one more hour with ${firstName(b.parent.fullName)} for ${money(price, b.currency)}. Open the visit to say yes.`, b.id);
+  return { status: "REQUESTED", price };
+}
+
+export async function answerOvertime(user: User, id: string, approve: boolean) {
+  const b = await load(id);
+  if (user.role !== "ADMIN") await assertParent(user, b.parentId);
+  if (b.overtimeStatus !== "REQUESTED" || b.status !== "IN_PROGRESS") throw new HttpError(400, "Nobody is asking for more time on this visit.");
+  if (approve) return approveOvertime(b, user.name, overtimePrice(b.currency, (await activePlan(b.payerId))?.planTier));
+  await db.booking.update({ where: { id: b.id }, data: { overtimeStatus: "DECLINED" } });
+  if (b.companion) await notifyOther(b.companion.user.phone ?? b.companion.user.email, `The family cannot add an hour. Please see ${firstName(b.parent.fullName)} home, or call our ops desk if that is not possible.`, { bookingId: b.id });
+  await notifyOps(`Extra hour declined for ${b.parent.fullName}. Please check they can get home.`, { parentId: b.parentId, bookingId: b.id });
+  return { status: "DECLINED", price: 0 };
+}
+
+async function approveOvertime(b: Full, by: string, price: number) {
+  const clash = await db.$transaction(async (tx) => {
+    const done = await tx.booking.updateMany({ where: { id: b.id, status: "IN_PROGRESS", overtimeStatus: "REQUESTED" }, data: { overtimeStatus: "APPROVED", overtimeHours: { increment: 1 }, durationMin: { increment: 60 }, addOnAmount: { increment: price } } });
+    if (!done.count) throw new HttpError(409, "This was already answered.");
+    await tx.bookingEvent.create({ data: { bookingId: b.id, companionId: b.companionId, kind: "OVERTIME", byName: by, note: price ? `1 hour, ${money(price, b.currency)}` : "1 hour, included in the plan", payoutInr: OVERTIME_PAYOUT_INR } });
+    return b.companionId ? findClash(tx, b.companionId, { scheduledAt: b.scheduledAt, durationMin: b.durationMin + 60 }, { bookingId: b.id }) : null;
+  });
+  if (clash) await notifyOps(`${b.companion!.user.name} is staying an hour longer with ${b.parent.fullName}, which runs into their ${clash.what} at ${fmtDateTime(clash.scheduledAt)}. Please move one of them.`, { parentId: b.parentId, bookingId: b.id });
+  await notifyFamily(b.parent, `One more hour is added to ${firstName(b.parent.fullName)}'s visit${price ? ` for ${money(price, b.currency)}` : ", included in your plan"}.`, b.id);
+  if (b.companion && price) await notifyOther(b.companion.user.phone ?? b.companion.user.email, `The family said yes to one more hour with ${firstName(b.parent.fullName)}.`, { bookingId: b.id });
+  return { status: "APPROVED", price };
 }
 
 export async function moveBooking(user: User, bookingId: string, to: BookingStatus, gps?: { lat: number; lng: number }) {
@@ -121,25 +241,13 @@ export async function moveBooking(user: User, bookingId: string, to: BookingStat
   if (!b) throw new HttpError(404, "Booking not found.");
 
   if (to === "CANCELLED") {
-    if (user.role !== "ADMIN") await assertParent(user, b.parentId);
-    if (b.status !== "PENDING" && b.status !== "ASSIGNED") throw new HttpError(400, "This visit has already started, so it cannot be cancelled here. Please call us.");
-    await db.$transaction(async (tx) => {
-      const done = await tx.booking.updateMany({
-        where: { id: b.id, status: b.status },
-        data: { status: "CANCELLED", paymentStatus: b.paymentStatus === "PAID" ? "REFUND_DUE" : b.paymentStatus === "PLAN_CREDIT" ? "NOT_REQUIRED" : b.paymentStatus },
-      });
-      if (!done.count) throw new HttpError(409, "This visit just changed. Please refresh.");
-      if (b.paymentStatus === "PLAN_CREDIT") {
-        const sub = await tx.subscription.findFirst({ where: { payerId: b.payerId, status: "ACTIVE" }, orderBy: { createdAt: "desc" } });
-        if (sub) await tx.subscription.update({ where: { id: sub.id }, data: { creditsRemaining: { increment: 1 } } });
-      }
-    });
-    await notifyFamily(b.parent, `Cancelled: the visit on ${fmtDateTime(b.scheduledAt)}.`, b.id);
+    await cancelBooking(user, bookingId);
     return;
   }
 
   const isTheirs = b.companion?.userId === user.id;
   if (!isTheirs && user.role !== "ADMIN") throw new HttpError(403, "That visit is not yours.");
+  if (to === "IN_PROGRESS" && b.refusedAt) throw new HttpError(400, "You recorded that they did not want to go. If that has changed, tap “They will go after all” first.");
   if (!["EN_ROUTE", "IN_PROGRESS", "COMPLETED"].includes(to) || !canMove(b.status, to)) throw new HttpError(400, "That step is not next for this visit.");
   const now = new Date();
   await db.booking.update({
@@ -147,8 +255,9 @@ export async function moveBooking(user: User, bookingId: string, to: BookingStat
     data: {
       status: to,
       ...(to === "EN_ROUTE" && { enRouteAt: now }),
-      ...(to === "IN_PROGRESS" && { checkInAt: now, checkInLat: gps?.lat, checkInLng: gps?.lng }),
-      ...(to === "COMPLETED" && { checkOutAt: now }),
+      // Sharing on the way ends at the door unless the member has agreed to be on the map.
+      ...(to === "IN_PROGRESS" && { checkInAt: now, checkInLat: gps?.lat, checkInLng: gps?.lng, ...(!b.parent.liveLocationAt && NO_LOCATION) }),
+      ...(to === "COMPLETED" && { checkOutAt: now, overtimeStatus: null, ...NO_LOCATION }),
     },
   });
   if (to === "COMPLETED" && b.companionId)

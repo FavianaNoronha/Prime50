@@ -21,3 +21,6 @@ export const contrast = (page: Page, selector: string) => page.locator(selector)
     return { text: e.textContent!.trim().slice(0, 40), ratio: (a + 0.05) / (b + 0.05) };
   });
 });
+
+/** Map pictures come from the internet, which tests never use. */
+export const noTiles = (page: Page) => page.route(/tile\.openstreetmap\.org/, (r) => r.fulfill({ contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") }));

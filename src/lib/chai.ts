@@ -25,11 +25,11 @@ export async function checkInChai(_user: User, parent: ParentProfile, moodNote?:
 }
 
 /** Members who normally check in, but have not today. Someone who has never used the button is not chased. */
-export async function missedChai(cities: City[], now = new Date()) {
+export async function missedChai(cities?: City[], now = new Date()) {
   if (istClock(now).getUTCHours() < CHAI_CUTOFF_HOUR) return [];
   const today = istDate(now);
   return db.parentProfile.findMany({
-    where: { city: { in: cities }, chaiCheckIns: { some: { dateKey: { gte: istDate(new Date(now.getTime() - 14 * 86400_000)), lt: today } }, none: { dateKey: today } } },
+    where: { city: cities && { in: cities }, chaiCheckIns: { some: { dateKey: { gte: istDate(new Date(now.getTime() - 14 * 86400_000)), lt: today } }, none: { dateKey: today } } },
     orderBy: { fullName: "asc" },
   });
 }

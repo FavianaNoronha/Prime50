@@ -10,7 +10,7 @@ import { PartnerInquiry } from "@/components/landing/PartnerInquiry";
 
 const SAMPLE = {
   fullName: "Your name here", memberCardNumber: "P50-GOA-0050", bloodGroup: "B+", allergies: "Penicillin", preferredHospital: "Your choice",
-  emergencyContactName: "Your person", emergencyContactPhone: "", city: "GOA_PANJIM" as const, is50PlusVerified: true, chronicConditions: "Sample card",
+  emergencyContactName: "Your person", emergencyContactPhone: "", city: "NORTH_GOA_PANJIM_PORVORIM" as const, is50PlusVerified: true, chronicConditions: "Sample card",
 };
 
 const VISIT = [

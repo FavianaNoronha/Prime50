@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import type { Metadata } from "next";
 import { PrintNow } from "@/components/PrintButton";
 import { EasyBar } from "@/components/MemberShell";
@@ -27,13 +28,16 @@ export default async function Page() {
   const rows = [...new Set(meds.map((m) => `${m.name}|${m.dosage}`))].map((k) => { const g = meds.filter((m) => `${m.name}|${m.dosage}` === k); return { name: g[0].name, dosage: g[0].dosage, how: g[0].instructions, slots: g.map((m) => m.scheduleSlot) }; });
   const quote = card?.transcriptEn && card.transcriptEn.length > 190 ? `${card.transcriptEn.slice(0, 190).replace(/\s+\S*$/, "")}…` : card?.transcriptEn;
 
+  // A full week still prints on one sheet: the more lines there are, the smaller they print. 1000 is a little under one A4 page in CSS pixels.
+  const fit = Math.max(0.6, Math.min(1, 1000 / (745 + 68 * visits.length + 62 * rows.length))).toFixed(3);
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 pb-28">
       <div className="no-print">
         <EasyBar user={user} parent={parent} />
         <PageHead title="Sunday Fridge Gazette" sub="The week on one page, in large print. Put it on the fridge."><div className="flex flex-wrap gap-2"><ParentSwitcher parents={parents.map((p) => ({ id: p.id, name: firstName(p.fullName) }))} current={parent.id} /><PrintNow>Print Sunday Fridge Gazette</PrintNow></div></PageHead>
       </div>
-      <article className="print-sheet gazette" aria-label="Sunday Fridge Gazette">
+      <article className="print-sheet gazette" style={{ "--gz": fit } as CSSProperties} aria-label="Sunday Fridge Gazette">
         <header>
           <p className="gz-small">{BRAND} Family Edition <span>{firstName(parent.fullName)}&rsquo;s copy</span></p>
           <h2>The Sunday Fridge Gazette</h2>

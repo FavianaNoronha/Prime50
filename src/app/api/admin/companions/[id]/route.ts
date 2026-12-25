@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { HttpError, body, requireUser, route } from "@/lib/api";
+import { TIER_KEYS } from "@/lib/dispatch-rules";
 import { db } from "@/lib/db";
 
-const schema = z.object({ aadhaarVerified: z.boolean(), policeVerified: z.boolean(), credentialChecked: z.boolean(), isActive: z.boolean() }).partial();
+const schema = z.object({ aadhaarVerified: z.boolean(), policeVerified: z.boolean(), credentialChecked: z.boolean(), isActive: z.boolean(), tier: z.enum(TIER_KEYS), penaltyFlags: z.literal(0) }).partial();
 
 export const PATCH = route(async (req, { id }) => {
   await requireUser("ADMIN");

@@ -1,6 +1,6 @@
 // Single source of truth for prices, services, cities and hospitals.
 // Safe to import from client components: no secrets, no database access.
-import type { City, PayerSegment, PlanTier, ServiceType } from "@prisma/client";
+import type { City, CompanionTier, PayerSegment, PlanTier, ServiceType } from "@prisma/client";
 
 export const BRAND = process.env.NEXT_PUBLIC_BRAND_NAME || "Prime50";
 export const DEMO_MODE = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
@@ -20,48 +20,52 @@ export interface ServiceDef {
   /** Rupees paid to the companion per completed visit. Working assumption, not from the business plan. */
   payoutInr: number;
   checklist: string[];
+  /** Time kept in the companion's day. Only the 3-hour doctor visit comes from the plan. */
+  minutes: number;
+  /** The lowest companion tier that may do this. */
+  tier: CompanionTier;
 }
 
 const CARE_CHECKLIST = ["Introduced yourself and showed ID", "Talked through needs with the member and family", "Checked home for fall risks", "Noted current medicines"];
 
 export const SERVICES: ServiceDef[] = [
   {
-    type: "OPD_ESCORT", layer: 1, name: "Accompanied doctor visit", inr: 999, usd: 15, payoutInr: 600,
+    type: "OPD_ESCORT", layer: 1, minutes: 180, tier: "CARE_COMPANION", name: "Accompanied doctor visit", inr: 999, usd: 15, payoutInr: 600,
     blurb: "Door-to-door cab, hospital queue, notes from the doctor, and a same-day summary for the family.",
     checklist: ["Collected member from home", "Carried ID, old reports and insurance card", "Registered at hospital desk", "Sat in on the consultation and took notes", "Bought prescribed medicines", "Dropped member home safely"],
   },
   {
-    type: "DIAGNOSTICS_PHARMACY", layer: 1, name: "Home tests and pharmacy run", inr: 499, usd: 8, payoutInr: 300,
+    type: "DIAGNOSTICS_PHARMACY", layer: 1, minutes: 60, tier: "CARE_COMPANION", name: "Home tests and pharmacy run", inr: 499, usd: 8, payoutInr: 300,
     blurb: "Blood collection at home, medicine refills, and the weekly pill box sorted.",
     checklist: ["Confirmed fasting status if needed", "Sample collected and labelled", "Medicines matched to prescription", "Weekly pill box sorted"],
   },
   {
-    type: "EMERGENCY_SUPPORT", layer: 1, name: "Emergency hospitalisation support", inr: 2499, usd: 35, payoutInr: 1500,
+    type: "EMERGENCY_SUPPORT", layer: 1, minutes: 240, tier: "CARE_COMPANION", name: "Emergency hospitalisation support", inr: 2499, usd: 35, payoutInr: 1500,
     blurb: "A companion at the hospital for admission forms, the cashless insurance desk, and family updates. Included in monthly plans.",
     checklist: ["Reached hospital", "Called the family", "Admission form completed", "Cashless insurance request filed", "Attending doctor's name shared with family"],
   },
   {
-    type: "CYBER_SCAM_SHIELD", layer: 2, name: "Digital safety visit", inr: 499, usd: 8, payoutInr: 300,
+    type: "CYBER_SCAM_SHIELD", layer: 2, minutes: 60, tier: "CLUB_HOST", name: "Digital safety visit", inr: 499, usd: 8, payoutInr: 300,
     blurb: "In-person help with UPI limits, banking apps, spam blocking and what to do when a call feels wrong.",
     checklist: ["Set UPI transaction limits", "Turned on spam call blocking", "Saved 1930 cyber helpline", "Practised one fake scam call"],
   },
   {
-    type: "LIFE_ADMIN_ERRAND", layer: 2, name: "Life-admin errand", inr: 699, usd: 10, payoutInr: 420,
+    type: "LIFE_ADMIN_ERRAND", layer: 2, minutes: 120, tier: "CLUB_HOST", name: "Life-admin errand", inr: 699, usd: 10, payoutInr: 420,
     blurb: "Bank KYC, Jeevan Pramaan, tax and utility bills, airport runs, or supervising a home repair.",
     checklist: ["Confirmed documents needed", "Errand completed", "Receipts photographed", "Originals returned to member"],
   },
   {
-    type: "SOCIAL_MOBILITY", layer: 2, name: "Social outing", inr: 499, usd: 8, payoutInr: 300,
+    type: "SOCIAL_MOBILITY", layer: 2, minutes: 120, tier: "CLUB_HOST", name: "Social outing", inr: 499, usd: 8, payoutInr: 300,
     blurb: "Company and transport to a walk, club meetup, temple, church or family function.",
     checklist: ["Collected member from home", "Stayed with member at venue", "Dropped member home safely"],
   },
   {
-    type: "HOME_ATTENDANT", layer: 3, name: "Home attendant", inr: 0, usd: 0, payoutInr: 500,
+    type: "HOME_ATTENDANT", layer: 3, minutes: 60, tier: "CARE_COMPANION", name: "Home attendant", inr: 0, usd: 0, payoutInr: 500,
     quote: "₹12,000 to ₹45,000 a month", checklist: CARE_CHECKLIST,
     blurb: "12-hour or live-in attendant. We start with a free home assessment, then quote.",
   },
   {
-    type: "HOME_NURSING_PHYSIO", layer: 3, name: "Home nursing and physiotherapy", inr: 0, usd: 0, payoutInr: 500,
+    type: "HOME_NURSING_PHYSIO", layer: 3, minutes: 60, tier: "LICENSED_NURSE", name: "Home nursing and physiotherapy", inr: 0, usd: 0, payoutInr: 500,
     quote: "Physio ₹800 to ₹1,500 a session. Nursing ₹22,000 to ₹60,000 a month", checklist: CARE_CHECKLIST,
     blurb: "Qualified nurses and physiotherapists from our clinical partners. Starts with a free assessment.",
   },
@@ -115,14 +119,17 @@ export const planPrice = (id: string, currency: string) => {
   return p ? (currency === "USD" ? p.usd : p.inr) : 0;
 };
 
-export const CITIES: Record<City, { label: string; region: Region }> = {
-  GOA_PANJIM: { label: "Panjim, Goa", region: "goa" },
-  GOA_MARGAO: { label: "Margao, Goa", region: "goa" },
-  GOA_MAPUSA: { label: "Mapusa, Goa", region: "goa" },
-  MANGALORE: { label: "Mangalore", region: "mangalore" },
-  UDUPI: { label: "Udupi", region: "mangalore" },
-  HYDERABAD_WEST: { label: "Hyderabad West (Gachibowli, Jubilee Hills)", region: "hyderabad" },
-  HYDERABAD_CENTRAL: { label: "Hyderabad Central (Secunderabad)", region: "hyderabad" },
+/** The launch zones come first. The last three are kept because members already live there. */
+export const CITIES: Record<City, { label: string; region: Region; card: string; launch: boolean }> = {
+  HYD_GACHIBOWLI: { label: "Gachibowli, Hyderabad", region: "hyderabad", card: "HYD", launch: true },
+  HYD_KONDAPUR: { label: "Kondapur, Hyderabad", region: "hyderabad", card: "HYD", launch: true },
+  MNG_CENTRAL: { label: "Mangalore (Kadri, Bejai, Kankanady)", region: "mangalore", card: "MNG", launch: true },
+  MNG_BC_ROAD: { label: "BC Road and Bantwal", region: "mangalore", card: "MNG", launch: true },
+  NORTH_GOA_PANJIM_PORVORIM: { label: "Panjim and Porvorim, Goa", region: "goa", card: "GOA", launch: true },
+  NORTH_GOA_MAPUSA: { label: "Mapusa, Goa", region: "goa", card: "GOA", launch: true },
+  HYD_SECUNDERABAD: { label: "Secunderabad", region: "hyderabad", card: "HYD", launch: false },
+  UDUPI: { label: "Udupi", region: "mangalore", card: "UDP", launch: false },
+  SOUTH_GOA_MARGAO: { label: "Margao, Goa", region: "goa", card: "GOA", launch: false },
 };
 export type Region = "goa" | "mangalore" | "hyderabad";
 export const CITY_KEYS = Object.keys(CITIES) as [City, ...City[]];
@@ -133,7 +140,7 @@ export const REGIONS: Record<Region, { label: string; languages: string[]; hospi
     hospitals: ["Manipal Hospital Goa", "Goa Medical College, Bambolim", "Victor Hospital, Margao"],
   },
   mangalore: {
-    label: "Mangalore & Udupi",
+    label: "Mangalore, BC Road & Udupi",
     languages: ["Tulu", "Kannada", "Konkani", "English"],
     hospitals: ["KMC Hospital Attavar", "Father Muller Medical College Hospital", "Kasturba Hospital, Manipal"],
   },
@@ -173,10 +180,12 @@ export const STATUS_FLOW = ["PENDING", "ASSIGNED", "EN_ROUTE", "IN_PROGRESS", "C
 export const PAYMENT_LABEL = {
   UNPAID: "Payment not finished",
   PAY_LATER: "Pay before the visit",
+  PAY_LATER_INVOICE: "Visit goes ahead, pay after",
   PAID: "Paid",
-  PLAN_CREDIT: "Used 1 plan visit",
+  PLAN_CREDIT: "Plan visit",
   NOT_REQUIRED: "Nothing to pay",
   REFUND_DUE: "Refund due",
+  REFUNDED: "Refunded",
 } as const;
 
 export const NATIONAL_EMERGENCY = "112";

@@ -4,8 +4,9 @@ import type { City } from "@prisma/client";
 // Open-Meteo needs no key and is sent the city's coordinates only, never anything about a member.
 // Its free tier is for non-commercial use: take a paid plan, or change this file, before launch.
 const AT: Record<City, [number, number]> = {
-  GOA_PANJIM: [15.49, 73.83], GOA_MARGAO: [15.27, 73.96], GOA_MAPUSA: [15.59, 73.81], MANGALORE: [12.87, 74.84], UDUPI: [13.34, 74.75],
-  HYDERABAD_WEST: [17.44, 78.35], HYDERABAD_CENTRAL: [17.41, 78.48],
+  NORTH_GOA_PANJIM_PORVORIM: [15.51, 73.83], NORTH_GOA_MAPUSA: [15.59, 73.81], SOUTH_GOA_MARGAO: [15.27, 73.96],
+  MNG_CENTRAL: [12.87, 74.84], MNG_BC_ROAD: [12.88, 75.03], UDUPI: [13.34, 74.75],
+  HYD_GACHIBOWLI: [17.44, 78.35], HYD_KONDAPUR: [17.46, 78.36], HYD_SECUNDERABAD: [17.44, 78.5],
 };
 const sky = (c: number) => (c === 0 ? "clear skies" : c <= 2 ? "a little cloud" : c === 3 ? "cloudy" : c <= 48 ? "misty" : c <= 57 ? "a light drizzle" : c <= 67 || (c >= 80 && c <= 82) ? "rain, so carry an umbrella" : c >= 95 ? "thunderstorms, so best to stay in" : "mixed weather");
 

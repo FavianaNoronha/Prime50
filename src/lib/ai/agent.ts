@@ -4,6 +4,7 @@ import type { AgentConversation, User } from "@prisma/client";
 import { db } from "../db";
 import { HttpError } from "../api";
 import { assertParent } from "../access";
+import { amountDue } from "../booking-rules";
 import { activePlan, createBooking } from "../bookings";
 import { BRAND, service, servicePrice } from "../catalog";
 import { fmtDateTime, istClock, parseJson } from "../format";
@@ -90,11 +91,11 @@ async function commit(user: User, p: Pending): Promise<{ text: string; card: Car
   }
   const payer = await db.user.findUniqueOrThrow({ where: { id: parent.payerId } });
   const sub = await activePlan(payer.id);
-  const credit = !!sub && sub.creditsRemaining > 0 && servicePrice(p.serviceType, payer.currency) > 0 && p.serviceType !== "EMERGENCY_SUPPORT";
+  const credit = !!sub && sub.creditsRemaining >= 1 && servicePrice(p.serviceType, payer.currency) > 0 && p.serviceType !== "EMERGENCY_SUPPORT";
   const b = await createBooking(user, { ...p, scheduledAt: new Date(p.scheduledAt), payWith: credit ? "credit" : "later", viaAgent: true });
-  const payLink = b.paymentStatus === "PAY_LATER";
+  const payLink = amountDue(b) > 0;
   return {
-    text: `Booked for ${fmtDateTime(b.scheduledAt)}. ${payLink ? "Please pay before the visit. " : ""}I will let you know who is coming.`,
+    text: `Booked for ${fmtDateTime(b.scheduledAt)}. ${b.paymentStatus === "PAY_LATER_INVOICE" ? "Your plan visits are used up, so you can pay after the visit. " : payLink ? "Please pay before the visit. " : ""}I will let you know who is coming.`,
     card: { kind: "booking_done", bookingId: b.id, parentName: parent.fullName, service: service(b.serviceType).name, when: fmtDateTime(b.scheduledAt), where: b.hospitalOrLocation, payLink },
   };
 }

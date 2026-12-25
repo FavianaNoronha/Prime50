@@ -1,27 +1,20 @@
-import { z } from "zod";
 import { requireUser, route } from "@/lib/api";
 import { assertParent } from "@/lib/access";
 import { db } from "@/lib/db";
-import { saveUpload } from "@/lib/storage";
+import { addDocument, docSchema } from "@/lib/documents";
 
-const schema = z.object({
-  docType: z.enum(["INSURANCE", "HOSPITAL_LIST", "CONSENT", "ID", "OTHER"]),
-  title: z.string().trim().min(2, "please give it a name").max(120),
-  providerOrPolicyNo: z.string().trim().max(120).optional(),
-  notes: z.string().trim().max(1000).optional(),
-});
-
+/** The family sees every paper. Our desk sees only those marked for emergencies. */
 export const GET = route(async (_req, { id }) => {
-  const parent = await assertParent(await requireUser("PAYER", "PARENT", "ADMIN"), id);
-  return { docs: await db.emergencyVaultDoc.findMany({ where: { parentId: parent.id }, orderBy: { updatedAt: "desc" } }) };
+  const user = await requireUser("PAYER", "PARENT", "ADMIN");
+  const parent = await assertParent(user, id);
+  return { docs: await db.emergencyVaultDoc.findMany({ where: { parentId: parent.id, ...(user.role === "ADMIN" && { inEmergency: true }) }, orderBy: { updatedAt: "desc" } }) };
 });
 
 export const POST = route(async (req, { id }) => {
-  const parent = await assertParent(await requireUser("PAYER", "PARENT"), id);
+  const user = await requireUser("PAYER", "PARENT");
+  const parent = await assertParent(user, id);
   const form = await req.formData();
   const file = form.get("file");
   form.delete("file");
-  const d = schema.parse(Object.fromEntries(form));
-  const fileUrl = file instanceof File && file.size ? await saveUpload(file) : null;
-  return { doc: await db.emergencyVaultDoc.create({ data: { ...d, fileUrl, parentId: parent.id } }) };
+  return { doc: await addDocument(user, parent.id, docSchema.parse(Object.fromEntries(form)), file instanceof File && file.size ? file : null) };
 });

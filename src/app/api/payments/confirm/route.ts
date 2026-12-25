@@ -2,7 +2,7 @@ import { z } from "zod";
 import { HttpError, body, requireUser, route } from "@/lib/api";
 import { db } from "@/lib/db";
 import { verifyPayment } from "@/lib/payments";
-import { settlePayment } from "@/lib/settle";
+import { paymentFailed, settlePayment } from "@/lib/settle";
 
 const schema = z.object({
   paymentId: z.string(),
@@ -19,8 +19,8 @@ export const POST = route(async (req) => {
   if (!p) throw new HttpError(404, "Payment not found.");
   if (p.status === "PAID") return { paid: true };
   if (d.failed || !(await verifyPayment(p, d))) {
-    await db.payment.update({ where: { id: p.id }, data: { status: "FAILED" } });
-    throw new HttpError(402, "The payment did not go through. Nothing was charged. You can try again.");
+    const { goesAhead } = await paymentFailed(p);
+    throw new HttpError(402, goesAhead ? "The payment did not go through, but the visit still goes ahead. We have sent you a link to pay later." : "The payment did not go through. Nothing was charged. You can try again.");
   }
   await settlePayment(p);
   return { paid: true };

@@ -8,6 +8,7 @@ import { VitalsChart } from "@/components/VitalsChart";
 import { WellnessSwitch } from "@/components/Wellness";
 import { Empty, PageHead } from "@/components/bits";
 import { SLOTS, SLOT_LABEL } from "@/lib/catalog";
+import { docName } from "@/lib/doc-rules";
 import { db } from "@/lib/db";
 import { firstName, fmtDate } from "@/lib/format";
 import { REFILL_AT, toMedView } from "@/lib/meds";
@@ -15,14 +16,13 @@ import { withParent } from "@/lib/member";
 import { voiceTrend } from "@/lib/wellness";
 
 export const metadata: Metadata = { title: "Health vault" };
-const DOC = { INSURANCE: "Insurance", HOSPITAL_LIST: "Cashless hospitals", CONSENT: "Consent form", ID: "ID", OTHER: "Other" } as Record<string, string>;
 
 export default async function Page() {
   const { user, parents, parent } = await withParent();
   const [medRows, vitals, docs, visits, voice] = await Promise.all([
     db.medication.findMany({ where: { parentId: parent.id, isActive: true }, orderBy: [{ name: "asc" }, { scheduleSlot: "asc" }] }),
     db.vitalLog.findMany({ where: { parentId: parent.id }, orderBy: { recordedAt: "desc" }, take: 24 }),
-    db.emergencyVaultDoc.findMany({ where: { parentId: parent.id }, orderBy: { updatedAt: "desc" } }),
+    db.emergencyVaultDoc.findMany({ where: { parentId: parent.id, inEmergency: true }, orderBy: { updatedAt: "desc" } }),
     db.booking.findMany({ where: { parentId: parent.id, report: { publishedToFamilyAt: { not: null } } }, include: { report: true }, orderBy: { scheduledAt: "desc" } }),
     db.voiceWellnessLog.findMany({ where: { parentId: parent.id, recordedAt: { gt: new Date(Date.now() - 104 * 86400_000) } }, orderBy: { recordedAt: "asc" } }),
   ]);
@@ -94,13 +94,9 @@ export default async function Page() {
 
         <section className="card p-5">
           <h2 className="display mb-1 text-3xl">Emergency documents</h2>
-          <p className="mb-3 text-sm text-muted">What a hospital desk asks for first.</p>
-          {docs.length ? <ul className="divide-y divide-line">{docs.map((d) => <li key={d.id} className="flex gap-3 py-3"><FileText size={22} className="mt-0.5 shrink-0 text-teal" aria-hidden /><div><p className="font-semibold">{d.title}</p><p className="text-sm text-muted">{DOC[d.docType] ?? d.docType}{d.providerOrPolicyNo && `. ${d.providerOrPolicyNo}`}. Updated {fmtDate(d.updatedAt)}</p>{d.notes && <p className="mt-1 whitespace-pre-line text-sm">{d.notes}</p>}{d.fileUrl && <a href={d.fileUrl} target="_blank" rel="noreferrer" className="link text-sm">Open file</a>}</div></li>)}</ul> : <Empty>Add the insurance card first. It saves the most time at admission.</Empty>}
-          <details className="mt-4"><summary className="link cursor-pointer">Add a document</summary>
-            <JsonForm url={`/api/parents/${parent.id}/vault`} multipart submit="Save document" done="Saved" className="mt-4 space-y-4">
-              <div className="grid gap-3 sm:grid-cols-2"><div><label className="label" htmlFor="d-type">Type</label><select id="d-type" name="docType" className="field">{Object.entries(DOC).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div><div><label className="label" htmlFor="d-title">Name</label><input id="d-title" name="title" className="field" required /></div><div><label className="label" htmlFor="d-no">Policy or reference number</label><input id="d-no" name="providerOrPolicyNo" className="field" /></div><div><label className="label" htmlFor="d-file">Photo or PDF (up to 8 MB)</label><input id="d-file" name="file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="field" /></div><div className="sm:col-span-2"><label className="label" htmlFor="d-notes">Notes</label><textarea id="d-notes" name="notes" rows={2} className="field" /></div></div>
-            </JsonForm>
-          </details>
+          <p className="mb-3 text-sm text-muted">What a hospital desk asks for first. Everything else is in Documents.</p>
+          {docs.length ? <ul className="divide-y divide-line">{docs.map((d) => <li key={d.id} className="flex gap-3 py-3"><FileText size={22} className="mt-0.5 shrink-0 text-teal" aria-hidden /><div><p className="font-semibold">{d.title}</p><p className="text-sm text-muted">{docName(d.docType)}{d.providerOrPolicyNo && `. ${d.providerOrPolicyNo}`}. Updated {fmtDate(d.updatedAt)}</p>{d.notes && <p className="mt-1 whitespace-pre-line text-sm">{d.notes}</p>}{d.fileUrl && <a href={d.fileUrl} target="_blank" rel="noreferrer" className="link text-sm">Open file</a>}</div></li>)}</ul> : <Empty>Nothing is marked for emergencies yet. Start with the insurance card.</Empty>}
+          <Link href="/dashboard/documents" className="btn btn-quiet mt-4">All documents</Link>
         </section>
       </div>
     </div>

@@ -2,15 +2,19 @@ import type { VisitReview } from "@prisma/client";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { BadgeCheck, Check, MapPin } from "lucide-react";
-import { ActionButton } from "@/components/ActionButton";
 import { PayButton } from "@/components/Checkout";
 import { Feed } from "@/components/Feed";
+import { LiveMap } from "@/components/LiveMap";
 import { LiveRefresh } from "@/components/LiveRefresh";
+import { LocationConsent } from "@/components/LocationConsent";
 import { EasyBar } from "@/components/MemberShell";
 import { ReportView } from "@/components/ReportView";
 import { FamilyReview, StampReview, type SavedReview } from "@/components/Reviews";
+import { CallLink, CancelVisit, MoveVisit, OvertimeAsk } from "@/components/VisitChange";
 import { Avatar, PageHead } from "@/components/bits";
 import { parentScope } from "@/lib/access";
+import { NO_SHOW_AFTER_MIN, amountDue, baseDue, overtimePrice, rescheduleProblem } from "@/lib/booking-rules";
+import { activePlan } from "@/lib/bookings";
 import { canReview } from "@/lib/booking-state";
 import { ratingText } from "@/lib/review-rules";
 import { PAYMENT_LABEL, STATUS_FLOW, STATUS_LABEL, service } from "@/lib/catalog";
@@ -27,7 +31,7 @@ const saved = (r: VisitReview): SavedReview => ({
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { user } = await memberContext();
-  const b = await db.booking.findFirst({ where: { id: (await params).id, parent: parentScope(user) }, include: { parent: true, companion: { include: { user: true } }, report: true, reviews: { where: { overallRating: { not: null } } } } });
+  const b = await db.booking.findFirst({ where: { id: (await params).id, parent: parentScope(user) }, include: { parent: true, companion: { include: { user: true } }, report: true, events: { orderBy: { createdAt: "desc" } }, reviews: { where: { overallRating: { not: null } } } } });
   if (!b) notFound();
   const pref = b.companionId ? await db.companionPreference.findUnique({ where: { parentId_companionId: { parentId: b.parentId, companionId: b.companionId } } }) : null;
   const mine = b.reviews.find((r) => r.reviewerRole === user.role), theirs = b.reviews.find((r) => r.reviewerRole !== user.role);
@@ -37,7 +41,11 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const times = [b.createdAt, b.assignedAt, b.enRouteAt, b.checkInAt, b.checkOutAt, b.report?.publishedToFamilyAt];
   const isHospital = b.serviceType === "OPD_ESCORT" || b.serviceType === "EMERGENCY_SUPPORT";
   const checklist = parseJson<{ label: string; done: boolean }[]>(b.checklistJson, []);
-  const owes = ["UNPAID", "PAY_LATER"].includes(b.paymentStatus) && b.status !== "CANCELLED";
+  const due = amountDue(b), first = firstName(b.parent.fullName);
+  const sub = b.overtimeStatus === "REQUESTED" ? await activePlan(b.payerId) : null;
+  const refusal = b.refusedAt ? b.events.find((e) => e.kind === "REFUSED_AT_DOOR") : null;
+  const canCancel = ["PENDING", "ASSIGNED", "EN_ROUTE"].includes(b.status);
+  const lateBy = Date.now() - b.scheduledAt.getTime();
   const report = b.report?.publishedToFamilyAt ? b.report : null;
   const live = !["REPORT_SENT", "CANCELLED"].includes(b.status);
 
@@ -46,11 +54,15 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       {live && <LiveRefresh seconds={6} />}
       <EasyBar user={user} parent={b.parent} />
       <PageHead title={`${s.name} for ${firstName(b.parent.fullName)}`} sub={`${fmtDateTime(b.scheduledAt)}, ${b.hospitalOrLocation}`} />
-      {owes && <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-[14px] bg-clay-soft p-4"><p><strong>{money(b.priceAmount, b.currency)} to pay</strong> before the visit.</p><PayButton what={{ kind: "booking", bookingId: b.id }}>Pay now</PayButton></div>}
+      {b.overtimeStatus === "REQUESTED" && b.status === "IN_PROGRESS" && b.companion && <OvertimeAsk id={b.id} companion={firstName(b.companion.user.name)} member={first} price={overtimePrice(b.currency, sub?.planTier)} currency={b.currency} />}
+      {refusal && b.companion && <section role="alert" className="mb-6 space-y-3 rounded-[14px] bg-clay-soft p-4"><p className="text-lg font-semibold">{firstName(b.companion.user.name)} is at the door, but {first} would rather not go</p><p>{refusal.note ? <>&ldquo;{refusal.note}&rdquo; </> : null}A word from you often helps. Arrived at {fmtTime(refusal.createdAt)}. {refusal.lat !== null && <a className="link" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${refusal.lat},${refusal.lng}`}>Where they are</a>}{refusal.photoUrl && <> <a className="link" target="_blank" rel="noreferrer" href={refusal.photoUrl}>Photo</a></>}</p><div className="flex flex-wrap gap-3"><CallLink phone={b.parent.phone} className="btn btn-primary">Call {first}</CallLink><CallLink phone={b.companion.user.phone}>Call {firstName(b.companion.user.name)}</CallLink><CancelVisit id={b.id} reason="PARENT_REFUSED_AT_DOOR" label="Let them stay home" title="Let them stay home?" confirm="End this visit" /></div></section>}
+      {b.escalatedAt && live && <p role="alert" className="mb-6 rounded-[14px] bg-sos p-4 font-semibold text-white">A medical emergency was raised at {fmtTime(b.escalatedAt)}. Our emergency desk is on it, and {b.companion?.user.name ?? "your companion"} is with {first}.</p>}
+      {b.backupDueAt && b.status === "PENDING" && <p className="mb-6 rounded-[14px] bg-clay-soft p-4"><strong>We are finding someone else.</strong> You will have a name by {fmtTime(b.backupDueAt)}.</p>}
+      {due > 0 && <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-[14px] bg-clay-soft p-4"><p><strong>{money(due, b.currency)} to pay</strong>{b.status === "CANCELLED" ? " for the late cancellation." : !baseDue(b) ? " for the extra time." : b.paymentStatus === "PAY_LATER_INVOICE" ? ". The visit goes ahead, and you can pay after." : " before the visit."}</p><PayButton what={{ kind: "booking", bookingId: b.id }} currency={b.currency}>Pay now</PayButton></div>}
 
       <div className="grid items-start gap-6 lg:grid-cols-[1.6fr_1fr]">
         <div className="space-y-6">
-          {b.status === "CANCELLED" ? <div className="card p-5"><p className="text-lg font-semibold">This visit was cancelled.</p>{b.paymentStatus === "REFUND_DUE" && <p>Your refund of {money(b.priceAmount, b.currency)} is being arranged.</p>}</div> : (
+          {b.status === "CANCELLED" ? <div className="card p-5"><p className="text-lg font-semibold">This visit was cancelled.</p>{b.cancellationReason === "MEDICAL_EMERGENCY_WAIVER" && <p>Nothing was charged. We hope {first} is better soon.</p>}{b.refundAmount > 0 && <p>Your refund of {money(b.refundAmount, b.currency)} {b.paymentStatus === "REFUNDED" ? "has been sent" : "is being arranged"}.</p>}</div> : (
             <section className="card p-5" aria-label="Progress">
               <ol>
                 {STATUS_FLOW.map((st, i) => {
@@ -69,6 +81,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
               </ol>
             </section>
           )}
+          {["EN_ROUTE", "IN_PROGRESS"].includes(b.status) && b.companion && <LiveMap id={b.id} status={b.status} companion={firstName(b.companion.user.name)} member={first} />}
           {report && <section className="card p-5"><h2 className="display mb-3 text-3xl">Visit report</h2><ReportView r={report} /></section>}
           {canReview(b.status) && b.companion && <>
             <div className="only-family"><FamilyReview key={mine?.id ?? "new"} bookingId={b.id} companion={firstName(b.companion.user.name)} mine={mine ? saved(mine) : null} theirs={theirs ? { ...saved(theirs), voiceUrl: theirs.voiceNoteUrl } : null} theirName={theirs?.reviewerRole === "PARENT" ? firstName(b.parent.fullName) : "The family"} pref={pref?.preference ?? "NEUTRAL"} /></div>
@@ -88,9 +101,10 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
               </>
             ) : <p>We are matching someone who speaks {b.parent.languages.split(",")[0]}. You will see their name and checks here.</p>}
           </section>
-          <section className="card p-5 text-sm"><p className="flex justify-between"><span className="text-muted">Payment</span><strong>{PAYMENT_LABEL[b.paymentStatus]}</strong></p>{b.specialNotes && <p className="mt-3"><span className="text-muted">Notes:</span> {b.specialNotes}</p>}
-            {["PENDING", "ASSIGNED"].includes(b.status) && <div className="mt-4"><ActionButton url={`/api/bookings/${b.id}/status`} data={{ status: "CANCELLED" }} confirm="Cancel this visit?">Cancel visit</ActionButton></div>}
+          <section className="card p-5 text-sm"><p className="flex justify-between"><span className="text-muted">Payment</span><strong>{PAYMENT_LABEL[b.paymentStatus]}</strong></p>{b.goodwillUsed > 0 && <p className="mt-2 flex justify-between"><span className="text-muted">Goodwill credit used</span><strong>{money(b.goodwillUsed, b.currency)}</strong></p>}{b.overtimeHours > 0 && <p className="mt-2 flex justify-between"><span className="text-muted">Extra time</span><strong>{b.overtimeHours} hr{b.addOnAmount ? `, ${money(b.addOnAmount, b.currency)}` : ", included"}</strong></p>}{b.refundAmount > 0 && b.status !== "CANCELLED" && <p className="mt-2 flex justify-between"><span className="text-muted">Refund</span><strong>{money(b.refundAmount, b.currency)} {b.paymentStatus === "REFUNDED" ? "sent" : "being arranged"}</strong></p>}{b.specialNotes && <p className="mt-3"><span className="text-muted">Notes:</span> {b.specialNotes}</p>}
+            {canCancel && !b.refusedAt && <div className="mt-4 flex flex-wrap gap-2">{!rescheduleProblem(b) && <MoveVisit id={b.id} companion={b.companion ? firstName(b.companion.user.name) : null} />}<CancelVisit id={b.id} />{b.companion && lateBy >= NO_SHOW_AFTER_MIN * 60_000 && <CancelVisit id={b.id} reason="COMPANION_NO_SHOW" label={`${firstName(b.companion.user.name)} did not come`} title="Send someone else?" confirm="Send someone else" className="btn btn-sos" />}</div>}
           </section>
+          {live && <LocationConsent parentId={b.parentId} name={first} by={b.parent.liveLocationBy} at={b.parent.liveLocationAt ? fmtDay(b.parent.liveLocationAt) : null} />}
           <section className="card p-5"><h2 className="mb-3 font-semibold text-muted">WhatsApp updates</h2><Feed items={feed} /></section>
         </div>
       </div>

@@ -4,6 +4,7 @@ import { ServiceType, type ParentProfile, type User } from "@prisma/client";
 import { db } from "../db";
 import { HttpError } from "../api";
 import { assertParent, parentsFor } from "../access";
+import { graceApplies } from "../booking-rules";
 import { activePlan } from "../bookings";
 import { CITIES, CITY_KEYS, MIN_AGE, STATUS_LABEL, regionOf, service, servicePrice } from "../catalog";
 import { firstName, fmtDate, fmtDateTime, istDate, list, money, parseJson } from "../format";
@@ -137,7 +138,7 @@ export const TOOLS = {
       const amount = a.serviceType === "EMERGENCY_SUPPORT" && sub ? 0 : servicePrice(a.serviceType, payer.currency);
       const s = service(a.serviceType);
       const price = s.quote ? "Free assessment" : amount === 0 ? "Included in your plan"
-        : sub && sub.creditsRemaining > 0 ? `1 plan visit (${sub.creditsRemaining} left)` : `${money(amount, payer.currency)}, pay before the visit`;
+        : sub && sub.creditsRemaining >= 1 ? `1 plan visit (${sub.creditsRemaining} left)` : `${money(amount, payer.currency)}, pay ${graceApplies(a.serviceType, !!sub) ? "after" : "before"} the visit`;
       await ctx.propose({ type: "booking", parentId: parent.id, serviceType: a.serviceType, scheduledAt: at.toISOString(), hospitalOrLocation: a.hospitalOrLocation, specialNotes: a.specialNotes });
       const card: Card = { kind: "booking_draft", parentName: parent.fullName, service: s.name, when: fmtDateTime(at), where: a.hospitalOrLocation, notes: a.specialNotes, price };
       return { data: { status: "DRAFT_WAITING_FOR_CONFIRMATION", ...card }, card };
