@@ -86,7 +86,7 @@ export function SeniorHome(p: SeniorProps) {
       <a href="#yaadein" className="tile"><CassetteTape size={44} className="shrink-0 text-clay" aria-hidden /><span><strong className="block text-[24px] leading-tight">Yaadein</strong><span>Record a memory for the family</span></span></a>
       <a href="#scam" className="tile"><ShieldAlert size={44} className="shrink-0 text-clay" aria-hidden /><span><strong className="block text-[24px] leading-tight">Check a suspicious call</strong><span>Or a message that feels wrong</span></span></a>
       <Link href="/dashboard/benefits" className="tile"><Landmark size={44} className="shrink-0 text-teal" aria-hidden /><span><strong className="block text-[24px] leading-tight">Government help</strong><span>Health card, pension and helpline</span></span></Link>
-      <div className="flex justify-center"><ClickToggle /></div>
+      <div className="flex flex-wrap items-center justify-center gap-x-6"><ClickToggle /><Link href="/account" className="link inline-flex min-h-[60px] items-center">My account</Link></div>
       <SosButton parentId={p.parentId} contactName={p.contactName} contactPhone={p.contactPhone} className="tile sticky bottom-3 z-10 !gap-5 !bg-sos text-white shadow-lg hover:!bg-[#7f1d1d] sm:!min-h-[110px]">
         <Siren size={44} className="shrink-0" aria-hidden /><span><strong className="block text-[28px] leading-tight">Emergency SOS</strong><span className="hidden sm:inline">Alerts our team and {p.contactName?.split(" ")[0] ?? "your family"}</span></span>
       </SosButton>

@@ -8,7 +8,7 @@ const [port, name] = process.argv.slice(2);
 const tmp = path.resolve("tests/.tmp", name);
 rmSync(tmp, { recursive: true, force: true });
 const env = {
-  ...process.env, NODE_ENV: "production", NEXT_DIST_DIR: ".next-test", DATABASE_URL: `file:${path.join(tmp, "test.db")}`, STORAGE_DIR: path.join(tmp, "storage"),
+  ...process.env, NODE_ENV: "production", NEXT_DIST_DIR: ".next-test", DATABASE_URL: process.env.TEST_DATABASE_URL ?? `file:${path.join(tmp, "test.db")}`, STORAGE_DIR: path.join(tmp, "storage"),
   JWT_SECRET: "test-only-secret-test-only-secret-1234", NEXT_PUBLIC_DEMO_MODE: "true", APP_URL: `http://localhost:${port}`, WEATHER: "off", NEXT_TELEMETRY_DISABLED: "1",
   ANTHROPIC_API_KEY: "", OPENAI_API_KEY: "", RAZORPAY_KEY_ID: "", RAZORPAY_KEY_SECRET: "", STRIPE_SECRET_KEY: "", NEXT_PUBLIC_GOOGLE_MAPS_KEY: "",
   TIMERS: "off", CRON_SECRET: "test-cron", FILE_KEY: "test-file-key", RAZORPAY_WEBHOOK_SECRET: "test-razorpay",
@@ -16,7 +16,7 @@ const env = {
 };
 const run = (cmd) => execSync(cmd, { env, stdio: ["ignore", "ignore", "inherit"] });
 run(`mkdir -p "${tmp}"`);
-run("npx prisma db push --skip-generate");
+run(process.env.TEST_DATABASE_URL ? "npx prisma migrate deploy --schema prisma/live/schema.prisma" : "npx prisma db push --skip-generate");
 run("npx tsx prisma/seed.ts");
 if (!process.env.SKIP_BUILD) run("npx next build");
 const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", port], { env, stdio: "inherit" });

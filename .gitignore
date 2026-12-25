@@ -16,3 +16,4 @@ next-env.d.ts
 npm-debug.log*
 *.before-update
 prisma/*.db.*
+prisma/live/schema.prisma

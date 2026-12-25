@@ -5,7 +5,7 @@ import { PrismaClient } from "@prisma/client";
 export const API_PORT = 3100;
 const BASE = `http://localhost:${API_PORT}`;
 /** Reads the test server's own database, to check what was really stored. */
-export const db = new PrismaClient({ datasourceUrl: `file:${path.resolve("tests/.tmp/api/test.db")}` });
+export const db = new PrismaClient({ datasourceUrl: process.env.TEST_DATABASE_URL ?? `file:${path.resolve("tests/.tmp/api/test.db")}` });
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- replies are checked by the assertions
 export type Json = any;
