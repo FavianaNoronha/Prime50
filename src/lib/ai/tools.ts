@@ -6,8 +6,11 @@ import { HttpError } from "../api";
 import { assertParent, parentsFor } from "../access";
 import { activePlan } from "../bookings";
 import { CITIES, CITY_KEYS, MIN_AGE, STATUS_LABEL, regionOf, service, servicePrice } from "../catalog";
-import { ageOn, firstName, fmtDate, fmtDateTime, istDate, list, money, parseJson } from "../format";
+import { firstName, fmtDate, fmtDateTime, istDate, list, money, parseJson } from "../format";
+import { checkInChai } from "../chai";
+import { rankCompanions } from "../match";
 import { toMedView } from "../meds";
+import { checkEligibility } from "../membership";
 import { notifyFamily } from "../notifications";
 import { analyzeScam } from "./scam";
 import type { Card, Pending } from "./cards";
@@ -83,13 +86,13 @@ function tool<S extends z.ZodObject>(description: string, schema: S, run: (a: z.
 }
 
 export const TOOLS = {
-  check_eligibility: tool(
+  check_50_plus_eligibility: tool(
     "Check whether someone qualifies for membership (50 or older) and get the benefits.",
-    z.object({ age: z.number().int().min(1).max(115).optional(), dob: z.string().optional().describe("Date of birth, YYYY-MM-DD") }),
-    async ({ age, dob }) => {
-      const years = age ?? (dob ? ageOn(new Date(dob)) : NaN);
-      if (!Number.isFinite(years)) throw new HttpError(400, "An age or a date of birth is needed.");
-      const eligible = years >= MIN_AGE;
+    z.object({ age_or_dob: z.union([z.string(), z.number()]).describe("An age such as 62, or a date of birth as YYYY-MM-DD") }),
+    async ({ age_or_dob }) => {
+      const check = checkEligibility(age_or_dob);
+      if (!check) throw new HttpError(400, "An age or a date of birth is needed.");
+      const { age: years, eligible } = check;
       return {
         data: { age: years, eligible, minimumAge: MIN_AGE, benefits: ["Digital member card with emergency details", "Accompanied doctor visits", "Medicine tracker", "Scam Shield", "Club meetups"] },
         card: { kind: "eligibility", age: years, eligible },
@@ -100,16 +103,19 @@ export const TOOLS = {
     "Find verified companions near a member who are free on a date and speak a language.",
     z.object({ city: z.enum(CITY_KEYS).optional(), date: z.string().optional().describe("YYYY-MM-DD"), language: z.string().optional(), parentId: parentArg }),
     async ({ city, date, language }, _ctx, parent) => {
-      const where = city ?? (await parent()).city;
+      const member = await parent();
+      const where = city ?? member.city;
       const region = regionOf(where);
-      const all = await db.companionProfile.findMany({
+      const [prefs, all] = await Promise.all([db.companionPreference.findMany({ where: { parentId: member.id } }), db.companionProfile.findMany({
         where: { isActive: true, aadhaarVerified: true, policeVerified: true, city: { in: CITY_KEYS.filter((c) => regionOf(c) === region) } },
         include: { user: true, bookings: { where: { status: { in: ["ASSIGNED", "EN_ROUTE", "IN_PROGRESS"] } } } }, orderBy: { rating: "desc" },
-      });
-      const free = all
+      })]);
+      // The family's private wishes are applied here and never mentioned in the answer.
+      const free = rankCompanions({ city: where, languages: member.languages }, all, prefs)
+        .map(({ c, favourite }) => ({ ...c, favourite }))
         .filter((c) => !language || c.languages.toLowerCase().includes(language.toLowerCase()))
         .filter((c) => !date || c.bookings.filter((b) => istDate(b.scheduledAt) === date).length < 2);
-      const people = free.map((c) => ({ name: c.user.name, qualification: c.qualification, languages: c.languages, rating: c.rating }));
+      const people = free.map((c) => ({ name: c.user.name, qualification: c.qualification, languages: c.languages, rating: c.rating, reviewCount: c.reviewCount, favourite: c.favourite }));
       return { data: { city: CITIES[where].label, count: people.length, people }, card: { kind: "companions", city: CITIES[where].label, people } };
     },
   ),
@@ -156,6 +162,15 @@ export const TOOLS = {
       await db.medication.update({ where: { id: med.id }, data: { takenToday: true, takenOn: istDate() } });
       const meds = (await db.medication.findMany({ where: { parentId: parent.id, isActive: true }, orderBy: { name: "asc" } })).map(toMedView);
       return { data: { marked: `${med.name} ${med.dosage}` }, card: { kind: "medicines", parentName: parent.fullName, meds } };
+    },
+  ),
+  submit_chai_checkin: tool(
+    "Record the member's morning chai check-in, which tells the family all is well. Use it when they say they are having their chai or coffee, or that they are fine this morning.",
+    z.object({ parentId: parentArg, moodNote: z.string().max(200).optional().describe("How they feel, in their own words") }),
+    async ({ moodNote }, ctx, getParent) => {
+      const p = await getParent();
+      const { row, repeated } = await checkInChai(ctx.user, p, moodNote);
+      return { data: { member: p.fullName, checkedInAt: fmtDateTime(row.checkedInAt!), repeated }, card: { kind: "chai", parentName: p.fullName, at: fmtDateTime(row.checkedInAt!), note: row.moodNote } };
     },
   ),
   analyze_scam_risk: tool(

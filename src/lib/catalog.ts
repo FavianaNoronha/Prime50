@@ -77,6 +77,8 @@ export const service = (type: ServiceType) => SERVICES.find((s) => s.type === ty
 export const servicePrice = (type: ServiceType, currency: string) =>
   currency === "USD" ? service(type).usd : service(type).inr;
 
+export const discounted = (amount: number, percent: number) => Math.round((amount * (100 - percent)) / 100);
+
 export interface PlanDef {
   id: "PAY_PER_VISIT" | PlanTier;
   name: string;

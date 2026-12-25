@@ -2,13 +2,13 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Check, Moon, Sun, Sunrise } from "lucide-react";
-import { call } from "@/lib/client";
+import { sendOrKeep } from "@/lib/outbox";
 import { SLOTS, SLOT_LABEL } from "@/lib/catalog";
 import type { MedView } from "@/lib/meds";
 
 const ICON = { MORNING: Sunrise, AFTERNOON: Sun, EVENING: Moon };
 
-/** The daily pill list. Ticks show at once, save in the background, and undo themselves if saving fails. */
+/** The daily pill list. Ticks show at once and save in the background. Offline ticks are kept and sent later. */
 export function MedList({ meds: initial, big }: { meds: MedView[]; big?: boolean }) {
   const [meds, setMeds] = useState(initial);
   const [error, setError] = useState("");
@@ -20,8 +20,8 @@ export function MedList({ meds: initial, big }: { meds: MedView[]; big?: boolean
     set(!m.taken);
     setError("");
     try {
-      await call(`/api/medications/${m.id}/toggle-taken`, "PATCH", { taken: !m.taken });
-      router.refresh();
+      const how = await sendOrKeep(`/api/medications/${m.id}/toggle-taken`, "PATCH", { taken: !m.taken });
+      if (how === "sent") router.refresh();
     } catch (e) {
       set(m.taken);
       setError((e as Error).message);

@@ -1,9 +1,13 @@
 "use client";
 import { useEffect, useState } from "react";
-import { ArrowLeft, CalendarHeart, Mic, PhoneCall, Pill, ShieldAlert, Siren } from "lucide-react";
+import { ArrowLeft, CalendarHeart, CassetteTape, Mic, PhoneCall, Pill, ShieldAlert, Siren } from "lucide-react";
 import type { MedView } from "@/lib/meds";
 import { fmtDayLong, fmtTime } from "@/lib/format";
 import { Avatar } from "./bits";
+import { ChaiRadio, type ChaiProps } from "./ChaiRadio";
+import { ClickToggle } from "./ClickSound";
+import { StampReview } from "./Reviews";
+import { YaadeinRecorder } from "./Yaadein";
 import { MedList } from "./MedList";
 import { ScamForm } from "./ScamForm";
 import { SosButton } from "./Sos";
@@ -13,18 +17,21 @@ export interface SeniorProps {
   parentId: string;
   name: string;
   meds: MedView[];
+  chai: Omit<ChaiProps, "parentId">;
+  review: { bookingId: string; companion: string; when: string } | null;
+  yaadein: { prompt: string; canTranslate: boolean };
   contactName: string | null;
   contactPhone: string | null;
   visit: { id: string; when: string; where: string; service: string; companion: { name: string; phone: string | null; qualification: string } | null; status: string } | null;
 }
-type View = "home" | "visit" | "medicines" | "scam";
+type View = "home" | "visit" | "medicines" | "scam" | "yaadein";
 
-/** 50+ Easy Mode: five things, nothing nested more than one tap deep. */
+/** 50+ Easy Mode: one column, nothing more than one tap deep. */
 export function SeniorHome(p: SeniorProps) {
   const [view, setView] = useState<View>("home");
   // The view lives in the address bar, so the phone's own back button works.
   useEffect(() => {
-    const read = () => { const h = location.hash.slice(1); setView(h === "visit" || h === "medicines" || h === "scam" ? h : "home"); window.scrollTo(0, 0); };
+    const read = () => { const h = location.hash.slice(1); setView(h === "visit" || h === "medicines" || h === "scam" || h === "yaadein" ? h : "home"); window.scrollTo(0, 0); };
     read();
     window.addEventListener("hashchange", read);
     return () => window.removeEventListener("hashchange", read);
@@ -37,6 +44,7 @@ export function SeniorHome(p: SeniorProps) {
         <a href="#home" className="btn btn-quiet mb-5 w-full !justify-start text-[22px]"><ArrowLeft size={28} aria-hidden /> Back</a>
         {view === "medicines" && <><h1 className="mb-4 text-[32px] font-bold leading-tight">Today&rsquo;s medicines</h1><MedList meds={p.meds} big /></>}
         {view === "scam" && <><h1 className="mb-2 text-[32px] font-bold leading-tight">Is this call or message real?</h1><p className="mb-5">Tell us what they said. Do not pay or share any code while you wait.</p><ScamForm parentId={p.parentId} /></>}
+        {view === "yaadein" && <><h1 className="mb-4 text-[32px] font-bold leading-tight">Yaadein, your voice postcard</h1><YaadeinRecorder parentId={p.parentId} {...p.yaadein} /></>}
         {view === "visit" && (
           <>
             <h1 className="mb-4 text-[32px] font-bold leading-tight">Your next visit</h1>
@@ -59,18 +67,21 @@ export function SeniorHome(p: SeniorProps) {
       </div>
     );
 
-  const card = "flex min-h-[92px] w-full items-center gap-4 rounded-[16px] border-2 border-ink bg-white px-5 py-3 text-left hover:bg-sage";
   return (
     <div className="mx-auto max-w-2xl space-y-4 px-4 py-5">
-      <h1 className="text-[30px] font-bold leading-tight">Namaste, {p.name}</h1>
-      <button type="button" onClick={() => openAgent(true)} className="flex min-h-[132px] w-full cursor-pointer items-center gap-5 rounded-[16px] bg-teal px-5 py-4 text-left text-white hover:bg-teal-deep">
+      <h1 className="display text-[42px]">Namaste, {p.name}</h1>
+      <ChaiRadio parentId={p.parentId} {...p.chai} />
+      <button type="button" onClick={() => openAgent(true)} className="tile !min-h-[132px] !gap-5 !bg-teal text-white hover:!bg-teal-deep">
         <span className="flex size-20 shrink-0 items-center justify-center rounded-full bg-white text-teal"><Mic size={44} aria-hidden /></span>
         <span><strong className="block text-[28px] leading-tight">Talk to your helper</strong><span className="mt-1 block">Tap and speak. Book a visit, or ask anything.</span></span>
       </button>
-      <a href="#visit" className={card}><CalendarHeart size={44} className="shrink-0 text-teal" aria-hidden /><span><strong className="block text-[24px] leading-tight">Your next visit</strong><span>{p.visit ? `${fmtDayLong(p.visit.when)}, ${fmtTime(p.visit.when)}` : "Nothing booked"}</span></span></a>
-      <a href="#medicines" className={card}><Pill size={44} className="shrink-0 text-teal" aria-hidden /><span><strong className="block text-[24px] leading-tight">Today&rsquo;s medicines</strong><span>{!p.meds.length ? "None on your list" : left ? `${left} left to take` : "All taken"}</span></span></a>
-      <a href="#scam" className={card}><ShieldAlert size={44} className="shrink-0 text-clay" aria-hidden /><span><strong className="block text-[24px] leading-tight">Check a suspicious call</strong><span>Or a message that feels wrong</span></span></a>
-      <SosButton parentId={p.parentId} contactName={p.contactName} contactPhone={p.contactPhone} className="sticky bottom-3 z-10 flex min-h-[84px] sm:min-h-[110px] w-full cursor-pointer items-center gap-5 rounded-[16px] bg-sos px-5 py-3 shadow-lg text-left text-white hover:bg-[#7f1d1d]">
+      <a href="#visit" className="tile"><CalendarHeart size={44} className="shrink-0 text-teal" aria-hidden /><span><strong className="block text-[24px] leading-tight">Your next visit</strong><span>{p.visit ? `${fmtDayLong(p.visit.when)}, ${fmtTime(p.visit.when)}` : "Nothing booked"}</span></span></a>
+      {p.review && <StampReview key={p.review.bookingId} {...p.review} />}
+      <a href="#medicines" className="tile"><Pill size={44} className="shrink-0 text-teal" aria-hidden /><span><strong className="block text-[24px] leading-tight">Today&rsquo;s medicines</strong><span>{!p.meds.length ? "None on your list" : left ? `${left} left to take` : "All taken"}</span></span></a>
+      <a href="#yaadein" className="tile"><CassetteTape size={44} className="shrink-0 text-clay" aria-hidden /><span><strong className="block text-[24px] leading-tight">Yaadein</strong><span>Record a memory for the family</span></span></a>
+      <a href="#scam" className="tile"><ShieldAlert size={44} className="shrink-0 text-clay" aria-hidden /><span><strong className="block text-[24px] leading-tight">Check a suspicious call</strong><span>Or a message that feels wrong</span></span></a>
+      <div className="flex justify-center"><ClickToggle /></div>
+      <SosButton parentId={p.parentId} contactName={p.contactName} contactPhone={p.contactPhone} className="tile sticky bottom-3 z-10 !gap-5 !bg-sos text-white shadow-lg hover:!bg-[#7f1d1d] sm:!min-h-[110px]">
         <Siren size={44} className="shrink-0" aria-hidden /><span><strong className="block text-[28px] leading-tight">Emergency SOS</strong><span className="hidden sm:inline">Alerts our team and {p.contactName?.split(" ")[0] ?? "your family"}</span></span>
       </SosButton>
     </div>

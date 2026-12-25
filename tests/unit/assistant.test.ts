@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
-import { extractFollowUp, extractMeds, extractVitals, localDebrief, redFlags } from "../src/lib/ai/extract";
-import { detectIntent, detectNeeds, detectPlace, detectService, isNo, isYes, readSlots } from "../src/lib/ai/intent";
-import { analyzeScam } from "../src/lib/ai/scam";
-import { parseDate, parseTime } from "../src/lib/ai/when";
+import { test } from "vitest";
+import { extractFollowUp, extractMeds, extractVitals, localDebrief, redFlags } from "../../src/lib/ai/extract";
+import { detectIntent, detectNeeds, detectPlace, detectService, isNo, isYes, readSlots } from "../../src/lib/ai/intent";
+import { analyzeScam } from "../../src/lib/ai/scam";
+import { parseDate, parseTime } from "../../src/lib/ai/when";
 
 const NOW = new Date("2026-12-25T18:45:00Z"); // 00:15 on Saturday 26 December in India
 

@@ -1,3 +1,4 @@
+import type { VisitReview } from "@prisma/client";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { BadgeCheck, Check, MapPin } from "lucide-react";
@@ -7,19 +8,29 @@ import { Feed } from "@/components/Feed";
 import { LiveRefresh } from "@/components/LiveRefresh";
 import { EasyBar } from "@/components/MemberShell";
 import { ReportView } from "@/components/ReportView";
+import { FamilyReview, StampReview, type SavedReview } from "@/components/Reviews";
 import { Avatar, PageHead } from "@/components/bits";
 import { parentScope } from "@/lib/access";
+import { canReview } from "@/lib/booking-state";
+import { ratingText } from "@/lib/review-rules";
 import { PAYMENT_LABEL, STATUS_FLOW, STATUS_LABEL, service } from "@/lib/catalog";
 import { db } from "@/lib/db";
-import { firstName, fmtDateTime, fmtTime, money, parseJson } from "@/lib/format";
+import { firstName, fmtDateTime, fmtDay, fmtTime, money, parseJson } from "@/lib/format";
 import { memberContext } from "@/lib/member";
 
 export const metadata: Metadata = { title: "Visit" };
 
+const saved = (r: VisitReview): SavedReview => ({
+  overall: r.overallRating!, comment: r.commentText, sentiment: r.parentSentiment,
+  axes: r.punctuality ? { punctuality: r.punctuality, empathy: r.empathy!, navigation: r.navigation!, reportClarity: r.reportClarity!, communication: r.communication! } : null,
+});
+
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { user } = await memberContext();
-  const b = await db.booking.findFirst({ where: { id: (await params).id, parent: parentScope(user) }, include: { parent: true, companion: { include: { user: true } }, report: true } });
+  const b = await db.booking.findFirst({ where: { id: (await params).id, parent: parentScope(user) }, include: { parent: true, companion: { include: { user: true } }, report: true, reviews: { where: { overallRating: { not: null } } } } });
   if (!b) notFound();
+  const pref = b.companionId ? await db.companionPreference.findUnique({ where: { parentId_companionId: { parentId: b.parentId, companionId: b.companionId } } }) : null;
+  const mine = b.reviews.find((r) => r.reviewerRole === user.role), theirs = b.reviews.find((r) => r.reviewerRole !== user.role);
   const feed = await db.notificationLog.findMany({ where: { bookingId: b.id, userId: b.payerId }, orderBy: { createdAt: "desc" } });
   const s = service(b.serviceType);
   const at = (STATUS_FLOW as readonly string[]).indexOf(b.status);
@@ -59,6 +70,10 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             </section>
           )}
           {report && <section className="card p-5"><h2 className="display mb-3 text-3xl">Visit report</h2><ReportView r={report} /></section>}
+          {canReview(b.status) && b.companion && <>
+            <div className="only-family"><FamilyReview key={mine?.id ?? "new"} bookingId={b.id} companion={firstName(b.companion.user.name)} mine={mine ? saved(mine) : null} theirs={theirs ? { ...saved(theirs), voiceUrl: theirs.voiceNoteUrl } : null} theirName={theirs?.reviewerRole === "PARENT" ? firstName(b.parent.fullName) : "The family"} pref={pref?.preference ?? "NEUTRAL"} /></div>
+            {!mine && <div className="only-senior"><StampReview bookingId={b.id} companion={firstName(b.companion.user.name)} when={fmtDay(b.scheduledAt)} /></div>}
+          </>}
           {at >= 3 && checklist.length > 0 && <section className="card p-5"><h2 className="mb-3 font-semibold text-muted">What was done</h2><ul className="space-y-2">{checklist.map((c) => <li key={c.label} className={`flex gap-2 ${c.done ? "" : "text-muted"}`}><Check size={18} className={`mt-1 shrink-0 ${c.done ? "text-teal" : "opacity-0"}`} aria-hidden />{c.label}{!c.done && " (not yet)"}</li>)}</ul></section>}
         </div>
 
@@ -67,7 +82,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             <h2 className="mb-3 font-semibold text-muted">Companion</h2>
             {b.companion ? (
               <>
-                <div className="flex items-center gap-3"><Avatar name={b.companion.user.name} big /><div><p className="text-lg font-semibold">{b.companion.user.name}</p><p className="text-sm">{b.companion.qualification}</p><p className="font-mono text-sm">{b.companion.rating.toFixed(1)} / 5, {b.companion.completedVisits} visits</p></div></div>
+                <div className="flex items-center gap-3"><Avatar name={b.companion.user.name} big /><div><p className="text-lg font-semibold">{b.companion.user.name}</p><p className="text-sm">{b.companion.qualification}</p><p className="text-sm">{ratingText(b.companion)}. {b.companion.completedVisits} visits</p></div></div>
                 <p className="mt-3 flex items-center gap-1.5 text-sm"><BadgeCheck size={18} className="text-teal" aria-hidden /> Aadhaar KYC and police check done</p>
                 {b.companion.user.phone && live && <a href={`tel:${b.companion.user.phone.replace(/\s/g, "")}`} className="btn btn-primary mt-4 w-full">Call {firstName(b.companion.user.name)}</a>}
               </>

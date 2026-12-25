@@ -109,6 +109,13 @@ enum ReferralStatus {
   DECLINED
 }
 
+// How a member feels about one companion. DO_NOT_MATCH is private to the family and ops.
+enum CompanionMatchPref {
+  NEUTRAL
+  FAVORITE
+  DO_NOT_MATCH
+}
+
 model User {
   id                 String            @id @default(cuid())
   email              String            @unique
@@ -159,32 +166,43 @@ model ParentProfile {
   emergencyConsentSigned Boolean   @default(false)
   emergencyConsentAt     DateTime?
   emergencyConsentBy     String?
+  voiceWellnessOptIn     Boolean   @default(false)
+  voiceWellnessBy        String?
+  voiceWellnessAt        DateTime?
   createdAt              DateTime  @default(now())
 
-  bookings    Booking[]
-  medications Medication[]
-  vitals      VitalLog[]
-  vaultDocs   EmergencyVaultDoc[]
-  scamChecks  ScamCheckRequest[]
-  sosAlerts   SosAlert[]
+  bookings     Booking[]
+  medications  Medication[]
+  vitals       VitalLog[]
+  vaultDocs    EmergencyVaultDoc[]
+  scamChecks   ScamCheckRequest[]
+  sosAlerts    SosAlert[]
+  reviews      VisitReview[]
+  preferences  CompanionPreference[]
+  postcards    MemoryPostcard[]
+  chaiCheckIns ChaiCheckIn[]
+  voiceLogs    VoiceWellnessLog[]
 }
 
 model CompanionProfile {
-  id                String    @id @default(cuid())
-  userId            String    @unique
-  user              User      @relation(fields: [userId], references: [id])
+  id                String                @id @default(cuid())
+  userId            String                @unique
+  user              User                  @relation(fields: [userId], references: [id])
   city              City
   languages         String
   qualification     String
-  aadhaarVerified   Boolean   @default(false) // the result only; the Aadhaar number is never stored
-  policeVerified    Boolean   @default(false)
+  aadhaarVerified   Boolean               @default(false) // the result only; the Aadhaar number is never stored
+  policeVerified    Boolean               @default(false)
   policeVerifiedAt  DateTime?
-  credentialChecked Boolean   @default(false)
-  isActive          Boolean   @default(false)
-  rating            Float     @default(0)
-  completedVisits   Int       @default(0)
-  createdAt         DateTime  @default(now())
+  credentialChecked Boolean               @default(false)
+  isActive          Boolean               @default(false)
+  rating            Float                 @default(0) // the mean of its VisitReviews, recalculated on every review
+  reviewCount       Int                   @default(0)
+  completedVisits   Int                   @default(0)
+  createdAt         DateTime              @default(now())
   bookings          Booking[]
+  reviews           VisitReview[]
+  preferences       CompanionPreference[]
 }
 
 model Subscription {
@@ -229,24 +247,25 @@ model Booking {
   createdAt          DateTime          @default(now())
   report             VisitReport?
   payments           Payment[]
+  reviews            VisitReview[]
 
   @@index([status, scheduledAt])
 }
 
 model Payment {
-  id          String   @id @default(cuid())
+  id          String    @id @default(cuid())
   payerId     String
-  payer       User     @relation(fields: [payerId], references: [id])
+  payer       User      @relation(fields: [payerId], references: [id])
   bookingId   String?
-  booking     Booking? @relation(fields: [bookingId], references: [id])
+  booking     Booking?  @relation(fields: [bookingId], references: [id])
   planTier    PlanTier?
   provider    String // RAZORPAY or STRIPE
-  isSandbox   Boolean  @default(true)
+  isSandbox   Boolean   @default(true)
   amount      Int
   currency    String
-  status      String   @default("CREATED") // CREATED, PAID, FAILED
+  status      String    @default("CREATED") // CREATED, PAID, FAILED
   providerRef String?
-  createdAt   DateTime @default(now())
+  createdAt   DateTime  @default(now())
 }
 
 model VisitReport {
@@ -383,15 +402,16 @@ model SosAlert {
 }
 
 model CorporateAccount {
-  id              String   @id @default(cuid())
+  id              String    @id @default(cuid())
   companyName     String
   contactEmail    String
-  benefitCode     String   @unique
-  discountPercent Int      @default(25)
+  benefitCode     String    @unique
+  discountPercent Int       @default(25)
   seatsTotal      Int
-  seatsUsed       Int      @default(0)
-  isActive        Boolean  @default(true)
-  createdAt       DateTime @default(now())
+  seatsUsed       Int       @default(0)
+  isActive        Boolean   @default(true)
+  expiresAt       DateTime?
+  createdAt       DateTime  @default(now())
   employees       User[]
 }
 
@@ -436,4 +456,109 @@ model PartnerInquiry {
   city         String?
   message      String?
   createdAt    DateTime @default(now())
+}
+
+/// One review per person per visit. The companion's own row holds only a private home-safety note.
+model VisitReview {
+  id                  String           @id @default(cuid())
+  bookingId           String
+  booking             Booking          @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  parentId            String
+  parent              ParentProfile    @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  companionId         String
+  companion           CompanionProfile @relation(fields: [companionId], references: [id])
+  reviewerRole        Role // PARENT, PAYER or COMPANION
+  overallRating       Float? // empty on a companion's safety note
+  punctuality         Int?
+  empathy             Int?
+  navigation          Int?
+  reportClarity       Int?
+  communication       Int?
+  parentSentiment     String? // WARM, GOOD or NOT_COMFORTABLE
+  commentText         String?
+  voiceNoteUrl        String?
+  companionSafetyNote String? // ops only
+  requiresOpsFollowUp Boolean          @default(false)
+  opsResolvedAt       DateTime?
+  opsNote             String?
+  createdAt           DateTime         @default(now())
+
+  @@unique([bookingId, reviewerRole])
+  @@index([companionId, createdAt])
+  @@index([requiresOpsFollowUp, opsResolvedAt])
+}
+
+model CompanionPreference {
+  id            String             @id @default(cuid())
+  parentId      String
+  parent        ParentProfile      @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  companionId   String
+  companion     CompanionProfile   @relation(fields: [companionId], references: [id], onDelete: Cascade)
+  preference    CompanionMatchPref @default(NEUTRAL)
+  privateReason String? // never shown to the companion
+  updatedAt     DateTime           @updatedAt
+
+  @@unique([parentId, companionId])
+}
+
+/// Yaadein: a memory told in the member's own voice.
+model MemoryPostcard {
+  id                 String        @id @default(cuid())
+  parentId           String
+  parent             ParentProfile @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  promptText         String
+  language           String
+  audioUrl           String?
+  transcriptOriginal String
+  transcriptEn       String? // empty until it can be translated
+  photoUrl           String?
+  speechRateWpm      Float?
+  avgPauseSec        Float?
+  createdAt          DateTime      @default(now())
+  replies            VoiceReply[]
+
+  @@index([parentId, createdAt])
+}
+
+model VoiceReply {
+  id         String         @id @default(cuid())
+  postcardId String
+  postcard   MemoryPostcard @relation(fields: [postcardId], references: [id], onDelete: Cascade)
+  fromName   String
+  audioUrl   String?
+  text       String?
+  heardAt    DateTime?
+  createdAt  DateTime       @default(now())
+
+  @@index([postcardId])
+}
+
+model ChaiCheckIn {
+  id          String        @id @default(cuid())
+  parentId    String
+  parent      ParentProfile @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  dateKey     String // IST date, YYYY-MM-DD
+  checkedInAt DateTime?
+  moodNote    String?
+  status      String        @default("DONE") // DONE by the member, or CALLED by ops after a missed morning
+  opsNote     String?
+
+  @@unique([parentId, dateKey])
+  @@index([dateKey, status])
+}
+
+/// Speaking pace only, and only for members who opted in. Never a diagnosis.
+model VoiceWellnessLog {
+  id               String        @id @default(cuid())
+  parentId         String
+  parent           ParentProfile @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  speechRateWpm    Float
+  avgPauseSec      Float
+  lexicalScore     Float? // share of different words
+  sessionSec       Float?
+  baselineDeltaPct Float? // pause length against the member's own 90-day baseline
+  source           String        @default("YAADEIN") // YAADEIN or HELPER
+  recordedAt       DateTime      @default(now())
+
+  @@index([parentId, recordedAt])
 }

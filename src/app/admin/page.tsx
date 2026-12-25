@@ -6,6 +6,7 @@ import { RegionFilter } from "@/components/RegionFilter";
 import { PageHead } from "@/components/bits";
 import { requirePage } from "@/lib/auth";
 import { SEGMENTS } from "@/lib/catalog";
+import { missedChai } from "@/lib/chai";
 import { db } from "@/lib/db";
 import { fmtDate, istDayStart, money } from "@/lib/format";
 import { readRegion, regionCities } from "@/lib/region";
@@ -16,7 +17,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
   await requirePage("ADMIN");
   const region = readRegion((await searchParams).region);
   const inCity = { city: { in: regionCities(region) } };
-  const [members, subs, today, pending, sos, scams, inquiries] = await Promise.all([
+  const [members, subs, today, pending, sos, scams, inquiries, chai, quality] = await Promise.all([
     db.parentProfile.findMany({ where: inCity, include: { payer: { select: { payerSegment: true, corporateAccountId: true } } } }),
     db.subscription.findMany({ where: { status: "ACTIVE", renewsAt: { gt: new Date() }, planTier: { not: "RECOVERY_30" }, payer: { paidParents: { some: inCity } } } }),
     db.booking.count({ where: { parent: inCity, status: { in: ["ASSIGNED", "EN_ROUTE", "IN_PROGRESS"] }, scheduledAt: { gte: istDayStart(), lt: istDayStart(1) } } }),
@@ -24,6 +25,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
     db.sosAlert.count({ where: { parent: inCity, status: "OPEN" } }),
     db.scamCheckRequest.count({ where: { parent: inCity, status: "OPEN" } }),
     db.partnerInquiry.findMany({ orderBy: { createdAt: "desc" }, take: 5 }),
+    missedChai(regionCities(region)),
+    db.visitReview.count({ where: { parent: inCity, requiresOpsFollowUp: true, opsResolvedAt: null } }),
   ]);
   const mrr = (c: string) => subs.filter((s) => s.currency === c).reduce((n, s) => n + s.amount, 0);
   const seg = (Object.keys(SEGMENTS) as PayerSegment[]).map((k) => ({ k, n: members.filter((m) => (m.payer.corporateAccountId ? "CORPORATE_B2B" : m.payer.payerSegment) === k).length }));
@@ -31,6 +34,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
   const kpis: [string, string, string, boolean?][] = [
     ["Open SOS", String(sos), "/admin/alerts", sos > 0],
     ["Scam call-backs", String(scams), "/admin/alerts"],
+    ["Missed chai check-ins", String(chai.length), "/admin/alerts#chai"],
+    ["Reviews to follow up", String(quality), "/admin/quality"],
     ["Waiting for a companion", String(pending), "/admin/dispatch"],
     ["Active visits today", String(today), "/admin/dispatch"],
     ["Members", String(members.length), "/admin"],
@@ -40,7 +45,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
     <>
       <LiveRefresh />
       <PageHead title="Overview"><RegionFilter base="/admin" current={region} /></PageHead>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {kpis.map(([l, v, href, hot]) => <Link key={l} href={href} className={`rounded-[14px] p-4 ${hot ? "bg-sos text-white" : "card hover:bg-sage"}`}><p className={`text-sm ${hot ? "" : "text-muted"}`}>{l}</p><p className="mt-1 text-2xl font-semibold sm:text-3xl">{v}</p></Link>)}
       </div>
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-2">

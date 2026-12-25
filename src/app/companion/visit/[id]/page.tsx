@@ -3,9 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MapPin, Phone } from "lucide-react";
 import { DebriefForm } from "@/components/DebriefForm";
+import { JsonForm } from "@/components/JsonForm";
 import { ReportView } from "@/components/ReportView";
 import { Checklist, VisitActions } from "@/components/VisitActions";
 import { PageHead, StatusTag } from "@/components/bits";
+import { canReview } from "@/lib/booking-state";
 import { service } from "@/lib/catalog";
 import { companionContext } from "@/lib/companion";
 import { db } from "@/lib/db";
@@ -15,7 +17,7 @@ export const metadata: Metadata = { title: "Visit" };
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { profile } = await companionContext();
-  const b = await db.booking.findFirst({ where: { id: (await params).id, companionId: profile.id, status: { not: "CANCELLED" } }, include: { parent: true, report: true } });
+  const b = await db.booking.findFirst({ where: { id: (await params).id, companionId: profile.id, status: { not: "CANCELLED" } }, include: { parent: true, report: true, reviews: { where: { reviewerRole: "COMPANION" } } } });
   if (!b) notFound();
   const p = b.parent;
   return (
@@ -36,6 +38,10 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
 
       {b.status === "COMPLETED" && <DebriefForm bookingId={b.id} name={firstName(p.fullName)} />}
       {b.status === "REPORT_SENT" && b.report && <section className="card p-5"><h2 className="display mb-3 text-3xl">Report sent to the family</h2><ReportView r={b.report} /></section>}
+      {canReview(b.status) && <section className="card p-5"><h2 className="font-semibold">Home-safety note</h2><p className="mb-3 text-sm text-muted">Loose rugs, a dark staircase, a gas smell, or anything that worried you. Only our ops team sees this.</p>
+        {b.reviews[0]?.companionSafetyNote && <p className="mb-3 rounded-lg bg-sage p-3">Sent: {b.reviews[0].companionSafetyNote}</p>}
+        <JsonForm url="/api/reviews" extra={{ bookingId: b.id }} submit="Send to ops" done="Sent to our ops team"><label className="label" htmlFor="safety">What did you notice?</label><textarea id="safety" name="companionSafetyNote" className="field" rows={3} required minLength={5} /></JsonForm>
+      </section>}
     </div>
   );
 }

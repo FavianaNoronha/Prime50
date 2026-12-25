@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { ServiceType } from "@prisma/client";
 import { HttpError, body, requireUser, route } from "@/lib/api";
-import { parentScope } from "@/lib/access";
+import { assertParent, parentScope } from "@/lib/access";
 import { createBooking } from "@/lib/bookings";
 import { db } from "@/lib/db";
 import { fromIst } from "@/lib/format";
@@ -17,9 +17,11 @@ const schema = z.object({
   benefitCode: z.string().trim().max(40).optional(),
 });
 
-export const GET = route(async () => {
+export const GET = route(async (req) => {
   const user = await requireUser();
-  const where = user.role === "COMPANION" ? { companion: { userId: user.id } } : { parent: parentScope(user) };
+  const parentId = new URL(req.url).searchParams.get("parentId");
+  if (parentId) await assertParent(user, parentId);
+  const where = parentId ? { parentId } : user.role === "COMPANION" ? { companion: { userId: user.id } } : { parent: parentScope(user) };
   return { bookings: await db.booking.findMany({ where, orderBy: { scheduledAt: "desc" }, take: 100 }) };
 });
 

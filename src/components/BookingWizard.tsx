@@ -79,14 +79,14 @@ export function BookingWizard(p: Props) {
       {step === 1 && (
         <div className="space-y-7">
           {([1, 2, 3] as const).map((l) => (
-            <fieldset key={l}>
+            <fieldset key={l} className="min-w-0">
               <legend className="mb-2 font-semibold">{LAYERS[l].name}</legend>
               <div className="card divide-y divide-line overflow-hidden">
                 {SERVICES.filter((x) => x.layer === l).map((x) => (
-                  <label key={x.type} className={`flex cursor-pointer items-start gap-3 p-4 ${type === x.type ? "bg-[#dcefe9]" : "hover:bg-mist"}`}>
+                  <label key={x.type} className={`flex cursor-pointer items-start gap-3 p-4 max-sm:[[data-ui-mode=senior]_&]:flex-wrap ${type === x.type ? "bg-[#dcefe9]" : "hover:bg-mist"}`}>
                     <input type="radio" name="service" className="mt-1.5 size-4 shrink-0 accent-teal" checked={type === x.type} onChange={() => setType(x.type)} />
                     <span className="flex-1"><span className="font-semibold">{x.name}</span><span className="block text-sm text-ink-2">{x.blurb}</span></span>
-                    <span className="whitespace-nowrap font-mono text-sm">{x.quote ? "Free assessment" : x.type === "EMERGENCY_SUPPORT" && p.hasPlan ? "Included" : money(p.currency === "USD" ? x.usd : x.inr, p.currency)}</span>
+                    <span className="whitespace-nowrap font-mono text-sm max-sm:[[data-ui-mode=senior]_&]:basis-full max-sm:[[data-ui-mode=senior]_&]:pl-7">{x.quote ? "Free assessment" : x.type === "EMERGENCY_SUPPORT" && p.hasPlan ? "Included" : money(p.currency === "USD" ? x.usd : x.inr, p.currency)}</span>
                   </label>
                 ))}
               </div>

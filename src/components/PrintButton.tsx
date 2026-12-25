@@ -22,3 +22,7 @@ export function CardActions({ text }: { text: string }) {
     </div>
   );
 }
+
+export function PrintNow({ children }: { children: React.ReactNode }) {
+  return <button type="button" className="btn btn-primary" onClick={() => window.print()}><Printer size={20} aria-hidden /> {children}</button>;
+}

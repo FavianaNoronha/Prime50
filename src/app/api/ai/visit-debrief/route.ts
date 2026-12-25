@@ -28,7 +28,7 @@ export const POST = route(async (req) => {
   const { bookingId, notes } = z.object({ bookingId: z.string(), notes: z.string().trim().min(10, "please write or say a little more").max(6000) }).parse({ bookingId: form.get("bookingId"), notes: form.get("notes") });
   const b = await find(user.id, bookingId);
   const file = form.get("photo");
-  const photo = file instanceof File && file.size ? await saveUpload(file, true) : (b.report?.prescriptionImageUrl ?? null);
+  const photo = file instanceof File && file.size ? await saveUpload(file, "image") : (b.report?.prescriptionImageUrl ?? null);
   const { debrief, engine, warning } = await draftDebrief(notes, photo, { name: firstName(b.parent.fullName), place: b.hospitalOrLocation });
   const data = {
     rawNotes: notes, languageDetected: debrief.language_detected, prescriptionImageUrl: photo, aiSummaryEn: debrief.summary_en, engine,

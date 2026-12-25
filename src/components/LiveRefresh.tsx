@@ -6,7 +6,7 @@ import { useEffect } from "react";
 export function LiveRefresh({ seconds = 10 }: { seconds?: number }) {
   const router = useRouter();
   useEffect(() => {
-    const tick = () => document.visibilityState === "visible" && router.refresh();
+    const tick = () => document.visibilityState === "visible" && navigator.onLine && router.refresh();
     const t = setInterval(tick, seconds * 1000);
     document.addEventListener("visibilitychange", tick);
     return () => { clearInterval(t); document.removeEventListener("visibilitychange", tick); };

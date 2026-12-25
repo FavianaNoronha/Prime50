@@ -1,0 +1,23 @@
+import { expect, type Page } from "@playwright/test";
+
+/** Signs in as a demo person and opens their first page. */
+export async function as(page: Page, who: string, path?: string) {
+  const r = await page.request.post("/api/auth/demo-switch", { data: { email: `${who}@demo.prime50.in` } });
+  expect(r.ok()).toBe(true);
+  await page.goto(path ?? (await r.json()).home);
+  await page.waitForLoadState("networkidle");
+}
+export const mode = async (page: Page, name: "Family" | "50+ Easy") => { await page.getByRole("group", { name: "Screen style" }).getByRole("button", { name }).click(); };
+
+/** Contrast of an element's text against the first solid colour behind it. */
+export const contrast = (page: Page, selector: string) => page.locator(selector).evaluateAll((els) => {
+  const ctx = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true })!;
+  const rgba = (c: string) => { ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1); return [...ctx.getImageData(0, 0, 1, 1).data]; };
+  const lum = (c: number[]) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  return els.filter((e) => e.checkVisibility() && e.textContent?.trim()).map((e) => {
+    let up: Element | null = e, bg = [255, 255, 255, 255];
+    while (up) { const c = rgba(getComputedStyle(up).backgroundColor); if (c[3] > 250) { bg = c; break; } up = up.parentElement; }
+    const [a, b] = [lum(rgba(getComputedStyle(e).color)), lum(bg)].sort((x, y) => y - x);
+    return { text: e.textContent!.trim().slice(0, 40), ratio: (a + 0.05) / (b + 0.05) };
+  });
+});

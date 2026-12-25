@@ -7,9 +7,9 @@ import { BRAND } from "@/lib/catalog";
 import { UiModeToggle, type Mode } from "./UiMode";
 
 const NAV: Partial<Record<Role, [string, string][]>> = {
-  PAYER: [["/dashboard", "Home"], ["/dashboard/book", "Book"], ["/dashboard/visits", "Visits"], ["/dashboard/health", "Health vault"], ["/dashboard/community", "Club"], ["/dashboard/scam-shield", "Scam Shield"], ["/dashboard/plan", "Plan"]],
-  COMPANION: [["/companion", "My visits"], ["/companion/profile", "Checks and earnings"]],
-  ADMIN: [["/admin", "Overview"], ["/admin/dispatch", "Dispatch"], ["/admin/alerts", "Alerts"], ["/admin/companions", "Companions"], ["/admin/hospital-intake", "Hospital intake"], ["/admin/corporate", "Corporate"]],
+  PAYER: [["/dashboard", "Home"], ["/dashboard/book", "Book"], ["/dashboard/visits", "Visits"], ["/dashboard/health", "Health vault"], ["/dashboard/yaadein", "Yaadein"], ["/dashboard/gazette", "Gazette"], ["/dashboard/community", "Club"], ["/dashboard/scam-shield", "Scam Shield"], ["/dashboard/plan", "Plan"]],
+  COMPANION: [["/companion", "My visits"], ["/companion/profile", "Profile and reviews"]],
+  ADMIN: [["/admin", "Overview"], ["/admin/dispatch", "Dispatch"], ["/admin/alerts", "Alerts"], ["/admin/quality", "Quality"], ["/admin/companions", "Companions"], ["/admin/hospital-intake", "Hospital intake"], ["/admin/corporate", "Corporate"]],
   HOSPITAL_DESK: [["/admin/hospital-intake", "Hospital intake"]],
   HR_ADMIN: [["/admin/corporate", "Corporate"]],
 };

@@ -3,7 +3,9 @@ import type { BookingStatus, ServiceType, User } from "@prisma/client";
 import { db } from "./db";
 import { HttpError } from "./api";
 import { assertParent } from "./access";
-import { service, servicePrice } from "./catalog";
+import { benefitProblem } from "./benefits";
+import { canMove } from "./booking-state";
+import { discounted, service, servicePrice } from "./catalog";
 import { firstName, fmtDateTime } from "./format";
 import { notifyFamily, notifyOther } from "./notifications";
 
@@ -13,12 +15,12 @@ export const activePlan = (payerId: string) =>
 /** Looks up an employer code and works out whether this payer can use it. */
 export async function checkBenefitCode(code: string, payer: User) {
   const acct = await db.corporateAccount.findUnique({ where: { benefitCode: code.trim().toUpperCase() } });
-  if (!acct || !acct.isActive) throw new HttpError(400, "That benefit code is not valid.");
+  if (!acct) throw new HttpError(400, "That benefit code is not valid.");
   const alreadyMember = payer.corporateAccountId === acct.id;
-  if (!alreadyMember && acct.seatsUsed >= acct.seatsTotal) throw new HttpError(400, `All ${acct.companyName} seats are in use.`);
+  const problem = benefitProblem(acct, alreadyMember);
+  if (problem) throw new HttpError(400, problem);
   return { acct, alreadyMember };
 }
-export const discounted = (amount: number, percent: number) => Math.round((amount * (100 - percent)) / 100);
 
 export interface NewBooking {
   parentId: string;
@@ -99,6 +101,8 @@ export async function assignCompanion(bookingId: string, companionId: string) {
   if (!b) throw new HttpError(404, "Booking not found.");
   if (!c || !c.isActive || !c.aadhaarVerified || !c.policeVerified) throw new HttpError(400, "Only active, fully verified companions can be assigned.");
   if (b.status !== "PENDING" && b.status !== "ASSIGNED") throw new HttpError(400, "This visit has already started.");
+  const blocked = await db.companionPreference.findUnique({ where: { parentId_companionId: { parentId: b.parentId, companionId } } });
+  if (blocked?.preference === "DO_NOT_MATCH") throw new HttpError(400, `This family has asked for someone other than ${c.user.name}.`);
   const clash = await db.booking.findFirst({
     where: {
       companionId, id: { not: b.id }, status: { in: ["ASSIGNED", "EN_ROUTE", "IN_PROGRESS"] },
@@ -111,10 +115,6 @@ export async function assignCompanion(bookingId: string, companionId: string) {
   await notifyOther(c.user.phone ?? c.user.email, `New visit: ${b.parent.fullName}, ${fmtDateTime(b.scheduledAt)}, ${b.hospitalOrLocation}.`, { bookingId: b.id });
   return updated;
 }
-
-const COMPANION_STEPS: Partial<Record<BookingStatus, BookingStatus>> = {
-  ASSIGNED: "EN_ROUTE", EN_ROUTE: "IN_PROGRESS", IN_PROGRESS: "COMPLETED",
-};
 
 export async function moveBooking(user: User, bookingId: string, to: BookingStatus, gps?: { lat: number; lng: number }) {
   const b = await db.booking.findUnique({ where: { id: bookingId }, include: { parent: true, companion: { include: { user: true } } } });
@@ -139,8 +139,8 @@ export async function moveBooking(user: User, bookingId: string, to: BookingStat
   }
 
   const isTheirs = b.companion?.userId === user.id;
-  if (!isTheirs && user.role !== "ADMIN") throw new HttpError(404, "Booking not found.");
-  if (COMPANION_STEPS[b.status] !== to) throw new HttpError(400, "That step is not next for this visit.");
+  if (!isTheirs && user.role !== "ADMIN") throw new HttpError(403, "That visit is not yours.");
+  if (!["EN_ROUTE", "IN_PROGRESS", "COMPLETED"].includes(to) || !canMove(b.status, to)) throw new HttpError(400, "That step is not next for this visit.");
   const now = new Date();
   await db.booking.update({
     where: { id: b.id },

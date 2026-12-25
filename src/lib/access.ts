@@ -13,7 +13,7 @@ export const parentsFor = (user: User) =>
 
 export async function assertParent(user: User, parentId: string) {
   const parent = await db.parentProfile.findFirst({ where: { AND: [{ id: parentId }, parentScope(user)] } });
-  if (!parent) throw new HttpError(404, "We could not find that member.");
+  if (!parent) throw new HttpError(403, "That member is not on your account.");
   return parent;
 }
 

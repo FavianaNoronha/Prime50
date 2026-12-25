@@ -16,4 +16,11 @@ if (!existsSync("prisma/dev.db") && /^DATABASE_URL="file:/m.test(readFileSync(".
   console.log("Creating the local database and demo data");
   execSync("npx prisma db push", { stdio: "inherit" });
   execSync("npx tsx prisma/seed.ts", { stdio: "inherit" });
+} else if (/^DATABASE_URL="file:/m.test(readFileSync(".env", "utf8"))) {
+  // Adds any new tables and columns after an update. Prisma stops rather than drop data, so nothing is lost.
+  try {
+    execSync("npx prisma db push --skip-generate", { stdio: "pipe" });
+  } catch {
+    console.warn("The local database could not be updated by itself. Run: npx prisma db push");
+  }
 }

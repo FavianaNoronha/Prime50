@@ -2,8 +2,8 @@ import { z } from "zod";
 import { PlanTier, ServiceType } from "@prisma/client";
 import { HttpError, body, requireUser, route } from "@/lib/api";
 import { assertParent } from "@/lib/access";
-import { activePlan, checkBenefitCode, discounted } from "@/lib/bookings";
-import { plan, planPrice, service, servicePrice } from "@/lib/catalog";
+import { activePlan, checkBenefitCode } from "@/lib/bookings";
+import { discounted, plan, planPrice, service, servicePrice } from "@/lib/catalog";
 import { db } from "@/lib/db";
 import { isLive, providerFor, startCheckout } from "@/lib/payments";
 

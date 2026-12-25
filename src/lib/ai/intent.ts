@@ -4,7 +4,7 @@ import { REGIONS } from "../catalog";
 import { parseDate, parseTime } from "./when";
 
 export type Intent =
-  | "emergency" | "scam" | "mark_taken" | "medicines" | "eligibility" | "companions" | "visits" | "vault" | "booking" | "greeting" | "unknown";
+  | "emergency" | "scam" | "mark_taken" | "medicines" | "eligibility" | "companions" | "visits" | "vault" | "booking" | "chai" | "greeting" | "unknown";
 
 const has = (t: string, r: RegExp) => r.test(t);
 
@@ -21,6 +21,7 @@ export function detectIntent(raw: string): Intent {
   if (has(t, /(companion|caregiver|nurse|someone).{0,40}(available|free|speak)|who (is|can|are).{0,30}(available|free|come|speaks?)/) && !has(t, /\bbook\b/)) return "companions";
   if (has(t, /(next|upcoming|my) (visit|booking|appointment)s?|when is (the|my) (visit|appointment)|who is coming|is .* coming/) && !has(t, /\b(book|schedule|need)\b/)) return "visits";
   if (has(t, /\b(book|schedule|arrange|send (some|a )|need (someone|somebody|a|an|help)|want (someone|a|to go)|take (me|him|her|my|mom|mum|dad|mother|father|amma|appa|papa)|accompany|pick ?up|appointment|doctor ke paas|doctor ko dikhana|jaana hai)\b/)) return "booking";
+  if (has(t, /\b(having|had|drinking|finished|time for|enjoying) (my |our |a |the )?(morning |cup of )?(chai|tea|coffee|kaapi|filter coffee)\b|chai (pi|ho gay|le) |chai check.?in|\ball good (this morning|today)\b/) && !has(t, /medicine|tablet|pill/)) return "chai";
   if (has(t, /medicine|tablet|pill|dawai|davai|dawa\b|aushadh|maatre|mandulu|refill|दवा|ಔಷಧ|మందు/)) return "medicines";
   if (has(t, /report|prescription|summary|allerg|blood group|\bbp\b|sugar|insurance|policy/)) return "vault";
   if (has(t, /^(hi|hello|hey|namaste|namaskar|good (morning|afternoon|evening)|dev boro)\b/)) return "greeting";

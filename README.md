@@ -29,6 +29,16 @@ Use the **Demo: view as** list at the top of the page to become any of these peo
 | `hospital` | Hospital discharge desk | `/admin/hospital-intake` |
 | `hr` | Company HR | `/admin/corporate` |
 
+## What is in it
+
+- **50+ Easy Mode**: warm paper, brass buttons, large type, one column. Soft button clicks can be switched off.
+- **Morning Chai & Radio**: a read-aloud bulletin and one button that tells the family all is well. If someone who usually checks in has not by 11:00 AM, ops is asked to call.
+- **Yaadein**: weekly voice postcards in six languages, with family replies.
+- **Sunday Fridge Gazette**: the week on one printed A4 sheet.
+- **Voice Wellness**: off until the member switches it on. It compares pace and pauses with that person's own last 90 days. It is not a medical test.
+- **Reviews**: only after a finished visit. Low ratings go to ops for a call. "Do not match again" is never shown to the companion.
+- **Weak signal**: medicine ticks and chai check-ins made offline are kept on the phone and sent the same day. Health pages are never stored for offline use.
+
 ## What is simulated
 
 | Part | Today | To make it real |
@@ -37,6 +47,7 @@ Use the **Demo: view as** list at the top of the page to become any of these peo
 | Emergency SOS | Recorded for the ops desk, **no one is called** | Same as above, plus a staffed phone line |
 | Payments | Sandbox, no money moves | Add Razorpay or Stripe keys to `.env`, then test in their test mode |
 | AI helper | Built-in offline assistant | Add `ANTHROPIC_API_KEY`, or `OPENAI_API_KEY` and `OPENAI_MODEL` |
+| English version of postcards told in other languages | Needs an AI key. Without one, the person can type a line in English | Same key as the AI helper |
 | Aadhaar and police checks | Ops staff tick them by hand | Connect a verification service |
 
 The live payment and AI connections are written but have not been tried with real keys.
@@ -61,7 +72,8 @@ The live payment and AI connections are written but have not been tried with rea
 2. Move to PostgreSQL: set `provider = "postgresql"` in `prisma/schema.prisma` and a new `DATABASE_URL`.
 3. Set a long random `JWT_SECRET` and the real `APP_URL`.
 4. Keep uploads in private cloud storage. `src/lib/storage.ts` writes to the local disk, which many hosts wipe.
-5. Get legal advice on health data and consent under India's DPDP Act.
+5. Take a paid Open-Meteo plan, or set `WEATHER="off"`. Its free service is for non-commercial use.
+6. Get legal advice on health data and consent under India's DPDP Act, and medical advice on the Voice Wellness wording.
 
 GitHub stores this code but does not run it. It needs a host that runs Node.js and a database.
 
@@ -70,11 +82,10 @@ GitHub stores this code but does not run it. It needs a host that runs Node.js a
 ```bash
 npm run typecheck
 npm test
-npm run build
-npm run start:test
+npm run test:e2e
 ```
 
-With `start:test` running, open a second terminal and run `npm run test:e2e`. It uses its own database, so the demo data is not touched.
+`npm test` runs the rule tests and the API tests. `npm run test:e2e` runs the browser journeys in the Google Chrome on your computer. Both build the app into a separate folder and use their own databases, so your demo data is not touched. `npm run test:unit` runs the rule tests alone, in under a second.
 
 `npm run db:reset` wipes the local database and puts the demo families back.
 

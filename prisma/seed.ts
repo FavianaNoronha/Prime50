@@ -3,6 +3,7 @@ import { PrismaClient, type City, type MedSlot } from "@prisma/client";
 import { hashPassword } from "../src/lib/password";
 import { fromIst, istDate } from "../src/lib/format";
 import { service } from "../src/lib/catalog";
+import { meanRating } from "../src/lib/review-rules";
 
 const db = new PrismaClient();
 const day = (offset: number, time = "10:00") => fromIst(istDate(new Date(Date.now() + offset * 86400_000)), time);
@@ -37,7 +38,7 @@ async function main() {
       payerId: rohan.id, userId: meeraU.id, memberCardNumber: "P50-MNG-1042", fullName: "Meera Pai", relation: "Mother", age: 68, dob: new Date("1958-03-14"),
       city: "MANGALORE", address: "Kadri Temple Road, Kadri, Mangalore 575002", languages: "Konkani, Kannada, English", bloodGroup: "B+", phone: "+91 00000 10422",
       chronicConditions: "High blood pressure, Type 2 diabetes", allergies: "Penicillin", preferredHospital: "KMC Hospital Attavar",
-      emergencyContactName: "Rohan Pai", emergencyContactPhone: "+91 00000 10421", emergencyConsentBy: "Meera Pai", ...consent,
+      emergencyContactName: "Rohan Pai", emergencyContactPhone: "+91 00000 10421", emergencyConsentBy: "Meera Pai", voiceWellnessOptIn: true, voiceWellnessBy: "Meera Pai", voiceWellnessAt: day(-40), ...consent,
     },
   });
   const joseph = await db.parentProfile.create({
@@ -73,20 +74,20 @@ async function main() {
     },
   });
 
-  const companion = async (email: string, name: string, city: City, languages: string, qualification: string, rating: number, visits: number, extra: object = {}) => {
+  const companion = async (email: string, name: string, city: City, languages: string, qualification: string, visits: number, extra: object = {}) => {
     const u = await user(email, name, { role: "COMPANION", phone: `+91 00000 5${String(visits).padStart(4, "0")}` });
     return db.companionProfile.create({
-      data: { userId: u.id, city, languages, qualification, rating, completedVisits: visits, aadhaarVerified: true, policeVerified: true, credentialChecked: true, isActive: true, policeVerifiedAt: day(-120), ...extra },
+      data: { userId: u.id, city, languages, qualification, completedVisits: visits, aadhaarVerified: true, policeVerified: true, credentialChecked: true, isActive: true, policeVerifiedAt: day(-120), ...extra },
     });
   };
-  const savio = await companion("savio", "Savio D'Souza", "GOA_MARGAO", "Konkani, English, Hindi", "B.Sc Nursing", 4.9, 142);
-  await companion("anjali", "Anjali Naik", "GOA_PANJIM", "Konkani, Marathi, English", "General Nursing and Midwifery", 4.8, 97);
-  const sharmila = await companion("sharmila", "Sharmila Shetty", "MANGALORE", "Tulu, Kannada, Konkani, English", "B.Sc Nursing, KMC Mangalore", 4.9, 188);
-  const nithin = await companion("nithin", "Nithin Lobo", "UDUPI", "Tulu, Kannada, Konkani, English", "B.Sc Nursing, Father Muller", 4.7, 76);
-  const lakshmi = await companion("lakshmi", "Lakshmi Prasanna", "HYDERABAD_CENTRAL", "Telugu, Hindi, English", "Bachelor of Physiotherapy", 4.8, 121);
-  await companion("imran", "Imran Khan", "HYDERABAD_WEST", "Telugu, Hindi, Urdu, English", "B.Sc Nursing", 4.8, 109);
+  const savio = await companion("savio", "Savio D'Souza", "GOA_MARGAO", "Konkani, English, Hindi", "B.Sc Nursing", 142);
+  await companion("anjali", "Anjali Naik", "GOA_PANJIM", "Konkani, Marathi, English", "General Nursing and Midwifery", 97);
+  const sharmila = await companion("sharmila", "Sharmila Shetty", "MANGALORE", "Tulu, Kannada, Konkani, English", "B.Sc Nursing, KMC Mangalore", 188);
+  const nithin = await companion("nithin", "Nithin Lobo", "UDUPI", "Tulu, Kannada, Konkani, English", "B.Sc Nursing, Father Muller", 76);
+  const lakshmi = await companion("lakshmi", "Lakshmi Prasanna", "HYDERABAD_CENTRAL", "Telugu, Hindi, English", "Bachelor of Physiotherapy", 121);
+  await companion("imran", "Imran Khan", "HYDERABAD_WEST", "Telugu, Hindi, Urdu, English", "B.Sc Nursing", 109);
   // One applicant, so the vetting queue has something to review.
-  await companion("applicant", "Deepa Salian", "MANGALORE", "Tulu, Kannada, English", "General Nursing and Midwifery", 0, 0, { aadhaarVerified: true, policeVerified: false, credentialChecked: false, isActive: false, policeVerifiedAt: null });
+  await companion("applicant", "Deepa Salian", "MANGALORE", "Tulu, Kannada, English", "General Nursing and Midwifery", 0, { aadhaarVerified: true, policeVerified: false, credentialChecked: false, isActive: false, policeVerifiedAt: null });
 
   await db.subscription.createMany({
     data: [
@@ -127,7 +128,7 @@ async function main() {
       specialNotes: "Post-surgery knee check. Needs a wheelchair at the entrance.", priceAmount: 999, currency: "INR", paymentStatus: "PAID", checklistJson: checklist("OPD_ESCORT", 0),
     },
   });
-  await db.booking.create({
+  const errand = await db.booking.create({
     data: {
       parentId: sureshP.id, payerId: suresh.id, companionId: nithin.id, serviceType: "LIFE_ADMIN_ERRAND", status: "COMPLETED", scheduledAt: day(-1, "11:00"), hospitalOrLocation: "Canara Bank, Udupi",
       specialNotes: "Jeevan Pramaan certificate", priceAmount: 699, currency: "INR", paymentStatus: "PLAN_CREDIT", assignedAt: day(-3), enRouteAt: day(-1, "10:30"), checkInAt: day(-1, "11:00"), checkOutAt: day(-1, "12:15"), checklistJson: checklist("LIFE_ADMIN_ERRAND", 4),
@@ -213,6 +214,49 @@ async function main() {
       aiExplanation: "This matches the \"digital arrest\" scam. No Indian police force, CBI or court arrests anyone on a video call, and Aadhaar has nothing to do with parcels. Hang up, do not pay, and call 1930.",
     },
   });
+
+  // Three real reviews. Every companion rating is recounted from these, so nobody has a made-up score.
+  await db.visitReview.createMany({
+    data: [
+      { bookingId: past.id, parentId: meera.id, companionId: sharmila.id, reviewerRole: "PAYER", punctuality: 5, empathy: 5, navigation: 5, reportClarity: 5, communication: 4, overallRating: 4.8, commentText: "Sharmila spoke Konkani with Amma the whole way and explained the new tablet twice. I could finally stop worrying at work.", createdAt: day(-23, "19:30") },
+      { bookingId: pastGoa.id, parentId: joseph.id, companionId: savio.id, reviewerRole: "PAYER", punctuality: 4, empathy: 5, navigation: 5, reportClarity: 5, communication: 5, overallRating: 4.8, commentText: "Clear notes, and he waited until Dad had eaten.", createdAt: day(-8, "20:10") },
+      { bookingId: errand.id, parentId: sureshP.id, companionId: nithin.id, reviewerRole: "PAYER", punctuality: 2, empathy: 4, navigation: 3, reportClarity: 3, communication: 2, overallRating: 2.8, commentText: "Polite, but he came 40 minutes late and did not call.", requiresOpsFollowUp: true, createdAt: day(-1, "17:00") },
+    ],
+  });
+  for (const c of [sharmila, savio, nithin]) {
+    const scores = (await db.visitReview.findMany({ where: { companionId: c.id } })).map((r) => r.overallRating!);
+    await db.companionProfile.update({ where: { id: c.id }, data: { rating: meanRating(scores), reviewCount: scores.length } });
+  }
+  await db.companionPreference.create({ data: { parentId: meera.id, companionId: sharmila.id, preference: "FAVORITE" } });
+
+  await db.memoryPostcard.create({
+    data: {
+      parentId: joseph.id, promptText: "Monsoons in Margao, 1978", language: "English", createdAt: day(-5, "17:20"),
+      transcriptOriginal: "In seventy eight the rain did not stop for eleven days. The lane outside became a river, and your grandfather floated the bread basket to the neighbours on a tin tub. We ate fish curry by lamp light, and nobody complained.",
+      transcriptEn: "In seventy eight the rain did not stop for eleven days. The lane outside became a river, and your grandfather floated the bread basket to the neighbours on a tin tub. We ate fish curry by lamp light, and nobody complained.",
+      replies: { create: { fromName: "Clara Fernandes", text: "Dad, you never told me about the tin tub! Tell me about the lamps next.", createdAt: day(-4, "21:05") } },
+    },
+  });
+  await db.memoryPostcard.create({
+    data: {
+      parentId: meera.id, promptText: "What did your mother cook on festival mornings?", language: "Hindi", createdAt: day(-3, "16:40"), speechRateWpm: 101, avgPauseSec: 0.71,
+      transcriptOriginal: "गणेश चतुर्थी की सुबह आई पातोळ्यो बनाती थी। हल्दी के पत्तों की खुशबू पूरे घर में भर जाती थी, और हम भाई-बहन रसोई के बाहर लाइन लगाकर बैठते थे।",
+      transcriptEn: "On the morning of Ganesh Chaturthi, Aai used to make patolyo. The smell of turmeric leaves filled the whole house, and we brothers and sisters sat in a line outside the kitchen.",
+      replies: { create: { fromName: "Rohan Pai", text: "Amma, I can smell it from here. Please teach me on Sunday.", createdAt: day(-2, "20:15") } },
+    },
+  });
+
+  // Four weeks of speaking pace for a member who opted in: ordinary ups and downs, no shift.
+  const pace: [number, number, number][] = [[-28, 108, 0.62], [-25, 104, 0.66], [-22, 110, 0.6], [-19, 103, 0.67], [-16, 107, 0.63], [-13, 105, 0.65], [-10, 102, 0.69], [-7, 106, 0.64], [-5, 104, 0.67], [-3, 101, 0.71]];
+  await db.voiceWellnessLog.createMany({
+    data: pace.map(([d, speechRateWpm, avgPauseSec], i) => ({ parentId: meera.id, speechRateWpm, avgPauseSec, lexicalScore: 0.72, sessionSec: 45, source: i % 2 ? "YAADEIN" : "HELPER", recordedAt: day(d, "16:40") })),
+  });
+
+  // Chai: a two-week habit for three members. Today Joseph and Venkateshwar have checked in, and Meera has not yet.
+  const chai = (parentId: string, days: number[], moodNote?: string) =>
+    days.map((d) => ({ parentId, dateKey: istDate(day(d)), checkedInAt: new Date(Math.min(day(d, "07:40").getTime(), Date.now())), moodNote: d === 0 ? moodNote : undefined }));
+  const week = [-7, -6, -5, -4, -3, -2, -1];
+  await db.chaiCheckIn.createMany({ data: [...chai(meera.id, week), ...chai(joseph.id, [...week, 0], "Slept well"), ...chai(rao.id, [...week, 0], "Knee is better today")] });
 
   await db.notificationLog.createMany({
     data: [

@@ -5,24 +5,28 @@ import { JsonForm } from "@/components/JsonForm";
 import { EasyBar } from "@/components/MemberShell";
 import { ParentSwitcher } from "@/components/ParentSwitcher";
 import { VitalsChart } from "@/components/VitalsChart";
+import { WellnessSwitch } from "@/components/Wellness";
 import { Empty, PageHead } from "@/components/bits";
 import { SLOTS, SLOT_LABEL } from "@/lib/catalog";
 import { db } from "@/lib/db";
 import { firstName, fmtDate } from "@/lib/format";
 import { REFILL_AT, toMedView } from "@/lib/meds";
 import { withParent } from "@/lib/member";
+import { voiceTrend } from "@/lib/wellness";
 
 export const metadata: Metadata = { title: "Health vault" };
 const DOC = { INSURANCE: "Insurance", HOSPITAL_LIST: "Cashless hospitals", CONSENT: "Consent form", ID: "ID", OTHER: "Other" } as Record<string, string>;
 
 export default async function Page() {
   const { user, parents, parent } = await withParent();
-  const [medRows, vitals, docs, visits] = await Promise.all([
+  const [medRows, vitals, docs, visits, voice] = await Promise.all([
     db.medication.findMany({ where: { parentId: parent.id, isActive: true }, orderBy: [{ name: "asc" }, { scheduleSlot: "asc" }] }),
     db.vitalLog.findMany({ where: { parentId: parent.id }, orderBy: { recordedAt: "desc" }, take: 24 }),
     db.emergencyVaultDoc.findMany({ where: { parentId: parent.id }, orderBy: { updatedAt: "desc" } }),
     db.booking.findMany({ where: { parentId: parent.id, report: { publishedToFamilyAt: { not: null } } }, include: { report: true }, orderBy: { scheduledAt: "desc" } }),
+    db.voiceWellnessLog.findMany({ where: { parentId: parent.id, recordedAt: { gt: new Date(Date.now() - 104 * 86400_000) } }, orderBy: { recordedAt: "asc" } }),
   ]);
+  const trend = voiceTrend(voice);
   vitals.reverse();
   const bp = vitals.filter((v) => v.systolic && v.diastolic), sugar = vitals.filter((v) => v.bloodSugar);
   const meds = medRows.map(toMedView);
@@ -66,6 +70,21 @@ export default async function Page() {
               <fieldset className="flex flex-wrap gap-x-5"><legend className="label">When</legend>{SLOTS.map((s) => <label key={s} className="flex min-h-[var(--tap)] items-center gap-2"><input type="checkbox" name="slots" value={s} className="size-5 accent-teal" /> {SLOT_LABEL[s]}</label>)}</fieldset>
             </JsonForm>
           </details>
+        </section>
+
+        <section className="card p-5" aria-label="Voice Wellness">
+          <h2 className="display text-3xl">Voice Wellness</h2>
+          <p className="mb-4 max-w-prose text-muted">Compares {firstName(parent.fullName)}&rsquo;s speaking pace with their own past, from voice postcards and the voice helper. It is not a medical test and does not diagnose anything.</p>
+          {parent.voiceWellnessOptIn && <>
+            <p className={`rounded-lg p-4 ${trend.state === "SHIFT" ? "bg-clay-soft" : "bg-sage"}`}><strong>{trend.headline}.</strong> {trend.advice}</p>
+            {voice.length > 1 && <div className="mt-5 grid gap-8 lg:grid-cols-2">
+              <VitalsChart title="Average pause" unit="seconds" step={0.1} dates={voice.map((v) => v.recordedAt.toISOString())} series={[{ name: "Pause", color: "#0F6A5E", values: voice.map((v) => v.avgPauseSec) }]} />
+              <VitalsChart title="Speaking pace" unit="words a minute" dates={voice.map((v) => v.recordedAt.toISOString())} series={[{ name: "Pace", color: "#B85D3B", values: voice.map((v) => Math.round(v.speechRateWpm)) }]} />
+            </div>}
+            <p className="mt-3 text-sm text-muted">Agreed by {parent.voiceWellnessBy}{parent.voiceWellnessAt && ` on ${fmtDate(parent.voiceWellnessAt)}`}.</p>
+          </>}
+          {!parent.voiceWellnessOptIn && <p>It is off, and nothing is measured. If {firstName(parent.fullName)} agrees, we keep the pace and the length of pauses from each clip, never a score of their health. Only the family can see it.</p>}
+          <WellnessSwitch parentId={parent.id} on={parent.voiceWellnessOptIn} name={firstName(parent.fullName)} isMember={user.role === "PARENT" || parent.relation === "Self"} hasLogin={!!parent.userId} />
         </section>
 
         <section className="card p-5">

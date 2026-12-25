@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Coffee, Printer } from "lucide-react";
 import { redirect } from "next/navigation";
 import { CardActions } from "@/components/PrintButton";
 import { Consent } from "@/components/Consent";
@@ -12,8 +13,9 @@ import { SeniorHome } from "@/components/SeniorHome";
 import { Avatar, Empty, PageHead, StatusTag } from "@/components/bits";
 import { activePlan } from "@/lib/bookings";
 import { CITIES, plan, service } from "@/lib/catalog";
+import { todaysChai } from "@/lib/chai";
 import { db } from "@/lib/db";
-import { firstName, fmtDate, fmtDateTime } from "@/lib/format";
+import { firstName, fmtDate, fmtDateTime, fmtTime } from "@/lib/format";
 import { REFILL_AT, toMedView } from "@/lib/meds";
 import { memberContext, nextVisit, seniorProps } from "@/lib/member";
 import { cardQr } from "@/lib/qr";
@@ -23,7 +25,7 @@ export const metadata: Metadata = { title: "Home" };
 export default async function Page() {
   const { user, parents, parent } = await memberContext();
   if (!parent) redirect("/dashboard/members/new");
-  const [visit, medRows, vital, feed, sub, sos, qr, senior, report] = await Promise.all([
+  const [visit, medRows, vital, feed, sub, sos, qr, senior, report, chai, memory] = await Promise.all([
     nextVisit(parent.id),
     db.medication.findMany({ where: { parentId: parent.id, isActive: true }, orderBy: { name: "asc" } }),
     db.vitalLog.findFirst({ where: { parentId: parent.id, systolic: { not: null } }, orderBy: { recordedAt: "desc" } }),
@@ -33,6 +35,8 @@ export default async function Page() {
     cardQr(parent),
     seniorProps(user, parent),
     db.visitReport.findFirst({ where: { publishedToFamilyAt: { not: null }, booking: { parentId: parent.id } }, orderBy: { publishedToFamilyAt: "desc" } }),
+    todaysChai(parent.id),
+    db.memoryPostcard.findFirst({ where: { parentId: parent.id }, orderBy: { createdAt: "desc" } }),
   ]);
   const meds = medRows.map(toMedView);
   const low = [...new Map(meds.filter((m) => m.daysLeft <= REFILL_AT).map((m) => [m.name, m])).values()];
@@ -48,6 +52,8 @@ export default async function Page() {
         </PageHead>
 
         {sos && <div role="alert" className="mb-6 rounded-[14px] bg-sos p-5 text-white"><p className="text-lg font-bold">SOS open since {fmtDateTime(sos.createdAt)}</p><p>Pressed by {sos.triggeredBy}. Our emergency desk has it. Call {name}{parent.phone ? ` on ${parent.phone}` : ""}, and call 112 if you cannot reach them.</p></div>}
+
+        <p className={`mb-6 flex items-center gap-3 rounded-[14px] p-4 ${chai ? "bg-sage" : "border border-dashed border-[#8a9a93]"}`}><Coffee size={24} className="shrink-0 text-clay" aria-hidden /><span>{chai?.checkedInAt ? <><strong>{name} had chai at {fmtTime(chai.checkedInAt)}. All good.</strong>{chai.moodNote && ` “${chai.moodNote}”`}</> : chai ? <><strong>Our team called {name} this morning.</strong> {chai.opsNote}</> : <>{name} has not checked in with morning chai yet. If they usually do, our team calls after 11:00 AM.</>}</span></p>
 
         <div className="grid items-start gap-6 lg:grid-cols-[1.6fr_1fr]">
           <div className="space-y-6">
@@ -67,10 +73,12 @@ export default async function Page() {
               <MedList meds={meds} />
             </section>
 
+            {memory && <section className="postcard"><h2 className="font-semibold text-muted">Latest from Yaadein</h2><p className="display mt-1 text-3xl">{memory.promptText}</p><p className="mt-2 line-clamp-3 max-w-prose">{memory.transcriptEn ?? memory.transcriptOriginal}</p><Link href="/dashboard/yaadein" className="link mt-2 inline-block">Listen and reply</Link></section>}
             {report && <section className="card p-5"><h2 className="mb-2 font-semibold text-muted">Latest visit report, {fmtDate(report.publishedToFamilyAt!)}</h2><p className="max-w-prose">{report.aiSummaryEn}</p><Link href={`/dashboard/visits/${report.bookingId}`} className="link mt-3 inline-block">Open the full report</Link></section>}
           </div>
 
           <div className="space-y-6">
+            <section className="card p-5"><h2 className="font-semibold text-muted">For the fridge</h2><p className="my-2">{name}&rsquo;s week in large print, with a code that calls the family.</p><Link href="/dashboard/gazette" className="btn btn-quiet"><Printer size={18} aria-hidden /> Print Sunday Fridge Gazette</Link></section>
             <section aria-label="Member card"><MemberCard p={parent} qr={qr} /><CardActions text={`${parent.fullName}, ${parent.memberCardNumber}. Blood group ${parent.bloodGroup ?? "not recorded"}. Allergies: ${parent.allergies ?? "not recorded"}. Emergency: ${parent.emergencyContactName ?? ""} ${parent.emergencyContactPhone ?? ""}`} /></section>
             <Consent parentId={parent.id} name={parent.fullName} signed={parent.emergencyConsentSigned} by={parent.emergencyConsentBy} at={parent.emergencyConsentAt ? fmtDate(parent.emergencyConsentAt) : null} />
             <section className="card divide-y divide-line px-5">

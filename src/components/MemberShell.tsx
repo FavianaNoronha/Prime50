@@ -10,7 +10,7 @@ export function MemberShell({ user, parent, children }: { user: User; parent: Pa
   return (
     <>
       {children}
-      {parent && <AgentWidget parentId={parent.id} parentName={firstName(parent.fullName)} isMember={user.role === "PARENT" || parent.relation === "Self"} />}
+      {parent && <AgentWidget parentId={parent.id} parentName={firstName(parent.fullName)} isMember={user.role === "PARENT" || parent.relation === "Self"} measure={parent.voiceWellnessOptIn} />}
     </>
   );
 }

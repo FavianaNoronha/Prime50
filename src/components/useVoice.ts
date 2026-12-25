@@ -2,14 +2,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 // Minimal typing for the browser speech API, which TypeScript does not ship.
-interface Recognition {
+export interface Recognition {
   lang: string; interimResults: boolean; continuous: boolean;
   onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void;
   onerror: (e: { error: string }) => void;
   onend: () => void;
   start(): void; stop(): void; abort(): void;
 }
-type Ctor = new () => Recognition;
+export type Ctor = new () => Recognition;
 
 /** Konkani and Tulu are not supported by any browser speech engine, so those speakers are offered the nearest choices. */
 export const VOICE_LANGS = [["en-IN", "English"], ["hi-IN", "हिन्दी"], ["kn-IN", "ಕನ್ನಡ"], ["te-IN", "తెలుగు"], ["mr-IN", "मराठी"]] as const;
@@ -55,11 +55,14 @@ export function useVoice(lang: string, onFinal: (text: string) => void) {
   return { supported, listening, heard, error, start, stop };
 }
 
-export function speak(text: string, lang = "en-IN") {
-  if (typeof window === "undefined" || !window.speechSynthesis) return;
+export function speak(text: string, lang = "en-IN", then?: () => void) {
+  if (typeof window === "undefined" || !window.speechSynthesis) return then?.();
   window.speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
   u.lang = lang;
-  u.rate = 0.92;
+  const easy = document.documentElement.dataset.uiMode === "senior";
+  u.rate = easy ? 0.82 : 0.92; // slower and a little lower in Easy Mode
+  u.pitch = easy ? 0.95 : 1;
+  if (then) u.onend = () => then();
   window.speechSynthesis.speak(u);
 }

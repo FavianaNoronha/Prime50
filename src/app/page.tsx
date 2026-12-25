@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BadgeCheck, FileCheck2, RefreshCw, Stethoscope } from "lucide-react";
+import { BadgeCheck, CassetteTape, Coffee, FileCheck2, Printer, RefreshCw, Stethoscope } from "lucide-react";
 import { BRAND, DEMO_MODE, LAYERS, SERVICES } from "@/lib/catalog";
 import { money } from "@/lib/format";
 import { cardQr } from "@/lib/qr";
@@ -89,6 +89,17 @@ export default async function Page() {
               </div>
             ))}
           </div>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-6xl px-4 pt-16">
+        <h2 className="display text-4xl sm:text-5xl">For the days between visits</h2>
+        <div className="mt-8 grid gap-x-10 gap-y-8 md:grid-cols-3">
+          {([
+            [Coffee, "Morning Chai & Radio", "The day's weather, medicines and visits, read aloud. One tap tells you the chai is on and all is well."],
+            [CassetteTape, "Yaadein voice postcards", "A new question each week. They answer in their own language, and you keep the recording."],
+            [Printer, "The Sunday Fridge Gazette", "The week on one large-print sheet, with a code that calls you when it is scanned."],
+          ] as const).map(([Icon, t, x]) => <div key={t}><Icon className="text-clay" size={28} aria-hidden /><h3 className="mt-2 text-lg font-semibold">{t}</h3><p className="mt-1 max-w-prose text-ink-2">{x}</p></div>)}
         </div>
       </section>
 

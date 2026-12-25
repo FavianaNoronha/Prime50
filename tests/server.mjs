@@ -1,0 +1,22 @@
+// Starts a production build on its own port with its own fresh database: node tests/server.mjs <port> <name>
+// Your demo database, uploads and .next folder are never touched. No outside service is contacted.
+import { execSync, spawn } from "node:child_process";
+import { rmSync } from "node:fs";
+import path from "node:path";
+
+const [port, name] = process.argv.slice(2);
+const tmp = path.resolve("tests/.tmp", name);
+rmSync(tmp, { recursive: true, force: true });
+const env = {
+  ...process.env, NODE_ENV: "production", NEXT_DIST_DIR: ".next-test", DATABASE_URL: `file:${path.join(tmp, "test.db")}`, STORAGE_DIR: path.join(tmp, "storage"),
+  JWT_SECRET: "test-only-secret-test-only-secret-1234", NEXT_PUBLIC_DEMO_MODE: "true", APP_URL: `http://localhost:${port}`, WEATHER: "off", NEXT_TELEMETRY_DISABLED: "1",
+  ANTHROPIC_API_KEY: "", OPENAI_API_KEY: "", RAZORPAY_KEY_ID: "", RAZORPAY_KEY_SECRET: "", STRIPE_SECRET_KEY: "",
+};
+const run = (cmd) => execSync(cmd, { env, stdio: ["ignore", "ignore", "inherit"] });
+run(`mkdir -p "${tmp}"`);
+run("npx prisma db push --skip-generate");
+run("npx tsx prisma/seed.ts");
+if (!process.env.SKIP_BUILD) run("npx next build");
+const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", port], { env, stdio: "inherit" });
+for (const s of ["SIGTERM", "SIGINT"]) process.on(s, () => server.kill());
+server.on("exit", (code) => process.exit(code ?? 0));

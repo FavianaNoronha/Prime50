@@ -6,6 +6,7 @@ import { PageHead } from "@/components/bits";
 import { requirePage } from "@/lib/auth";
 import { CITIES, CITY_KEYS } from "@/lib/catalog";
 import { db } from "@/lib/db";
+import { ratingText } from "@/lib/review-rules";
 import { fmtDate } from "@/lib/format";
 import { readRegion, regionCities } from "@/lib/region";
 
@@ -24,7 +25,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
           const checks = [["aadhaarVerified", "Aadhaar KYC", c.aadhaarVerified], ["policeVerified", "Police check", c.policeVerified], ["credentialChecked", "Qualification", c.credentialChecked]] as const;
           return (
             <li key={c.id} className="card flex flex-wrap items-center justify-between gap-4 p-4">
-              <div><p className="flex flex-wrap items-center gap-2 font-semibold">{c.user.name} <span className={`tag ${c.isActive ? "tag-teal" : "tag-clay"}`}>{c.isActive ? "Active" : "Not approved"}</span></p><p className="text-sm">{c.qualification}. {CITIES[c.city].label}. Speaks {c.languages}</p><p className="text-sm text-muted">{c.completedVisits} visits{c.rating > 0 && `, ${c.rating.toFixed(1)} / 5`}{c.policeVerifiedAt && `, police check ${fmtDate(c.policeVerifiedAt)}`}</p></div>
+              <div><p className="flex flex-wrap items-center gap-2 font-semibold">{c.user.name} <span className={`tag ${c.isActive ? "tag-teal" : "tag-clay"}`}>{c.isActive ? "Active" : "Not approved"}</span></p><p className="text-sm">{c.qualification}. {CITIES[c.city].label}. Speaks {c.languages}</p><p className="text-sm text-muted">{c.completedVisits} visits{c.reviewCount > 0 && `, ${ratingText(c)}`}{c.policeVerifiedAt && `, police check ${fmtDate(c.policeVerifiedAt)}`}</p></div>
               <div className="flex flex-wrap items-start gap-2">
                 {checks.map(([k, l, ok]) => <ActionButton key={k + ok} url={url} data={{ [k]: !ok }} confirm={ok ? `Withdraw ${l} for ${c.user.name}? They will stop getting visits.` : undefined} className={`btn ${ok ? "bg-sage" : "btn-quiet"}`}>{l}: {ok ? "done" : "mark done"}</ActionButton>)}
                 <ActionButton key={`a${c.isActive}`} url={url} data={{ isActive: !c.isActive }} className={`btn ${c.isActive ? "btn-quiet" : "btn-primary"}`}>{c.isActive ? "Pause" : "Approve"}</ActionButton>

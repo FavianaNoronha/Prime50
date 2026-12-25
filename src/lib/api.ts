@@ -48,6 +48,19 @@ export async function body<T>(req: Request, schema: ZodType<T>): Promise<T> {
   return schema.parse(raw);
 }
 
+/** Accepts plain JSON, or a form with the JSON in a "data" field and files beside it. */
+export async function bodyWithFiles<T>(req: Request, schema: ZodType<T>) {
+  if (!req.headers.get("content-type")?.includes("multipart/form-data")) return { data: await body(req, schema), file: () => null };
+  const form = await req.formData();
+  let raw: unknown;
+  try {
+    raw = JSON.parse(String(form.get("data") ?? "{}"));
+  } catch {
+    throw new HttpError(400, "The request was not valid JSON.");
+  }
+  return { data: schema.parse(raw), file: (name: string) => { const f = form.get(name); return f instanceof File && f.size ? f : null; } };
+}
+
 // Per-process limiter. Enough for one server; move to Redis when running several.
 const hits = new Map<string, number[]>();
 export function rateLimit(bucket: string, max: number, windowMs: number) {

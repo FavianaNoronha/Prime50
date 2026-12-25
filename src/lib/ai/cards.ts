@@ -3,8 +3,9 @@ import type { RiskLevel, ServiceType } from "@prisma/client";
 import type { MedView } from "../meds";
 
 export type Card =
+  | { kind: "chai"; parentName: string; at: string; note: string | null }
   | { kind: "eligibility"; age: number; eligible: boolean }
-  | { kind: "companions"; city: string; people: { name: string; qualification: string; languages: string; rating: number }[] }
+  | { kind: "companions"; city: string; people: { name: string; qualification: string; languages: string; rating: number; reviewCount: number; favourite: boolean }[] }
   | { kind: "booking_draft"; parentName: string; service: string; when: string; where: string; notes?: string; price: string }
   | { kind: "booking_done"; bookingId: string; parentName: string; service: string; when: string; where: string; payLink: boolean }
   | { kind: "medicines"; parentName: string; meds: MedView[] }

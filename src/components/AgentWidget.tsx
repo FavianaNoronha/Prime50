@@ -2,11 +2,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { MessageCircleHeart, Mic, Send, Volume2, VolumeX, X } from "lucide-react";
+import { Coffee, MessageCircleHeart, Mic, Send, Volume2, VolumeX, X } from "lucide-react";
 import { call } from "@/lib/client";
 import type { AgentReply, Card } from "@/lib/ai/cards";
+import { ratingText } from "@/lib/review-rules";
 import { MedList } from "./MedList";
 import { ScamResult } from "./ScamResult";
+import { startMeter } from "./useRecorder";
 import { VOICE_LANGS, speak, useVoice } from "./useVoice";
 
 const EVENT = "p50:agent";
@@ -15,7 +17,7 @@ export const openAgent = (listen = false) => window.dispatchEvent(new CustomEven
 
 interface Msg { from: "me" | "helper"; text: string; cards?: Card[] }
 
-export function AgentWidget({ parentId, parentName, isMember }: { parentId: string; parentName: string; isMember: boolean }) {
+export function AgentWidget({ parentId, parentName, isMember, measure }: { parentId: string; parentName: string; isMember: boolean; measure: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -39,14 +41,32 @@ export function AgentWidget({ parentId, parentName, isMember }: { parentId: stri
       setPending(r.pending);
       setMsgs((m) => [...m, { from: "helper", text: r.text, cards: r.cards }]);
       if (aloud) speak(r.text, lang);
-      if (r.tools.some((t) => ["create_booking", "mark_medicine_taken", "analyze_scam_risk", "trigger_sos_alert"].includes(t))) router.refresh();
+      if (r.tools.some((t) => ["create_booking", "mark_medicine_taken", "analyze_scam_risk", "trigger_sos_alert", "submit_chai_checkin"].includes(t))) router.refresh();
     } catch (e) {
       setError((e as Error).message);
     }
     setBusy(false);
   }, [aloud, convo, lang, parentId, router]);
 
-  const voice = useVoice(lang, (t) => void send({ message: t }));
+  // For members who opted in to Voice Wellness, times the pauses while they speak. Loudness only, no sound is kept.
+  // Android phones let one thing use the microphone at a time, so there it would stop the helper from hearing.
+  const meter = useRef<ReturnType<typeof startMeter> | null>(null);
+  const voice = useVoice(lang, (t) => {
+    const m = meter.current?.stop();
+    if (m) void call("/api/voice-wellness", "POST", { parentId, transcript: t, ...m }).catch(() => {});
+    void send({ message: t });
+  });
+  const { listening } = voice;
+  useEffect(() => {
+    if (!listening || !measure || !isMember || /android/i.test(navigator.userAgent)) return;
+    let stream: MediaStream | undefined, over = false;
+    navigator.mediaDevices?.getUserMedia({ audio: true }).then((s) => {
+      if (over) return s.getTracks().forEach((t) => t.stop());
+      stream = s;
+      meter.current = startMeter(s);
+    }).catch(() => {});
+    return () => { over = true; meter.current?.stop(); meter.current = null; stream?.getTracks().forEach((t) => t.stop()); };
+  }, [listening, measure, isMember]);
   const { start } = voice;
 
   // A different member means a fresh conversation, so details never cross over.
@@ -131,7 +151,7 @@ function CardView({ c, close }: { c: Card; close: () => void }) {
     case "eligibility":
       return <div className={box}><p className="font-mono text-2xl font-semibold">{c.age}</p><p className="font-semibold">{c.eligible ? "Eligible for membership" : "Not eligible yet"}</p></div>;
     case "companions":
-      return <ul className={`${box} divide-y divide-line`}>{c.people.length ? c.people.slice(0, 4).map((p) => <li key={p.name} className="py-2"><p className="font-semibold">{p.name} <span className="font-mono text-sm font-normal">{p.rating.toFixed(1)} / 5</span></p><p className="text-sm text-muted">{p.qualification}. Speaks {p.languages}</p></li>) : <li>No match near {c.city}</li>}</ul>;
+      return <ul className={`${box} divide-y divide-line`}>{c.people.length ? c.people.slice(0, 4).map((p) => <li key={p.name} className="py-2"><p className="font-semibold">{p.name} <span className="text-sm font-normal">{p.favourite && "Your favourite. "}{ratingText(p)}</span></p><p className="text-sm text-muted">{p.qualification}. Speaks {p.languages}</p></li>) : <li>No match near {c.city}</li>}</ul>;
     case "booking_draft":
     case "booking_done":
       return (
@@ -147,6 +167,8 @@ function CardView({ c, close }: { c: Card; close: () => void }) {
       return <div className={box}><MedList meds={c.meds} /></div>;
     case "scam":
       return <ScamResult r={c} />;
+    case "chai":
+      return <div className={`${box} flex items-center gap-3`}><Coffee size={28} className="shrink-0 text-clay" aria-hidden /><p><strong>Chai check-in for {c.parentName}</strong><br />{c.at}{c.note && <><br />&ldquo;{c.note}&rdquo;</>}</p></div>;
     case "vault":
       return <>{c.items.map((i) => <div key={i.title} className={box}><p className="text-sm font-semibold text-muted">{i.title}</p><p className="mt-1">{i.text}</p>{i.bookingId && <Link href={`/dashboard/visits/${i.bookingId}`} onClick={close} className="link mt-2 inline-block">Open the report</Link>}</div>)}</>;
     case "visits":

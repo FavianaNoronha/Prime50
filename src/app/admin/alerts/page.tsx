@@ -3,18 +3,20 @@ import { JsonForm } from "@/components/JsonForm";
 import { LiveRefresh } from "@/components/LiveRefresh";
 import { Empty, PageHead } from "@/components/bits";
 import { requirePage } from "@/lib/auth";
-import { CITIES } from "@/lib/catalog";
+import { CITIES, CITY_KEYS } from "@/lib/catalog";
+import { CHAI_CUTOFF_HOUR, missedChai } from "@/lib/chai";
 import { db } from "@/lib/db";
-import { fmtDateTime } from "@/lib/format";
+import { fmtDateTime, firstName, istClock } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Alerts" };
 
 export default async function Page() {
   await requirePage("ADMIN");
-  const [sos, scams, closed] = await Promise.all([
+  const [sos, scams, closed, chai] = await Promise.all([
     db.sosAlert.findMany({ where: { status: "OPEN" }, include: { parent: true }, orderBy: { createdAt: "asc" } }),
     db.scamCheckRequest.findMany({ where: { status: "OPEN" }, include: { parent: true }, orderBy: [{ createdAt: "asc" }] }),
     db.sosAlert.findMany({ where: { status: "RESOLVED" }, include: { parent: true }, orderBy: { resolvedAt: "desc" }, take: 5 }),
+    missedChai([...CITY_KEYS]),
   ]);
   scams.sort((a, b) => Number(b.aiRiskLevel === "HIGH") - Number(a.aiRiskLevel === "HIGH"));
   return (
@@ -35,6 +37,13 @@ export default async function Page() {
           <JsonForm url={`/api/scam-shield/${c.id}/resolve`} method="PATCH" submit="Save and close"><label className="label" htmlFor={`c-${c.id}`}>What did you tell them?</label><textarea id={`c-${c.id}`} name="note" className="field" rows={3} required minLength={3} /></JsonForm>
         </li>
       ))}</ul> : <Empty>No one is waiting for a call-back.</Empty>}
+      <h2 id="chai" className="mb-3 mt-8 scroll-mt-32 font-semibold text-muted">Morning chai: please call and say hello</h2>
+      {chai.length ? <ul className="space-y-4">{chai.map((p) => (
+        <li key={p.id} className="card grid gap-4 p-5 md:grid-cols-2">
+          <div><p className="font-semibold">{p.fullName}, {p.age}</p><p>{CITIES[p.city].label}. Usually checks in, but has not today.</p>{p.phone && <a className="btn btn-quiet mt-3" href={`tel:${p.phone.replace(/\s/g, "")}`}>Call {firstName(p.fullName)}</a>}</div>
+          <JsonForm url="/api/admin/chai-call" extra={{ parentId: p.id }} submit="Save and tell the family"><label className="label" htmlFor={`t-${p.id}`}>How are they?</label><textarea id={`t-${p.id}`} name="note" className="field" rows={2} required minLength={3} /></JsonForm>
+        </li>
+      ))}</ul> : <Empty>{istClock().getUTCHours() < CHAI_CUTOFF_HOUR ? "Anyone who usually checks in and has not by 11:00 AM will appear here." : "Everyone who usually checks in has done so."}</Empty>}
       {closed.length > 0 && <><h2 className="mb-3 mt-8 font-semibold text-muted">Recently closed SOS</h2><ul className="card divide-y divide-line px-4">{closed.map((a) => <li key={a.id} className="py-3"><strong>{a.parent.fullName}</strong>, {fmtDateTime(a.createdAt)}. {a.notes}</li>)}</ul></>}
     </>
   );

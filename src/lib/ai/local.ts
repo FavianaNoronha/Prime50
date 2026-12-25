@@ -97,7 +97,7 @@ export async function localTurn(text: string, ctx: ToolCtx, state: LocalState): 
       const age = Number(text.match(/\b(\d{2,3})\b(?!\s*(mg|am|pm))/)?.[1]);
       if (!age) return done("How old are they? Just the number is fine.", { expecting: "eligibility" });
       if (age > 115) return done("Please check that age and tell me again.", { expecting: "eligibility" });
-      await use("check_eligibility", { age });
+      await use("check_50_plus_eligibility", { age_or_dob: age });
       return done(age >= MIN_AGE ? `Yes, ${age} qualifies. Membership includes the digital card, accompanied doctor visits, the medicine tracker, Scam Shield and the local club.` : `Not yet. Membership opens at ${MIN_AGE}, which is ${MIN_AGE - age} years away.`);
     }
 
@@ -164,6 +164,12 @@ export async function localTurn(text: string, ctx: ToolCtx, state: LocalState): 
       const r = await use("create_booking", { parentId: parent.id, serviceType: s.serviceType, scheduledAt: at.toISOString(), hospitalOrLocation: s.place, specialNotes: s.notes });
       if (r.error) return done(`${(r.data as { error: string }).error} Which day and time would suit?`, { expecting: "booking", slots: { ...s, date: s.date === istDate() ? undefined : s.date, time: undefined } });
       return done(`Here is the booking for ${isSelf ? "you" : name}: ${fmtDateTime(at)}, ${s.place}.${s.timeGuessed ? " I guessed the time, so please check it." : ""} Shall I confirm?`);
+    }
+
+    case "chai": {
+      const mood = text.replace(/^\s*(good morning|hello|hi)[,.! ]*/i, "").slice(0, 200);
+      const r = (await use("submit_chai_checkin", { parentId: parent.id, moodNote: /\b(tired|unwell|sick|pain|happy|good|fine|sad|lonely|slept|better)\b/i.test(mood) ? mood : undefined })).data as { repeated: boolean };
+      return done(r.repeated ? "I had already told your family this morning. Enjoy your chai." : `Lovely. I have told ${isSelf ? "your family" : "the family"} that all is well. Enjoy your chai.`);
     }
 
     case "greeting":

@@ -6,6 +6,8 @@ import { BRAND, DEMO_MODE } from "@/lib/catalog";
 import { getUser } from "@/lib/auth";
 import { TopBar } from "@/components/TopBar";
 import { DemoBar } from "@/components/DemoBar";
+import { ClickSound } from "@/components/ClickSound";
+import { Outbox } from "@/components/Outbox";
 import { PwaRegister } from "@/components/PwaRegister";
 
 export const metadata: Metadata = {
@@ -25,8 +27,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <a href="#main" className="btn btn-primary fixed -top-24 left-3 z-[60] focus:top-3">Skip to content</a>
         {DEMO_MODE && <DemoBar currentEmail={user?.email ?? null} />}
         <TopBar user={user && { name: user.name, role: user.role }} initialMode={mode} />
+        <Outbox />
         <main id="main" className="flex-1">{children}</main>
         <PwaRegister />
+        <ClickSound />
       </body>
     </html>
   );
