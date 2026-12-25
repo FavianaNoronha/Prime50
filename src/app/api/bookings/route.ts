@@ -1,0 +1,32 @@
+import { z } from "zod";
+import { ServiceType } from "@prisma/client";
+import { HttpError, body, requireUser, route } from "@/lib/api";
+import { parentScope } from "@/lib/access";
+import { createBooking } from "@/lib/bookings";
+import { db } from "@/lib/db";
+import { fromIst } from "@/lib/format";
+
+const schema = z.object({
+  parentId: z.string(),
+  serviceType: z.enum(ServiceType),
+  date: z.iso.date("please choose a date"),
+  time: z.string().regex(/^\d{2}:\d{2}$/, "please choose a time"),
+  hospitalOrLocation: z.string().trim().min(3, "please say where").max(160),
+  specialNotes: z.string().trim().max(500).optional(),
+  payWith: z.enum(["credit", "checkout", "later"]),
+  benefitCode: z.string().trim().max(40).optional(),
+});
+
+export const GET = route(async () => {
+  const user = await requireUser();
+  const where = user.role === "COMPANION" ? { companion: { userId: user.id } } : { parent: parentScope(user) };
+  return { bookings: await db.booking.findMany({ where, orderBy: { scheduledAt: "desc" }, take: 100 }) };
+});
+
+export const POST = route(async (req) => {
+  const user = await requireUser("PAYER", "PARENT");
+  const { date, time, ...d } = await body(req, schema);
+  const scheduledAt = fromIst(date, time);
+  if (Number.isNaN(scheduledAt.getTime())) throw new HttpError(400, "Please choose a valid date and time.");
+  return { booking: await createBooking(user, { ...d, scheduledAt }) };
+});

@@ -1,0 +1,26 @@
+import type { Metadata } from "next";
+import { CircleAlert, CircleCheck } from "lucide-react";
+import { PageHead } from "@/components/bits";
+import { service } from "@/lib/catalog";
+import { companionContext } from "@/lib/companion";
+import { db } from "@/lib/db";
+import { firstName, fmtDate, money } from "@/lib/format";
+
+export const metadata: Metadata = { title: "Checks and earnings" };
+
+export default async function Page() {
+  const { user, profile: c } = await companionContext();
+  const done = await db.booking.findMany({ where: { companionId: c.id, status: { in: ["COMPLETED", "REPORT_SENT"] } }, include: { parent: true }, orderBy: { scheduledAt: "desc" } });
+  const checks = [["Aadhaar KYC", c.aadhaarVerified, ""], ["Police verification", c.policeVerified, c.policeVerifiedAt ? `, ${fmtDate(c.policeVerifiedAt)}` : ""], ["Qualification checked", c.credentialChecked, ""]] as const;
+  const ready = done.filter((b) => b.status === "REPORT_SENT").reduce((n, b) => n + service(b.serviceType).payoutInr, 0);
+  return (
+    <div className="mx-auto max-w-2xl space-y-6 px-4 py-8">
+      <PageHead title={user.name} sub={`${c.qualification}. Speaks ${c.languages}.`} />
+      <dl className="card grid grid-cols-3 divide-x divide-line text-center">{[["Rating", c.rating ? c.rating.toFixed(1) : "New"], ["Visits", String(c.completedVisits)], ["To be paid", money(ready, "INR")]].map(([k, v]) => <div key={k} className="p-4"><dt className="text-sm text-muted">{k}</dt><dd className="font-mono text-xl font-semibold">{v}</dd></div>)}</dl>
+      <section className="card p-5"><h2 className="mb-3 font-semibold text-muted">Your checks</h2><ul className="space-y-2">{checks.map(([l, ok, x]) => <li key={l} className="flex items-center gap-2">{ok ? <CircleCheck size={20} className="text-teal" aria-hidden /> : <CircleAlert size={20} className="text-clay" aria-hidden />}{l}: {ok ? `done${x}` : "waiting"}</li>)}</ul></section>
+      <section className="card p-5"><h2 className="mb-3 font-semibold text-muted">Earnings</h2>
+        {done.length ? <ul className="divide-y divide-line">{done.map((b) => <li key={b.id} className="flex justify-between gap-3 py-3"><span>{service(b.serviceType).name}, {firstName(b.parent.fullName)}<span className="block text-sm text-muted">{fmtDate(b.scheduledAt)}{b.status === "COMPLETED" && ". Send the report to release this"}</span></span><span className="font-mono">{money(service(b.serviceType).payoutInr, "INR")}</span></li>)}</ul> : <p className="text-muted">Finished visits show here with what you earned.</p>}
+      </section>
+    </div>
+  );
+}

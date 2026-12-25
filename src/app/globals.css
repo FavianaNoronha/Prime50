@@ -1,0 +1,153 @@
+@import "tailwindcss";
+@import "@fontsource/instrument-serif/400.css";
+@import "@fontsource/instrument-serif/400-italic.css";
+@import "@fontsource-variable/plus-jakarta-sans/index.css";
+@import "@fontsource-variable/jetbrains-mono/index.css";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans Variable", system-ui, sans-serif;
+  --font-serif: "Instrument Serif", Georgia, serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  --color-mist: #f4f6f5;
+  --color-sage: #e3eae6;
+  --color-ink: #111816;
+  --color-ink-2: #2b3833;
+  --color-muted: #4a5a54;
+  --color-line: #cfd9d4;
+  --color-teal: #0f6a5e;
+  --color-teal-deep: #0a4d44;
+  --color-clay: #b85d3b;
+  --color-clay-deep: #8f4426;
+  --color-clay-soft: #f7ebe5;
+  --color-sos: #b91c1c;
+  --color-sos-soft: #fdeeee;
+}
+
+/* ---------- Dual UI ----------
+   One attribute on <html> switches the whole app. Type grows through rem, spacing is held
+   back on purpose so big text does not turn into endless scrolling. */
+:root {
+  --tap: 44px;
+  --edge: 1px solid var(--color-line);
+}
+[data-ui-mode="senior"] {
+  --tap: 60px;
+  --edge: 2px solid #111816;
+  --spacing: 4.6px;
+  --color-muted: #2b3833;
+  --color-ink-2: #111816;
+  --color-line: #111816;
+  --color-teal: #0a4d44;
+  --color-teal-deep: #06362f;
+  --color-clay: #8f4426;
+  --color-sos: #991b1b;
+}
+html {
+  font-size: 16px;
+  scroll-padding-top: 6rem;
+}
+html[data-ui-mode="senior"] {
+  font-size: 22px;
+}
+/* Nothing in Easy Mode is smaller than body size. */
+[data-ui-mode="senior"] :is(.text-xs, .text-sm) {
+  font-size: 1rem;
+  line-height: 1.45;
+}
+[data-ui-mode="senior"] .only-family,
+[data-ui-mode="family"] .only-senior {
+  display: none !important;
+}
+
+body {
+  background: var(--color-mist);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+:focus-visible {
+  outline: 3px solid var(--color-teal);
+  outline-offset: 2px;
+}
+::selection {
+  background: #bfe0d8;
+}
+
+@layer components {
+  .display {
+    font-family: var(--font-serif);
+    font-weight: 400;
+    line-height: 1.06;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: var(--tap);
+    padding: 0.5rem 1.1rem;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    font-weight: 650;
+    font-size: 0.95rem;
+    line-height: 1.2;
+    text-align: center;
+    cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s;
+  }
+  [data-ui-mode="senior"] .btn { font-size: 1rem; }
+  .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  .btn-primary { background: var(--color-teal); color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: var(--color-teal-deep); }
+  .btn-quiet { background: #fff; color: var(--color-ink); border: var(--edge); }
+  .btn-quiet:hover:not(:disabled) { background: var(--color-sage); }
+  .btn-sos { background: var(--color-sos); color: #fff; }
+  .btn-sos:hover:not(:disabled) { background: #7f1d1d; }
+  .card { background: #fff; border: var(--edge); border-radius: 14px; }
+  .field {
+    width: 100%;
+    min-height: var(--tap);
+    padding: 0.55rem 0.8rem;
+    border: 1px solid #8a9a93;
+    border-radius: 10px;
+    background: #fff;
+    font-size: 1rem;
+  }
+  [data-ui-mode="senior"] .field { border: 2px solid #111816; }
+  .label { display: block; margin-bottom: 0.3rem; font-size: 0.875rem; font-weight: 600; color: var(--color-ink-2); }
+  [data-ui-mode="senior"] .label { font-size: 1rem; }
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 6px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    background: var(--color-sage);
+    color: var(--color-ink-2);
+    white-space: nowrap;
+  }
+  [data-ui-mode="senior"] .tag { font-size: 1rem; white-space: normal; }
+  .tag-teal { background: #dcefe9; color: #0a4d44; }
+  .tag-clay { background: var(--color-clay-soft); color: #7a3517; }
+  .tag-red { background: var(--color-sos-soft); color: #991b1b; }
+  .link { color: var(--color-teal); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+  .link:hover { color: var(--color-teal-deep); }
+  table.data { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  table.data th { text-align: left; font-weight: 600; color: var(--color-muted); padding: 0.6rem 0.75rem; border-bottom: var(--edge); }
+  table.data td { padding: 0.7rem 0.75rem; border-bottom: 1px solid var(--color-line); vertical-align: top; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+@media print {
+  body * { visibility: hidden; }
+  .print-card, .print-card * { visibility: visible; }
+  .print-card { position: absolute; top: 0; left: 0; width: 100mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

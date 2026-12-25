@@ -1,0 +1,86 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { CardActions } from "@/components/PrintButton";
+import { Consent } from "@/components/Consent";
+import { Feed } from "@/components/Feed";
+import { LiveRefresh } from "@/components/LiveRefresh";
+import { MedList } from "@/components/MedList";
+import { MemberCard } from "@/components/MemberCard";
+import { ParentSwitcher } from "@/components/ParentSwitcher";
+import { SeniorHome } from "@/components/SeniorHome";
+import { Avatar, Empty, PageHead, StatusTag } from "@/components/bits";
+import { activePlan } from "@/lib/bookings";
+import { CITIES, plan, service } from "@/lib/catalog";
+import { db } from "@/lib/db";
+import { firstName, fmtDate, fmtDateTime } from "@/lib/format";
+import { REFILL_AT, toMedView } from "@/lib/meds";
+import { memberContext, nextVisit, seniorProps } from "@/lib/member";
+import { cardQr } from "@/lib/qr";
+
+export const metadata: Metadata = { title: "Home" };
+
+export default async function Page() {
+  const { user, parents, parent } = await memberContext();
+  if (!parent) redirect("/dashboard/members/new");
+  const [visit, medRows, vital, feed, sub, sos, qr, senior, report] = await Promise.all([
+    nextVisit(parent.id),
+    db.medication.findMany({ where: { parentId: parent.id, isActive: true }, orderBy: { name: "asc" } }),
+    db.vitalLog.findFirst({ where: { parentId: parent.id, systolic: { not: null } }, orderBy: { recordedAt: "desc" } }),
+    db.notificationLog.findMany({ where: { parentId: parent.id, userId: parent.payerId }, orderBy: { createdAt: "desc" }, take: 4 }),
+    activePlan(parent.payerId),
+    db.sosAlert.findFirst({ where: { parentId: parent.id, status: "OPEN" }, orderBy: { createdAt: "desc" } }),
+    cardQr(parent),
+    seniorProps(user, parent),
+    db.visitReport.findFirst({ where: { publishedToFamilyAt: { not: null }, booking: { parentId: parent.id } }, orderBy: { publishedToFamilyAt: "desc" } }),
+  ]);
+  const meds = medRows.map(toMedView);
+  const low = [...new Map(meds.filter((m) => m.daysLeft <= REFILL_AT).map((m) => [m.name, m])).values()];
+  const name = firstName(parent.fullName);
+
+  return (
+    <>
+      <LiveRefresh />
+      <div className="only-senior"><SeniorHome {...senior} /></div>
+      <div className="only-family mx-auto max-w-6xl px-4 py-8 pb-28">
+        <PageHead title={parent.relation === "Self" ? `Hello, ${name}` : name} sub={`${CITIES[parent.city].label}. Speaks ${parent.languages}.`}>
+          <div className="flex flex-wrap gap-2"><ParentSwitcher parents={parents.map((p) => ({ id: p.id, name: firstName(p.fullName) }))} current={parent.id} /><Link href="/dashboard/book" className="btn btn-primary">Book a visit</Link></div>
+        </PageHead>
+
+        {sos && <div role="alert" className="mb-6 rounded-[14px] bg-sos p-5 text-white"><p className="text-lg font-bold">SOS open since {fmtDateTime(sos.createdAt)}</p><p>Pressed by {sos.triggeredBy}. Our emergency desk has it. Call {name}{parent.phone ? ` on ${parent.phone}` : ""}, and call 112 if you cannot reach them.</p></div>}
+
+        <div className="grid items-start gap-6 lg:grid-cols-[1.6fr_1fr]">
+          <div className="space-y-6">
+            <section className="card p-5">
+              <h2 className="mb-3 font-semibold text-muted">Next visit</h2>
+              {visit ? (
+                <Link href={`/dashboard/visits/${visit.id}`} className="block rounded-lg hover:bg-mist">
+                  <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="display text-3xl">{fmtDateTime(visit.scheduledAt)}</p><p className="mt-1">{service(visit.serviceType).name}, {visit.hospitalOrLocation}</p></div><StatusTag status={visit.status} /></div>
+                  {visit.companion && <div className="mt-4 flex items-center gap-3"><Avatar name={visit.companion.user.name} /><div><p className="font-semibold">{visit.companion.user.name}</p><p className="text-sm text-muted">{visit.companion.qualification}. Speaks {visit.companion.languages}</p></div></div>}
+                </Link>
+              ) : <Empty>Nothing is booked. <Link href="/dashboard/book" className="link">Book a visit</Link>, or ask the helper to do it for you.</Empty>}
+            </section>
+
+            <section className="card p-5">
+              <div className="mb-3 flex items-baseline justify-between gap-3"><h2 className="font-semibold text-muted">Medicines today</h2><p className="font-mono text-sm">{meds.filter((m) => m.taken).length} of {meds.length} taken</p></div>
+              {low.length > 0 && <p className="mb-3 rounded-lg bg-clay-soft p-3 text-sm"><strong>Refill soon:</strong> {low.map((m) => `${m.name} (${m.daysLeft} ${m.daysLeft === 1 ? "day" : "days"} left)`).join(", ")}. <Link href="/dashboard/book" className="link">Book a pharmacy run</Link></p>}
+              <MedList meds={meds} />
+            </section>
+
+            {report && <section className="card p-5"><h2 className="mb-2 font-semibold text-muted">Latest visit report, {fmtDate(report.publishedToFamilyAt!)}</h2><p className="max-w-prose">{report.aiSummaryEn}</p><Link href={`/dashboard/visits/${report.bookingId}`} className="link mt-3 inline-block">Open the full report</Link></section>}
+          </div>
+
+          <div className="space-y-6">
+            <section aria-label="Member card"><MemberCard p={parent} qr={qr} /><CardActions text={`${parent.fullName}, ${parent.memberCardNumber}. Blood group ${parent.bloodGroup ?? "not recorded"}. Allergies: ${parent.allergies ?? "not recorded"}. Emergency: ${parent.emergencyContactName ?? ""} ${parent.emergencyContactPhone ?? ""}`} /></section>
+            <Consent parentId={parent.id} name={parent.fullName} signed={parent.emergencyConsentSigned} by={parent.emergencyConsentBy} at={parent.emergencyConsentAt ? fmtDate(parent.emergencyConsentAt) : null} />
+            <section className="card divide-y divide-line px-5">
+              <Link href="/dashboard/health" className="flex items-baseline justify-between py-4 hover:text-teal"><span>Latest blood pressure</span><span className="font-mono text-lg font-semibold">{vital ? `${vital.systolic}/${vital.diastolic}` : "None yet"}</span></Link>
+              <Link href="/dashboard/plan" className="flex items-baseline justify-between py-4 hover:text-teal"><span>{sub ? plan(sub.planTier)!.name : "No plan, pay per visit"}</span><span className="font-mono text-lg font-semibold">{sub ? `${sub.creditsRemaining} left` : ""}</span></Link>
+            </section>
+            <section className="card p-5"><h2 className="mb-3 font-semibold text-muted">WhatsApp updates</h2><Feed items={feed} /></section>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}

@@ -1,0 +1,439 @@
+// Runs on SQLite for local use. For PostgreSQL / Supabase, change provider to "postgresql"
+// and set DATABASE_URL. No model below uses a SQLite-only feature.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  PAYER
+  PARENT
+  COMPANION
+  ADMIN
+  HOSPITAL_DESK
+  HR_ADMIN
+}
+
+enum UiMode {
+  FAMILY
+  SENIOR
+}
+
+enum PayerSegment {
+  INTER_STATE
+  NRI
+  SAME_CITY
+  SELF_PAYING
+  CORPORATE_B2B
+  HOSPITAL_REFERRAL
+}
+
+enum City {
+  GOA_PANJIM
+  GOA_MARGAO
+  GOA_MAPUSA
+  MANGALORE
+  UDUPI
+  HYDERABAD_WEST
+  HYDERABAD_CENTRAL
+}
+
+enum BookingStatus {
+  PENDING
+  ASSIGNED
+  EN_ROUTE
+  IN_PROGRESS
+  COMPLETED
+  REPORT_SENT
+  CANCELLED
+}
+
+enum ServiceType {
+  OPD_ESCORT
+  DIAGNOSTICS_PHARMACY
+  EMERGENCY_SUPPORT
+  CYBER_SCAM_SHIELD
+  LIFE_ADMIN_ERRAND
+  SOCIAL_MOBILITY
+  HOME_ATTENDANT
+  HOME_NURSING_PHYSIO
+}
+
+enum PlanTier {
+  ESSENTIAL
+  COMPLETE
+  RECOVERY_30
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELLED
+  EXPIRED
+}
+
+// UNPAID: checkout was started but not finished. PAY_LATER: due before the visit.
+enum PaymentStatus {
+  UNPAID
+  PAY_LATER
+  PAID
+  PLAN_CREDIT
+  NOT_REQUIRED
+  REFUND_DUE
+}
+
+enum MedSlot {
+  MORNING
+  AFTERNOON
+  EVENING
+}
+
+enum RiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum AlertStatus {
+  OPEN
+  RESOLVED
+}
+
+enum ReferralStatus {
+  NEW
+  CONTACTED
+  ACTIVATED
+  DECLINED
+}
+
+model User {
+  id                 String            @id @default(cuid())
+  email              String            @unique
+  phone              String?
+  name               String
+  role               Role              @default(PAYER)
+  uiMode             UiMode            @default(FAMILY)
+  passwordHash       String
+  payerSegment       PayerSegment?
+  country            String            @default("IN")
+  currency           String            @default("INR")
+  corporateAccountId String?
+  corporateAccount   CorporateAccount? @relation(fields: [corporateAccountId], references: [id])
+  createdAt          DateTime          @default(now())
+
+  paidParents   ParentProfile[]     @relation("PayerParents")
+  parentProfile ParentProfile?      @relation("ParentLogin")
+  companion     CompanionProfile?
+  subscriptions Subscription[]
+  bookings      Booking[]
+  payments      Payment[]
+  conversations AgentConversation[]
+  rsvps         EventRsvp[]
+}
+
+model ParentProfile {
+  id                     String    @id @default(cuid())
+  payerId                String
+  payer                  User      @relation("PayerParents", fields: [payerId], references: [id])
+  userId                 String?   @unique
+  user                   User?     @relation("ParentLogin", fields: [userId], references: [id])
+  memberCardNumber       String    @unique
+  fullName               String
+  relation               String    @default("Parent") // Mother, Father, Self, Parent
+  age                    Int
+  dob                    DateTime?
+  is50PlusVerified       Boolean   @default(false)
+  phone                  String?
+  city                   City
+  address                String
+  languages              String // comma separated
+  bloodGroup             String?
+  chronicConditions      String?
+  allergies              String?
+  preferredHospital      String?
+  emergencyContactName   String?
+  emergencyContactPhone  String?
+  emergencyConsentSigned Boolean   @default(false)
+  emergencyConsentAt     DateTime?
+  emergencyConsentBy     String?
+  createdAt              DateTime  @default(now())
+
+  bookings    Booking[]
+  medications Medication[]
+  vitals      VitalLog[]
+  vaultDocs   EmergencyVaultDoc[]
+  scamChecks  ScamCheckRequest[]
+  sosAlerts   SosAlert[]
+}
+
+model CompanionProfile {
+  id                String    @id @default(cuid())
+  userId            String    @unique
+  user              User      @relation(fields: [userId], references: [id])
+  city              City
+  languages         String
+  qualification     String
+  aadhaarVerified   Boolean   @default(false) // the result only; the Aadhaar number is never stored
+  policeVerified    Boolean   @default(false)
+  policeVerifiedAt  DateTime?
+  credentialChecked Boolean   @default(false)
+  isActive          Boolean   @default(false)
+  rating            Float     @default(0)
+  completedVisits   Int       @default(0)
+  createdAt         DateTime  @default(now())
+  bookings          Booking[]
+}
+
+model Subscription {
+  id               String             @id @default(cuid())
+  payerId          String
+  payer            User               @relation(fields: [payerId], references: [id])
+  planTier         PlanTier
+  currency         String
+  amount           Int
+  creditsRemaining Int
+  status           SubscriptionStatus @default(ACTIVE)
+  provider         String
+  renewsAt         DateTime
+  createdAt        DateTime           @default(now())
+}
+
+model Booking {
+  id                 String            @id @default(cuid())
+  parentId           String
+  parent             ParentProfile     @relation(fields: [parentId], references: [id])
+  payerId            String
+  payer              User              @relation(fields: [payerId], references: [id])
+  companionId        String?
+  companion          CompanionProfile? @relation(fields: [companionId], references: [id])
+  serviceType        ServiceType
+  status             BookingStatus     @default(PENDING)
+  scheduledAt        DateTime
+  hospitalOrLocation String
+  specialNotes       String?
+  bookedViaAgent     Boolean           @default(false)
+  priceAmount        Int
+  currency           String
+  paymentStatus      PaymentStatus     @default(UNPAID)
+  benefitCode        String?
+  assignedAt         DateTime?
+  enRouteAt          DateTime?
+  checkInAt          DateTime?
+  checkInLat         Float?
+  checkInLng         Float?
+  checkOutAt         DateTime?
+  checklistJson      String            @default("[]")
+  createdAt          DateTime          @default(now())
+  report             VisitReport?
+  payments           Payment[]
+
+  @@index([status, scheduledAt])
+}
+
+model Payment {
+  id          String   @id @default(cuid())
+  payerId     String
+  payer       User     @relation(fields: [payerId], references: [id])
+  bookingId   String?
+  booking     Booking? @relation(fields: [bookingId], references: [id])
+  planTier    PlanTier?
+  provider    String // RAZORPAY or STRIPE
+  isSandbox   Boolean  @default(true)
+  amount      Int
+  currency    String
+  status      String   @default("CREATED") // CREATED, PAID, FAILED
+  providerRef String?
+  createdAt   DateTime @default(now())
+}
+
+model VisitReport {
+  id                   String       @id @default(cuid())
+  bookingId            String       @unique
+  booking              Booking      @relation(fields: [bookingId], references: [id])
+  rawNotes             String
+  languageDetected     String
+  prescriptionImageUrl String?
+  aiSummaryEn          String
+  extractedVitalsJson  String       @default("{}")
+  extractedMedsJson    String       @default("[]")
+  redFlagsJson         String       @default("[]")
+  nextFollowUpDate     DateTime?
+  engine               String       @default("local")
+  publishedToFamilyAt  DateTime?
+  createdAt            DateTime     @default(now())
+  medications          Medication[]
+}
+
+model Medication {
+  id                String        @id @default(cuid())
+  parentId          String
+  parent            ParentProfile @relation(fields: [parentId], references: [id])
+  name              String
+  dosage            String
+  instructions      String?
+  scheduleSlot      MedSlot
+  isActive          Boolean       @default(true)
+  isRecentlyChanged Boolean       @default(false)
+  changeNote        String?
+  takenToday        Boolean       @default(false)
+  takenOn           String? // IST date (YYYY-MM-DD) that takenToday refers to, so it resets overnight
+  daysSupplyLeft    Int           @default(30)
+  supplyAsOf        DateTime      @default(now())
+  sourceReportId    String?
+  sourceReport      VisitReport?  @relation(fields: [sourceReportId], references: [id])
+
+  @@index([parentId, isActive])
+}
+
+model VitalLog {
+  id         String        @id @default(cuid())
+  parentId   String
+  parent     ParentProfile @relation(fields: [parentId], references: [id])
+  systolic   Int?
+  diastolic  Int?
+  bloodSugar Int?
+  pulse      Int?
+  recordedAt DateTime      @default(now())
+  source     String        @default("MANUAL")
+
+  @@index([parentId, recordedAt])
+}
+
+model EmergencyVaultDoc {
+  id                 String        @id @default(cuid())
+  parentId           String
+  parent             ParentProfile @relation(fields: [parentId], references: [id])
+  docType            String // INSURANCE, HOSPITAL_LIST, CONSENT, ID, OTHER
+  title              String
+  providerOrPolicyNo String?
+  fileUrl            String?
+  notes              String?
+  updatedAt          DateTime      @updatedAt
+}
+
+model CommunityEvent {
+  id          String      @id @default(cuid())
+  city        City
+  title       String
+  category    String
+  description String?
+  eventDate   DateTime
+  location    String
+  rsvpCount   Int         @default(0)
+  rsvps       EventRsvp[]
+}
+
+model EventRsvp {
+  id      String         @id @default(cuid())
+  eventId String
+  event   CommunityEvent @relation(fields: [eventId], references: [id])
+  userId  String
+  user    User           @relation(fields: [userId], references: [id])
+
+  @@unique([eventId, userId])
+}
+
+model AgentConversation {
+  id          String         @id @default(cuid())
+  userId      String
+  user        User           @relation(fields: [userId], references: [id])
+  parentId    String?
+  pendingJson String? // an action drafted by the agent that waits for the person's yes
+  stateJson   String? // half-filled booking details for the offline assistant
+  createdAt   DateTime       @default(now())
+  messages    AgentMessage[]
+}
+
+model AgentMessage {
+  id             String            @id @default(cuid())
+  conversationId String
+  conversation   AgentConversation @relation(fields: [conversationId], references: [id])
+  role           String // user or assistant
+  content        String
+  toolCallsJson  String?
+  toolResultJson String?
+  createdAt      DateTime          @default(now())
+}
+
+model ScamCheckRequest {
+  id               String        @id @default(cuid())
+  parentId         String
+  parent           ParentProfile @relation(fields: [parentId], references: [id])
+  submittedText    String
+  callerNumber     String?
+  aiRiskLevel      RiskLevel
+  aiExplanation    String
+  humanVerdictNote String?
+  status           AlertStatus   @default(OPEN)
+  createdAt        DateTime      @default(now())
+}
+
+model SosAlert {
+  id          String        @id @default(cuid())
+  parentId    String
+  parent      ParentProfile @relation(fields: [parentId], references: [id])
+  triggeredBy String
+  status      AlertStatus   @default(OPEN)
+  notes       String?
+  resolvedAt  DateTime?
+  createdAt   DateTime      @default(now())
+}
+
+model CorporateAccount {
+  id              String   @id @default(cuid())
+  companyName     String
+  contactEmail    String
+  benefitCode     String   @unique
+  discountPercent Int      @default(25)
+  seatsTotal      Int
+  seatsUsed       Int      @default(0)
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  employees       User[]
+}
+
+model HospitalReferral {
+  id              String         @id @default(cuid())
+  hospitalName    String
+  city            City
+  patientName     String
+  patientAge      Int
+  familyContact   String
+  familyPhone     String
+  dischargeDate   DateTime
+  diagnosis       String
+  careNeeded      String
+  packDays        Int            @default(30)
+  status          ReferralStatus @default(NEW)
+  createdParentId String?
+  createdAt       DateTime       @default(now())
+}
+
+model NotificationLog {
+  id        String   @id @default(cuid())
+  userId    String? // the family member whose feed it appears in
+  parentId  String?
+  bookingId String?
+  channel   String   @default("WHATSAPP") // WHATSAPP, SMS, EMAIL
+  recipient String
+  body      String
+  status    String   @default("SIMULATED")
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model PartnerInquiry {
+  id           String   @id @default(cuid())
+  kind         String // CORPORATE or HOSPITAL
+  organisation String
+  contactName  String
+  email        String
+  phone        String?
+  city         String?
+  message      String?
+  createdAt    DateTime @default(now())
+}

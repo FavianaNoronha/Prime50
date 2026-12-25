@@ -1,0 +1,59 @@
+import "server-only";
+import { cache } from "react";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { SignJWT, jwtVerify } from "jose";
+import type { Role, User } from "@prisma/client";
+import { db } from "./db";
+
+const COOKIE = "p50_session";
+const DAYS = 14;
+
+function key() {
+  const secret = process.env.JWT_SECRET;
+  if (!secret || secret.length < 32) throw new Error("JWT_SECRET is missing or too short. Run npm run setup.");
+  return new TextEncoder().encode(secret);
+}
+
+export async function startSession(user: Pick<User, "id" | "uiMode">) {
+  const token = await new SignJWT({})
+    .setProtectedHeader({ alg: "HS256" })
+    .setSubject(user.id)
+    .setIssuedAt()
+    .setExpirationTime(`${DAYS}d`)
+    .sign(key());
+  const jar = await cookies();
+  const base = { path: "/", sameSite: "lax", maxAge: DAYS * 86400, secure: (process.env.APP_URL ?? "").startsWith("https") } as const;
+  jar.set(COOKIE, token, { ...base, httpOnly: true });
+  jar.set("p50_mode", user.uiMode === "SENIOR" ? "senior" : "family", base);
+  jar.delete("p50_parent");
+}
+
+export async function endSession() {
+  const jar = await cookies();
+  jar.delete(COOKIE);
+  jar.delete("p50_parent");
+}
+
+/** The signed-in user, read fresh from the database so role changes apply at once. */
+export const getUser = cache(async () => {
+  const token = (await cookies()).get(COOKIE)?.value;
+  if (!token) return null;
+  try {
+    const { payload } = await jwtVerify(token, key(), { algorithms: ["HS256"] });
+    return payload.sub ? await db.user.findUnique({ where: { id: payload.sub } }) : null;
+  } catch {
+    return null;
+  }
+});
+
+export const homeFor = (role: Role) =>
+  ({ PAYER: "/dashboard", PARENT: "/parent", COMPANION: "/companion", ADMIN: "/admin", HOSPITAL_DESK: "/admin/hospital-intake", HR_ADMIN: "/admin/corporate" })[role];
+
+/** For pages: sends people to sign in, or to their own home if the page is not theirs. */
+export async function requirePage(...roles: Role[]) {
+  const user = await getUser();
+  if (!user) redirect("/login");
+  if (roles.length && !roles.includes(user.role)) redirect(homeFor(user.role));
+  return user;
+}

@@ -1,0 +1,19 @@
+// First-run setup: creates .env, the SQLite database and the demo data if they are missing.
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { execSync } from "node:child_process";
+
+if (!existsSync(".env")) {
+  const env = readFileSync(".env.example", "utf8").replace(
+    'JWT_SECRET=""',
+    `JWT_SECRET="${randomBytes(32).toString("hex")}"`,
+  );
+  writeFileSync(".env", env);
+  console.log("Created .env with a new JWT_SECRET");
+}
+
+if (!existsSync("prisma/dev.db") && /^DATABASE_URL="file:/m.test(readFileSync(".env", "utf8"))) {
+  console.log("Creating the local database and demo data");
+  execSync("npx prisma db push", { stdio: "inherit" });
+  execSync("npx tsx prisma/seed.ts", { stdio: "inherit" });
+}

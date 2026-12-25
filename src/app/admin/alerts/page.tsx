@@ -1,0 +1,41 @@
+import type { Metadata } from "next";
+import { JsonForm } from "@/components/JsonForm";
+import { LiveRefresh } from "@/components/LiveRefresh";
+import { Empty, PageHead } from "@/components/bits";
+import { requirePage } from "@/lib/auth";
+import { CITIES } from "@/lib/catalog";
+import { db } from "@/lib/db";
+import { fmtDateTime } from "@/lib/format";
+
+export const metadata: Metadata = { title: "Alerts" };
+
+export default async function Page() {
+  await requirePage("ADMIN");
+  const [sos, scams, closed] = await Promise.all([
+    db.sosAlert.findMany({ where: { status: "OPEN" }, include: { parent: true }, orderBy: { createdAt: "asc" } }),
+    db.scamCheckRequest.findMany({ where: { status: "OPEN" }, include: { parent: true }, orderBy: [{ createdAt: "asc" }] }),
+    db.sosAlert.findMany({ where: { status: "RESOLVED" }, include: { parent: true }, orderBy: { resolvedAt: "desc" }, take: 5 }),
+  ]);
+  scams.sort((a, b) => Number(b.aiRiskLevel === "HIGH") - Number(a.aiRiskLevel === "HIGH"));
+  return (
+    <>
+      <LiveRefresh seconds={5} />
+      <PageHead title="Alerts" />
+      <h2 className="mb-3 font-semibold text-muted">Emergency SOS</h2>
+      {sos.length ? <ul className="space-y-4">{sos.map((a) => (
+        <li key={a.id} className="grid gap-4 rounded-[14px] border-2 border-sos bg-white p-5 md:grid-cols-2">
+          <div><p className="text-xl font-bold text-sos">{a.parent.fullName}, {a.parent.age}</p><p>{fmtDateTime(a.createdAt)}, pressed by {a.triggeredBy}</p>{a.notes && <p>{a.notes}</p>}<p className="mt-2">{a.parent.address}, {CITIES[a.parent.city].label}</p><p>Blood {a.parent.bloodGroup ?? "not recorded"}. Allergies: {a.parent.allergies ?? "not recorded"}. Hospital: {a.parent.preferredHospital ?? "not chosen"}. Consent {a.parent.emergencyConsentSigned ? "signed" : "not signed"}.</p><div className="mt-3 flex flex-wrap gap-2">{a.parent.phone && <a className="btn btn-sos" href={`tel:${a.parent.phone.replace(/\s/g, "")}`}>Call member</a>}{a.parent.emergencyContactPhone && <a className="btn btn-quiet" href={`tel:${a.parent.emergencyContactPhone.replace(/\s/g, "")}`}>Call {a.parent.emergencyContactName ?? "contact"}</a>}</div></div>
+          <JsonForm url={`/api/sos/${a.id}/resolve`} method="PATCH" submit="Close alert"><label className="label" htmlFor={`s-${a.id}`}>How did it end?</label><textarea id={`s-${a.id}`} name="note" className="field" rows={3} required minLength={3} /></JsonForm>
+        </li>
+      ))}</ul> : <Empty>No open emergencies.</Empty>}
+      <h2 className="mb-3 mt-8 font-semibold text-muted">Scam Shield call-backs</h2>
+      {scams.length ? <ul className="space-y-4">{scams.map((c) => (
+        <li key={c.id} className="card grid gap-4 p-5 md:grid-cols-2">
+          <div><p className="flex flex-wrap items-center gap-2 font-semibold">{c.parent.fullName} <span className={`tag ${c.aiRiskLevel === "HIGH" ? "tag-red" : "tag-clay"}`}>{c.aiRiskLevel === "HIGH" ? "High risk" : "Medium risk"}</span></p><p className="text-sm text-muted">{fmtDateTime(c.createdAt)}. Call {c.parent.phone ?? "number not recorded"}</p><p className="mt-2 break-words">&ldquo;{c.submittedText}&rdquo;</p>{c.callerNumber && <p className="font-mono text-sm">From {c.callerNumber}</p>}<p className="mt-2 text-sm text-ink-2">{c.aiExplanation}</p></div>
+          <JsonForm url={`/api/scam-shield/${c.id}/resolve`} method="PATCH" submit="Save and close"><label className="label" htmlFor={`c-${c.id}`}>What did you tell them?</label><textarea id={`c-${c.id}`} name="note" className="field" rows={3} required minLength={3} /></JsonForm>
+        </li>
+      ))}</ul> : <Empty>No one is waiting for a call-back.</Empty>}
+      {closed.length > 0 && <><h2 className="mb-3 mt-8 font-semibold text-muted">Recently closed SOS</h2><ul className="card divide-y divide-line px-4">{closed.map((a) => <li key={a.id} className="py-3"><strong>{a.parent.fullName}</strong>, {fmtDateTime(a.createdAt)}. {a.notes}</li>)}</ul></>}
+    </>
+  );
+}

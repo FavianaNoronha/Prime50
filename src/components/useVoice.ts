@@ -1,0 +1,65 @@
+"use client";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+// Minimal typing for the browser speech API, which TypeScript does not ship.
+interface Recognition {
+  lang: string; interimResults: boolean; continuous: boolean;
+  onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void;
+  onerror: (e: { error: string }) => void;
+  onend: () => void;
+  start(): void; stop(): void; abort(): void;
+}
+type Ctor = new () => Recognition;
+
+/** Konkani and Tulu are not supported by any browser speech engine, so those speakers are offered the nearest choices. */
+export const VOICE_LANGS = [["en-IN", "English"], ["hi-IN", "हिन्दी"], ["kn-IN", "ಕನ್ನಡ"], ["te-IN", "తెలుగు"], ["mr-IN", "मराठी"]] as const;
+
+export function useVoice(lang: string, onFinal: (text: string) => void) {
+  const [supported, setSupported] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [heard, setHeard] = useState("");
+  const [error, setError] = useState("");
+  const rec = useRef<Recognition | null>(null);
+  const cb = useRef(onFinal);
+  cb.current = onFinal;
+
+  useEffect(() => {
+    const w = window as unknown as { SpeechRecognition?: Ctor; webkitSpeechRecognition?: Ctor };
+    setSupported(!!(w.SpeechRecognition ?? w.webkitSpeechRecognition));
+    return () => { rec.current?.abort(); window.speechSynthesis?.cancel(); };
+  }, []);
+
+  const start = useCallback(() => {
+    const w = window as unknown as { SpeechRecognition?: Ctor; webkitSpeechRecognition?: Ctor };
+    const C = w.SpeechRecognition ?? w.webkitSpeechRecognition;
+    if (!C) return setError("This browser cannot listen. Please type instead.");
+    window.speechSynthesis?.cancel();
+    const r = new C();
+    let text = "";
+    r.lang = lang;
+    r.interimResults = true;
+    r.continuous = false;
+    r.onresult = (e) => {
+      text = Array.from(e.results).map((x) => x[0].transcript).join(" ");
+      setHeard(text);
+    };
+    r.onerror = (e) => setError(e.error === "not-allowed" ? "The microphone is blocked. Allow it in your browser settings, or type instead." : e.error === "no-speech" ? "I did not hear anything. Tap and try again." : "I could not listen just now. Please type instead.");
+    r.onend = () => { setListening(false); setHeard(""); if (text.trim()) cb.current(text.trim()); };
+    setError("");
+    setHeard("");
+    rec.current = r;
+    r.start();
+    setListening(true);
+  }, [lang]);
+  const stop = useCallback(() => rec.current?.stop(), []);
+  return { supported, listening, heard, error, start, stop };
+}
+
+export function speak(text: string, lang = "en-IN") {
+  if (typeof window === "undefined" || !window.speechSynthesis) return;
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = lang;
+  u.rate = 0.92;
+  window.speechSynthesis.speak(u);
+}
