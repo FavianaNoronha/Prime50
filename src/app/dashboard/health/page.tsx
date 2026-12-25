@@ -35,7 +35,7 @@ export default async function Page() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 pb-28">
       <EasyBar user={user} parent={parent} />
-      <PageHead title="Health vault" sub={`${parent.fullName}. Blood group ${parent.bloodGroup ?? "not recorded"}. Allergies: ${parent.allergies ?? "not recorded"}.`}><ParentSwitcher parents={parents.map((p) => ({ id: p.id, name: firstName(p.fullName) }))} current={parent.id} /></PageHead>
+      <PageHead title="Health vault" sub={`${parent.fullName}. Blood group ${parent.bloodGroup ?? "not recorded"}. Allergies: ${parent.allergies ?? "not recorded"}.`}><div className="flex flex-wrap gap-2"><ParentSwitcher parents={parents.map((p) => ({ id: p.id, name: firstName(p.fullName) }))} current={parent.id} /><Link href="/dashboard/doctor" className="btn btn-primary">Summary for the doctor</Link></div></PageHead>
       <div className="space-y-6">
         <section className="card p-5">
           <h2 className="display mb-4 text-3xl">Readings</h2>

@@ -27,6 +27,12 @@ export async function notifyFamily(parent: Pick<ParentProfile, "id" | "payerId">
   return send({ userId: payer.id, parentId: parent.id, bookingId, recipient: payer.phone ?? payer.email, body, channel }, payer.whatsappLinks[0]);
 }
 
+/** Safety alerts to relatives in the family circle who are allowed them. `also` asks for a second permission when the words need it. */
+export async function notifyCircle(parent: Pick<ParentProfile, "id">, body: string, also?: "seeHealth") {
+  const links = await db.familyLink.findMany({ where: { parentId: parent.id, joinedAt: { not: null }, getAlerts: true, ...(also && { [also]: true }) }, include: { user: { include: { whatsappLinks: { where: { ...linked, parentId: null }, take: 1 } } } } });
+  for (const { user } of links) if (user) await send({ userId: user.id, parentId: parent.id, recipient: user.phone ?? user.email, body }, user.whatsappLinks[0]);
+}
+
 /** To the member themself. */
 export async function notifyMember(parent: ParentProfile, body: string, extra: Extra = {}) {
   const phone = await db.whatsappLink.findFirst({ where: { ...linked, parentId: parent.id } });

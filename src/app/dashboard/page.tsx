@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Coffee, Printer } from "lucide-react";
-import { redirect } from "next/navigation";
 import { ActionButton } from "@/components/ActionButton";
 import { CardActions } from "@/components/PrintButton";
 import { Consent } from "@/components/Consent";
@@ -15,19 +14,25 @@ import { SeniorHome } from "@/components/SeniorHome";
 import { Avatar, Empty, PageHead, StatusTag } from "@/components/bits";
 import { activePlan } from "@/lib/bookings";
 import { CITIES, plan, service } from "@/lib/catalog";
+import { sharedWith } from "@/lib/circle";
 import { todaysChai } from "@/lib/chai";
 import { expiry } from "@/lib/doc-rules";
 import { db } from "@/lib/db";
-import { firstName, fmtDate, fmtDateTime, fmtTime, istDate } from "@/lib/format";
+import { firstName, fmtDate, fmtDateTime, fmtTime, istDate, money } from "@/lib/format";
 import { REFILL_AT, toMedView } from "@/lib/meds";
-import { memberContext, nextVisit, seniorProps } from "@/lib/member";
+import { goWithoutParent, memberContext, nextVisit, seniorProps } from "@/lib/member";
 import { cardQr } from "@/lib/qr";
 
 export const metadata: Metadata = { title: "Home" };
 
 export default async function Page() {
   const { user, parents, parent } = await memberContext();
-  if (!parent) redirect("/dashboard/members/new");
+  if (!parent) return goWithoutParent(user);
+  const [shared, owed, unread] = await Promise.all([
+    user.role === "PAYER" ? sharedWith(user.id) : [],
+    db.visitExpense.aggregate({ where: { parentId: parent.id, paidBackAt: null }, _sum: { amountInr: true } }),
+    db.careMessage.count({ where: { parentId: parent.id, fromTeam: true, readAt: null } }),
+  ]);
   const [asked, papers, proposals, visit, medRows, vital, feed, sub, sos, qr, senior, report, chai, memory] = await Promise.all([
     db.chaiEscalation.findMany({ where: { parentId: parent.id, dateKey: istDate() } }),
     db.emergencyVaultDoc.findMany({ where: { parentId: parent.id, expiresOn: { not: null } } }),
@@ -64,6 +69,8 @@ export default async function Page() {
         <p className={`mb-6 flex flex-wrap items-center gap-3 rounded-[14px] p-4 sm:flex-nowrap ${chai ? "bg-sage" : "border border-dashed border-[#8a9a93]"}`}><Coffee size={24} className="shrink-0 text-clay" aria-hidden /><span>{chai?.checkedInAt ? <><strong>{name} had chai at {fmtTime(chai.checkedInAt)}. All good.</strong>{chai.moodNote && ` “${chai.moodNote}”`}</> : chai ? <><strong>Our team called {name} this morning.</strong> {chai.opsNote}</> : <>{name} has not checked in with morning chai yet. {step("WELFARE") ? "We are sending someone to check on them." : step("OPS") ? "Our team is trying to call them." : "If they usually do, we remind them at 11:05 AM and our team calls at 11:30."}</>}</span>{!chai && step("OPS") && !step("WELFARE") && user.role === "PAYER" && <span className="ml-auto"><ActionButton url={`/api/parents/${parent.id}/welfare-check`} method="POST" confirm={`Send someone to ${name}'s home now?`} className="btn btn-primary">Send someone to check</ActionButton></span>}</p>
 
         {visit?.overtimeStatus === "REQUESTED" && <p className="mb-6 rounded-[14px] bg-clay-soft p-4"><strong>{visit.companion?.user.name} asks to stay one more hour.</strong> <Link className="link" href={`/dashboard/visits/${visit.id}`}>Answer now</Link></p>}
+        {unread > 0 && <p className="mb-6 rounded-[14px] bg-sage p-4"><strong>Your care manager has written to you.</strong> <Link className="link" href="/dashboard/care">Read and reply</Link></p>}
+        {shared.length > 0 && <p className="mb-6 flex flex-wrap items-center gap-3 rounded-[14px] bg-sage p-4"><strong>Shared with you:</strong> {shared.map((s) => <Link key={s.id} className="link" href={`/dashboard/shared/${s.parent.id}`}>{s.parent.fullName}</Link>)}</p>}
         {proposals > 0 && <p className="mb-6 rounded-[14px] bg-clay-soft p-4"><strong>{proposals} {proposals === 1 ? "medicine" : "medicines"} to check</strong> from a paper you sent. <Link className="link" href="/dashboard/documents">Compare and approve</Link></p>}
         {renew.length > 0 && <p className="mb-6 rounded-[14px] bg-clay-soft p-4"><strong>Needs renewing:</strong> {renew.map((d) => d.title).join(", ")}. <Link className="link" href="/dashboard/documents">Open Documents</Link></p>}
 
@@ -83,6 +90,7 @@ export default async function Page() {
               <div className="mb-3 flex items-baseline justify-between gap-3"><h2 className="font-semibold text-muted">Medicines today</h2><p className="font-mono text-sm">{meds.filter((m) => m.taken).length} of {meds.length} taken</p></div>
               {low.length > 0 && <p className="mb-3 rounded-lg bg-clay-soft p-3 text-sm"><strong>Refill soon:</strong> {low.map((m) => `${m.name} (${m.daysLeft} ${m.daysLeft === 1 ? "day" : "days"} left)`).join(", ")}. <Link href="/dashboard/book" className="link">Book a pharmacy run</Link></p>}
               <MedList meds={meds} />
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-sm"><span>{parent.medAlertsAt ? `If something is not ticked, we remind ${name}, then tell you an hour later.` : `Would you like to know when ${name} has not ticked off a medicine?`}</span><ActionButton key={String(!!parent.medAlertsAt)} url={`/api/parents/${parent.id}/med-alerts`} data={{ on: !parent.medAlertsAt }} className={parent.medAlertsAt ? "link cursor-pointer" : "btn btn-quiet"}>{parent.medAlertsAt ? "Turn alerts off" : "Turn alerts on"}</ActionButton></div>
             </section>
 
             {memory && <section className="postcard"><h2 className="font-semibold text-muted">Latest from Yaadein</h2><p className="display mt-1 text-3xl">{memory.promptText}</p><p className="mt-2 line-clamp-3 max-w-prose">{memory.transcriptEn ?? memory.transcriptOriginal}</p><Link href="/dashboard/yaadein" className="link mt-2 inline-block">Listen and reply</Link></section>}
@@ -96,6 +104,8 @@ export default async function Page() {
             <LocationConsent parentId={parent.id} name={name} by={parent.liveLocationBy} at={parent.liveLocationAt ? fmtDate(parent.liveLocationAt) : null} />
             <section className="card divide-y divide-line px-5">
               <Link href="/dashboard/documents" className="flex items-baseline justify-between py-4 hover:text-teal"><span>Documents</span><span className="font-semibold">Open</span></Link>
+              <Link href="/dashboard/doctor" className="flex items-baseline justify-between py-4 hover:text-teal"><span>Summary for the doctor</span><span className="font-semibold">Print</span></Link>
+              <Link href="/dashboard/spending" className="flex items-baseline justify-between py-4 hover:text-teal"><span>Spent on visits, to pay back</span><span className="font-mono text-lg font-semibold">{money(owed._sum.amountInr ?? 0, "INR")}</span></Link>
               <Link href="/dashboard/health" className="flex items-baseline justify-between py-4 hover:text-teal"><span>Latest blood pressure</span><span className="font-mono text-lg font-semibold">{vital ? `${vital.systolic}/${vital.diastolic}` : "None yet"}</span></Link>
               <Link href="/dashboard/plan" className="flex items-baseline justify-between py-4 hover:text-teal"><span>{sub ? plan(sub.planTier)!.name : "No plan, pay per visit"}</span><span className="font-mono text-lg font-semibold">{sub ? `${sub.creditsRemaining} left` : ""}</span></Link>
             </section>

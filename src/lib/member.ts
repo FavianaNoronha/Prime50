@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { currentParent } from "./access";
 import { requirePage } from "./auth";
+import { sharedWith } from "./circle";
 import { CITIES, service } from "./catalog";
 import { db } from "./db";
 import { firstName, fmtDay, fmtDayLong, fmtTime, istClock, istDate } from "./format";
@@ -21,9 +22,15 @@ export const memberContext = cache(async () => {
   return { user, ...(await currentParent(user)) };
 });
 
+/** Someone who was only invited to another family's circle goes there, not to "add a member". */
+export async function goWithoutParent(user: User): Promise<never> {
+  const [first] = user.role === "PAYER" ? await sharedWith(user.id) : [];
+  redirect(first ? `/dashboard/shared/${first.parent.id}` : "/dashboard/members/new");
+}
+
 export async function withParent() {
   const ctx = await memberContext();
-  if (!ctx.parent) redirect("/dashboard/members/new");
+  if (!ctx.parent) return goWithoutParent(ctx.user);
   return { ...ctx, parent: ctx.parent };
 }
 

@@ -14,11 +14,13 @@ test("a tap made without signal is kept and sent later", async ({ page, context 
 });
 
 const PAGES: Record<string, string[]> = {
-  rohan: ["/dashboard", "/dashboard/book", "/dashboard/health", "/dashboard/yaadein", "/dashboard/gazette", "/dashboard/documents", "/dashboard/whatsapp", "/dashboard/community", "/dashboard/plan", "/dashboard/visits"],
+  rohan: ["/dashboard", "/dashboard/book", "/dashboard/health", "/dashboard/yaadein", "/dashboard/gazette", "/dashboard/documents", "/dashboard/whatsapp", "/dashboard/community", "/dashboard/plan", "/dashboard/visits", "/dashboard/family", "/dashboard/care", "/dashboard/spending", "/dashboard/benefits", "/dashboard/doctor"],
+  neha: ["SHARED"],
   clara: ["/dashboard", "VISIT"],
-  meera: ["/parent", "/parent#yaadein", "/parent#medicines", "/parent#scam", "/dashboard/health", "/dashboard/yaadein", "/dashboard/documents", "/dashboard/whatsapp"],
-  savio: ["/companion", "COMPANION_VISIT", "/companion/profile"],
-  admin: ["/admin", "/admin/dispatch", "/admin/alerts", "/admin/quality", "/admin/clubs", "/admin/companions"],
+  meera: ["/parent", "/parent#yaadein", "/parent#medicines", "/parent#scam", "/dashboard/health", "/dashboard/yaadein", "/dashboard/documents", "/dashboard/whatsapp", "/dashboard/family", "/dashboard/care", "/dashboard/benefits", "/dashboard/doctor"],
+  savio: ["/companion", "COMPANION_VISIT", "/companion/profile", "/companion/earnings"],
+  nithin: ["/companion", "/companion/earnings"],
+  admin: ["/admin", "/admin/dispatch", "/admin/alerts", "/admin/quality", "/admin/clubs", "/admin/companions", "/admin/care", "ADMIN_CARE"],
 };
 for (const [who, list] of Object.entries(PAGES))
   test(`every ${who} screen fits a phone and a laptop in both styles`, async ({ page }) => {
@@ -34,6 +36,8 @@ for (const [who, list] of Object.entries(PAGES))
       const hrefs = await page.locator(link).filter({ hasText: /Maria/ }).evaluateAll((a) => a.map((x) => x.getAttribute("href")!));
       list[list.indexOf(name)] = hrefs[0];
     }
+    if (list[0] === "SHARED") list[0] = new URL(page.url()).pathname;
+    if (list.includes("ADMIN_CARE")) { await page.goto("/admin/care"); list[list.indexOf("ADMIN_CARE")] = (await page.locator("a[href^='/admin/care/']").first().getAttribute("href"))!; }
     for (const style of ["Family", "50+ Easy"] as const) {
       await page.goto(list[0]);
       await mode(page, style);

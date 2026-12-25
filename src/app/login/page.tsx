@@ -6,14 +6,16 @@ import { AuthForm } from "@/components/AuthForm";
 
 export const metadata: Metadata = { title: "Sign in" };
 
-export default async function Page() {
-  const user = await getUser();
-  if (user) redirect(homeFor(user.role));
+export default async function Page({ searchParams }: { searchParams: Promise<{ join?: string }> }) {
+  const user = await getUser(), { join } = await searchParams;
+  // Someone who came from an invitation goes back to it.
+  const next = join && /^[A-Z0-9]{10}$/i.test(join) ? `/join/${join}` : undefined;
+  if (user) redirect(next ?? homeFor(user.role));
   return (
     <div className="mx-auto max-w-md px-4 py-12">
       <h1 className="display text-4xl">Welcome back</h1>
-      <p className="mb-6 mt-2 text-muted">New here? <Link className="link" href="/register">Create an account</Link></p>
-      <div className="card p-5"><AuthForm kind="login" /></div>
+      <p className="mb-6 mt-2 text-muted">New here? <Link className="link" href={next ? `/register?join=${join}` : "/register"}>Create an account</Link></p>
+      <div className="card p-5"><AuthForm kind="login" next={next} /></div>
     </div>
   );
 }

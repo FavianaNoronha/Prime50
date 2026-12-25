@@ -20,13 +20,15 @@ Use the **Demo: view as** list at the top of the page to become any of these peo
 | Login | Who they are | Opens |
 | --- | --- | --- |
 | `rohan` | Son in Bengaluru, mother in Mangalore | `/dashboard` |
+| `neha` | Rohan's sister, invited to his family circle | `/dashboard/shared` |
 | `clara` | Daughter in London, parents in Goa, pays in USD | `/dashboard` |
 | `ananya` | Daughter in the same city as her father | `/dashboard` |
 | `suresh` | Pays for himself | `/dashboard` |
 | `meera` | Member, 50+ Easy Mode | `/parent` |
-| `sharmila`, `savio` | Care companions | `/companion` |
+| `sharmila`, `savio`, `nithin`, `lakshmi` | Care companions | `/companion` |
 | `preethi` | Club host | `/companion` |
 | `admin` | Ops desk | `/admin` |
+| `nandini` | Care manager, on the ops desk | `/admin` |
 | `hospital` | Hospital discharge desk | `/admin/hospital-intake` |
 | `hr` | Company HR | `/admin/corporate` |
 
@@ -44,6 +46,13 @@ Use the **Demo: view as** list at the top of the page to become any of these peo
 - **Two-way WhatsApp**: families and members send in papers and worrying messages. Medicines read from a paper wait for someone to approve them.
 - **Clubs**: limited places, a waiting list that fills itself, and one tap to move or cancel for rain.
 - **Reviews**: only after a finished visit. Low ratings go to ops for a call. "Do not match again" is never shown to the companion.
+- **Job requests**: each booking goes to one suitable companion at a time, the family's favourite first. They see the area, time, service and pay, and accept or decline. They have 15 minutes, or 3 when the visit is within 6 hours. A request that arrives at night waits until 7:45 AM. On a no or no answer the next person is asked, and ops is told when nobody is left. Names, addresses and health details open only after a yes. Companions can switch new requests off, and saying no is never counted against them.
+- **Family circle**: invite a brother or sister with a link that works once. They see only what is switched on: visits, health, documents, spending or safety alerts. Everyone shares one to-do list and calendar.
+- **Missed medicines**: off until switched on. The member is reminded at 10:30, 15:00 and 21:00 if something is not ticked, and the family is told an hour later.
+- **Summary for the doctor**: medicines, blood pressure, sugar and recent visits on one printed page.
+- **Spending**: a companion records what they paid for, with the receipt. The family marks it paid back. Prime50 does not move that money.
+- **Care manager**: a named person on your team with a chat to the family. You need a real person for this.
+- **Government help**: Elderline, the Ayushman card for people over 70, the life certificate and the old age pension, with official links. It never says that someone qualifies. Check `src/lib/schemes.ts` against the official pages every few months.
 - **Weak signal**: medicine ticks and chai check-ins made offline are kept on the phone and sent the same day. Health pages are never stored for offline use.
 
 ## What is simulated
@@ -88,7 +97,7 @@ In Google Cloud, switch on the Maps JavaScript API and create a key limited to y
 
 ### Timed jobs
 
-While the app runs, it checks missed chai and document renewals every minute by itself. On a host that sleeps, set `TIMERS="off"` and have its scheduler call `/api/cron/chai-check` with the header `Authorization: Bearer CRON_SECRET`.
+While the app runs, it checks job requests, missed chai, missed medicines and document renewals every minute by itself. On a host that sleeps, set `TIMERS="off"` and have its scheduler call `/api/cron/chai-check` with the header `Authorization: Bearer CRON_SECRET`.
 
 ## Rules the code enforces
 

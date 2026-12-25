@@ -178,7 +178,7 @@ body {
   body:has(.print-sheet) .print-sheet, body:has(.print-sheet) .print-sheet * { visibility: visible; }
   body:has(.print-sheet) { background: #fff !important; min-height: 0; }
   main:has(.print-sheet), main :has(> .print-sheet) { padding: 0 !important; margin: 0 !important; min-height: 0 !important; max-width: none !important; }
-  .gazette { zoom: var(--gz, 1); }
+  .gazette, .doctor { zoom: var(--gz, 1); }
   .print-sheet { width: 100% !important; max-width: none !important; margin: 0 !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 @media print {
@@ -216,4 +216,24 @@ body {
   .gazette thead th { font-size: 14px; padding: 6px 3px; }
   .gazette tbody th { font-size: 20px; }
   .gazette .gz-foot { grid-template-columns: 1fr; }
+}
+
+/* ---------- Summary for the doctor: plain, one A4 page ---------- */
+.doctor { max-width: 210mm; margin: 0 auto; padding: 28px; background: #fff; color: #111; border: 1px solid var(--color-line); font-size: 15px; line-height: 1.4; }
+.doctor h2 { font-size: 30px; font-weight: 700; line-height: 1.15; }
+.doctor h3 { margin: 16px 0 5px; border-bottom: 2px solid #111; font-size: 17px; font-weight: 700; }
+.doctor dl { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 20px; margin-top: 10px; }
+.doctor dt { font-size: 13px; color: #444; }
+.doctor dd { font-weight: 600; }
+.doctor table { width: 100%; border-collapse: collapse; }
+.doctor :is(th, td) { border: 1px solid #777; padding: 4px 7px; text-align: left; vertical-align: top; overflow-wrap: break-word; }
+.doctor thead th { background: #eee; font-size: 13px; }
+.doctor .doc-two { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.doctor li { display: flex; justify-content: space-between; border-bottom: 1px solid #ddd; padding: 2px 0; }
+.doctor .doc-line { height: 30px; border-bottom: 1px solid #777; }
+.doctor footer { margin-top: 16px; font-size: 12px; color: #444; }
+@media screen and (max-width: 560px) {
+  .doctor { padding: 14px; font-size: 14px; }
+  .doctor :is(dl, .doc-two) { grid-template-columns: 1fr; gap: 6px; }
+  .doctor :is(th, td) { padding: 4px; font-size: 13px; }
 }

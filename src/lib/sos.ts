@@ -1,7 +1,7 @@
 import "server-only";
 import type { ParentProfile, User } from "@prisma/client";
 import { db } from "./db";
-import { notifyFamily, notifyOther } from "./notifications";
+import { notifyCircle, notifyFamily, notifyOther } from "./notifications";
 
 export async function raiseSos(user: User, parent: ParentProfile, reason?: string) {
   // A second press while one alert is open must not create a second incident.
@@ -10,6 +10,8 @@ export async function raiseSos(user: User, parent: ParentProfile, reason?: strin
   const alert = await db.sosAlert.create({ data: { parentId: parent.id, triggeredBy: user.name, notes: reason || null } });
   const text = `EMERGENCY: ${parent.fullName} pressed SOS${reason ? ` (${reason})` : ""}. Address: ${parent.address}. Blood group ${parent.bloodGroup ?? "not recorded"}. Allergies: ${parent.allergies ?? "none recorded"}.`;
   await notifyFamily(parent, text);
+  // Relatives may not have been given health details, so theirs has none.
+  await notifyCircle(parent, `EMERGENCY: ${parent.fullName} pressed SOS. Our emergency desk and the family have been told. Please call the family now.`);
   await notifyOther("Prime50 Ops Desk", text, { parentId: parent.id });
   if (parent.emergencyContactPhone) await notifyOther(parent.emergencyContactPhone, text, { parentId: parent.id });
   const next = await db.booking.findFirst({

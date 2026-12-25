@@ -1,5 +1,5 @@
 import "server-only";
-import type { Booking, Prisma, User } from "@prisma/client";
+import type { Booking, CompanionProfile, ParentProfile, Prisma, User } from "@prisma/client";
 import { HttpError } from "./api";
 import { assertParent } from "./access";
 import { BACKUP_SLA_HOURS, rescheduleProblem } from "./booking-rules";
@@ -32,7 +32,7 @@ export async function findClash(tx: Tx, companionId: string, slot: Slot, skip: {
 /** Takes a lock on one companion's calendar, so two assignments at the same moment are checked one after the other. */
 const lockCalendar = (tx: Tx, id: string) => tx.companionProfile.update({ where: { id }, data: { scheduleVersion: { increment: 1 } }, include: { user: true } });
 
-async function place(tx: Tx, b: Booking, companionId: string) {
+export async function place(tx: Tx, b: Booking, companionId: string, from: ("PENDING" | "ASSIGNED")[] = ["PENDING", "ASSIGNED"]) {
   const c = await lockCalendar(tx, companionId);
   if (!c.isActive || !c.aadhaarVerified || !c.policeVerified) throw new HttpError(400, "Only active, fully verified companions can be assigned.");
   if (!tierCan(c.tier, b.serviceType)) throw new HttpError(400, `${service(b.serviceType).name} needs a ${TIERS[service(b.serviceType).tier].name.toLowerCase()}. ${c.user.name} is a ${TIERS[c.tier].name.toLowerCase()}.`);
@@ -40,9 +40,16 @@ async function place(tx: Tx, b: Booking, companionId: string) {
   if (blocked?.preference === "DO_NOT_MATCH") throw new HttpError(400, `This family has asked for someone other than ${c.user.name}.`);
   const clash = await findClash(tx, companionId, b, { bookingId: b.id });
   if (clash) throw new HttpError(409, `${c.user.name} has a ${clash.what} at ${fmtDateTime(clash.scheduledAt)}. We keep ${TRAVEL_BUFFER_MIN} minutes for travel on each side.`);
-  const done = await tx.booking.updateMany({ where: { id: b.id, status: { in: ["PENDING", "ASSIGNED"] } }, data: { companionId, status: "ASSIGNED", assignedAt: new Date() } });
+  const done = await tx.booking.updateMany({ where: { id: b.id, status: { in: from } }, data: { companionId, status: "ASSIGNED", assignedAt: new Date(), arrivedAt: null } });
   if (!done.count) throw new HttpError(409, "This visit just changed. Please refresh.");
+  await tx.jobOffer.updateMany({ where: { bookingId: b.id, status: "OPEN" }, data: { status: "WITHDRAWN", answeredAt: new Date() } });
   return c;
+}
+
+/** Tells the family who is coming, and the companion where to go. */
+export async function announce(b: Booking & { parent: ParentProfile }, c: CompanionProfile & { user: User }) {
+  await notifyFamily(b.parent, `${c.user.name} (${c.qualification}) will be with ${firstName(b.parent.fullName)} on ${fmtDateTime(b.scheduledAt)}. Aadhaar and police checks are done.`, b.id);
+  await notifyOther(c.user.phone ?? c.user.email, `New visit: ${b.parent.fullName}, ${fmtDateTime(b.scheduledAt)}, ${b.hospitalOrLocation}.`, { bookingId: b.id });
 }
 
 export async function assignCompanion(bookingId: string, companionId: string) {
@@ -51,8 +58,7 @@ export async function assignCompanion(bookingId: string, companionId: string) {
   if (!(await db.companionProfile.findUnique({ where: { id: companionId } }))) throw new HttpError(404, "Companion not found.");
   if (b.status !== "PENDING" && b.status !== "ASSIGNED") throw new HttpError(400, "This visit has already started.");
   const c = await db.$transaction((tx) => place(tx, b, companionId));
-  await notifyFamily(b.parent, `${c.user.name} (${c.qualification}) will be with ${firstName(b.parent.fullName)} on ${fmtDateTime(b.scheduledAt)}. Aadhaar and police checks are done.`, b.id);
-  await notifyOther(c.user.phone ?? c.user.email, `New visit: ${b.parent.fullName}, ${fmtDateTime(b.scheduledAt)}, ${b.hospitalOrLocation}.`, { bookingId: b.id });
+  await announce(b, c);
   return c;
 }
 
@@ -61,7 +67,7 @@ export async function dispatchBackup(bookingId: string) {
   const b = await db.booking.findUniqueOrThrow({ where: { id: bookingId }, include: { parent: true, events: { where: { kind: "NO_SHOW" } } } });
   const failed = b.events.map((e) => e.companionId);
   const [all, prefs] = await Promise.all([
-    db.companionProfile.findMany({ where: { isActive: true, aadhaarVerified: true, policeVerified: true }, include: { user: true } }),
+    db.companionProfile.findMany({ where: { isActive: true, aadhaarVerified: true, policeVerified: true, takingJobs: true }, include: { user: true } }),
     db.companionPreference.findMany({ where: { parentId: b.parentId } }),
   ]);
   for (const { c } of rankCompanions(b.parent, all, prefs, b.serviceType)) {
@@ -101,6 +107,7 @@ export async function rescheduleBooking(user: User, bookingId: string, when: Dat
       data: { scheduledAt: when, rescheduledCount: { increment: user.role === "ADMIN" ? 0 : 1 }, ...(b.companionId && !keep && { companionId: null, status: "PENDING", assignedAt: null }) },
     });
     if (!done.count) throw new HttpError(409, "This visit just changed. Please refresh.");
+    await tx.jobOffer.updateMany({ where: { bookingId: b.id, status: "OPEN" }, data: { status: "WITHDRAWN", answeredAt: new Date() } });
     await tx.bookingEvent.create({ data: { bookingId: b.id, companionId: b.companionId, kind: "RESCHEDULED", byName: user.name, note: `Moved from ${fmtDateTime(b.scheduledAt)} to ${fmtDateTime(when)}` } });
     return keep;
   });

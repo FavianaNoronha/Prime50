@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MapPin, Phone } from "lucide-react";
 import { ActionButton } from "@/components/ActionButton";
+import { AddExpense } from "@/components/AddExpense";
+import { SpendingList } from "@/components/Spending";
 import { AskOvertime, Escalate, RefusedAtDoor, ShareLocation } from "@/components/CompanionTools";
 import { DebriefForm } from "@/components/DebriefForm";
 import { JsonForm } from "@/components/JsonForm";
@@ -23,7 +25,7 @@ export const metadata: Metadata = { title: "Visit" };
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { user, profile } = await companionContext();
-  const b = await db.booking.findFirst({ where: { id: (await params).id, companionId: profile.id, status: { not: "CANCELLED" } }, include: { parent: { include: { payer: true } }, report: true, reviews: { where: { reviewerRole: "COMPANION" } } } });
+  const b = await db.booking.findFirst({ where: { id: (await params).id, companionId: profile.id, status: { not: "CANCELLED" } }, include: { parent: { include: { payer: true } }, report: true, expenses: { orderBy: { createdAt: "desc" } }, reviews: { where: { reviewerRole: "COMPANION" } } } });
   if (!b) notFound();
   const p = b.parent;
   const vault = b.escalatedAt && ["IN_PROGRESS", "COMPLETED"].includes(b.status) ? await emergencyVault(user, b.id) : null;
@@ -43,7 +45,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         <div className="flex flex-wrap gap-2"><CallLink phone="112" className="btn btn-sos">Call 112</CallLink><CallLink phone={vault.contactPhone}>Call {vault.contactName ?? "the family"}</CallLink></div>
       </section>}
       {b.refusedAt ? <section className="space-y-3 rounded-[14px] bg-clay-soft p-4"><p className="font-semibold">The family knows you are at the door. Please wait a few minutes while they talk to {firstName(p.fullName)}.</p><div className="flex flex-wrap gap-2"><CallLink phone={p.payer.phone} className="btn btn-primary">Call {firstName(p.payer.name)}</CallLink><ActionButton url={`/api/bookings/${b.id}/refused`} method="DELETE">They will go after all</ActionButton><CancelVisit id={b.id} reason="PARENT_REFUSED_AT_DOOR" label="End this visit" title="End this visit?" confirm="End this visit" /></div></section>
-        : <VisitActions id={b.id} status={b.status} />}
+        : <VisitActions id={b.id} status={b.status} arrived={!!b.arrivedAt} />}
       <ShareLocation id={b.id} status={b.status} memberAgreed={!!p.liveLocationAt} member={firstName(p.fullName)} />
       {b.status === "IN_PROGRESS" && <div className="grid gap-3 sm:grid-cols-2"><AskOvertime id={b.id} state={b.overtimeStatus} />{!b.escalatedAt && <Escalate id={b.id} member={firstName(p.fullName)} />}</div>}
       {b.status === "EN_ROUTE" && !b.refusedAt && <RefusedAtDoor id={b.id} member={firstName(p.fullName)} />}
@@ -57,6 +59,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
 
       <section className="card p-5"><h2 className="mb-1 font-semibold text-muted">Checklist</h2><Checklist id={b.id} items={parseJson(b.checklistJson, [])} locked={b.status === "REPORT_SENT"} /></section>
 
+      {(b.expenses.length > 0 || ["IN_PROGRESS", "COMPLETED"].includes(b.status)) && <section className="card p-5"><h2 className="mb-1 font-semibold text-muted">Money you spent</h2>{b.expenses.length > 0 && <SpendingList items={b.expenses} mine can={b.status === "REPORT_SENT" ? undefined : "remove"} />}{["IN_PROGRESS", "COMPLETED"].includes(b.status) && <div className="mt-3"><AddExpense bookingId={b.id} /></div>}</section>}
       {proposals.length > 0 && <MedProposals items={proposals} />}
       {["ASSIGNED", "EN_ROUTE"].includes(b.status) && !b.refusedAt && <p className="text-sm">Something has come up? <CancelVisit id={b.id} reason="COMPANION_NO_SHOW" label="I cannot do this visit" title="Hand this visit over?" confirm="Hand it over" className="link cursor-pointer" /></p>}
 

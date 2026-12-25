@@ -7,19 +7,21 @@ import { BRAND } from "@/lib/catalog";
 import { UiModeToggle, type Mode } from "./UiMode";
 
 const NAV: Partial<Record<Role, [string, string][]>> = {
-  PAYER: [["/dashboard", "Home"], ["/dashboard/book", "Book"], ["/dashboard/visits", "Visits"], ["/dashboard/health", "Health vault"], ["/dashboard/documents", "Documents"], ["/dashboard/whatsapp", "WhatsApp"], ["/dashboard/yaadein", "Yaadein"], ["/dashboard/gazette", "Gazette"], ["/dashboard/community", "Club"], ["/dashboard/scam-shield", "Scam Shield"], ["/dashboard/plan", "Plan"]],
-  COMPANION: [["/companion", "My visits"], ["/companion/profile", "Profile and reviews"]],
-  ADMIN: [["/admin", "Overview"], ["/admin/dispatch", "Dispatch"], ["/admin/alerts", "Alerts"], ["/admin/quality", "Quality"], ["/admin/clubs", "Clubs"], ["/admin/companions", "Companions"], ["/admin/hospital-intake", "Hospital intake"], ["/admin/corporate", "Corporate"]],
+  PAYER: [["/dashboard", "Home"], ["/dashboard/book", "Book"], ["/dashboard/visits", "Visits"], ["/dashboard/health", "Health vault"], ["/dashboard/documents", "Documents"], ["/dashboard/family", "Family"], ["/dashboard/care", "Care manager"], ["/dashboard/whatsapp", "WhatsApp"], ["/dashboard/yaadein", "Yaadein"], ["/dashboard/gazette", "Gazette"], ["/dashboard/community", "Club"], ["/dashboard/scam-shield", "Scam Shield"], ["/dashboard/spending", "Spending"], ["/dashboard/benefits", "Benefits"], ["/dashboard/plan", "Plan"]],
+  COMPANION: [["/companion", "My visits"], ["/companion/earnings", "Earnings"], ["/companion/profile", "Profile and reviews"]],
+  ADMIN: [["/admin", "Overview"], ["/admin/dispatch", "Dispatch"], ["/admin/alerts", "Alerts"], ["/admin/quality", "Quality"], ["/admin/care", "Care"], ["/admin/clubs", "Clubs"], ["/admin/companions", "Companions"], ["/admin/hospital-intake", "Hospital intake"], ["/admin/corporate", "Corporate"]],
   HOSPITAL_DESK: [["/admin/hospital-intake", "Hospital intake"]],
   HR_ADMIN: [["/admin/corporate", "Corporate"]],
 };
 NAV.PARENT = NAV.PAYER;
+/** A relative looking in on someone else's member does not need the pages of their own account. */
+const SHARED: [string, string][] = [["/dashboard", "Home"], ["/dashboard/members/new", "Add my own parent"]];
 
 export const homeHref: Record<Role, string> = { PAYER: "/dashboard", PARENT: "/parent", COMPANION: "/companion", ADMIN: "/admin", HOSPITAL_DESK: "/admin/hospital-intake", HR_ADMIN: "/admin/corporate" };
 
 export function TopBar({ user, initialMode }: { user: { name: string; role: Role } | null; initialMode: Mode }) {
   const path = usePathname();
-  const nav = user ? NAV[user.role] ?? [] : [];
+  const nav = user ? (path.startsWith("/dashboard/shared") ? SHARED : NAV[user.role] ?? []) : [];
   const active = (href: string) => (["/dashboard", "/admin", "/companion"].includes(href) ? path === href : path.startsWith(href));
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-white">

@@ -3,6 +3,7 @@ import { PrismaClient, type City, type MedSlot } from "@prisma/client";
 import { hashPassword } from "../src/lib/password";
 import { fromIst, istDate } from "../src/lib/format";
 import { service } from "../src/lib/catalog";
+import { seedCircle } from "./seed-circle";
 import { meanRating } from "../src/lib/review-rules";
 
 const db = new PrismaClient();
@@ -278,6 +279,7 @@ async function main() {
       { userId: ananya.id, parentId: rao.id, recipient: ananya.phone!, body: "Booked: Accompanied doctor visit for Venkateshwar Rao at KIMS Secunderabad. We are choosing a companion.", createdAt: day(-1, "20:00") },
     ],
   });
+  await seedCircle(db);
   console.log(`Seeded demo families. Benefit code: ${corp.benefitCode}. Password for every demo login: demo1234`);
 }
 

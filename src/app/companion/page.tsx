@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { JobOffers, JobSwitch } from "@/components/JobOffers";
 import { LiveRefresh } from "@/components/LiveRefresh";
 import { Empty, PageHead, StatusTag } from "@/components/bits";
 import { service } from "@/lib/catalog";
 import { companionContext } from "@/lib/companion";
+import { openOffers, runOffers } from "@/lib/offers";
 import { db } from "@/lib/db";
 import { firstName, fmtDateTime, istDayStart } from "@/lib/format";
 
@@ -11,15 +13,19 @@ export const metadata: Metadata = { title: "My visits" };
 
 export default async function Page() {
   const { user, profile } = await companionContext();
+  if (profile.isActive) await runOffers();
+  const offers = await openOffers(profile.id);
   const all = await db.booking.findMany({ where: { companionId: profile.id, status: { in: ["ASSIGNED", "EN_ROUTE", "IN_PROGRESS", "COMPLETED"] } }, include: { parent: true }, orderBy: { scheduledAt: "asc" } });
   const tomorrow = istDayStart(1);
   const now = all.filter((b) => b.status !== "ASSIGNED" || b.scheduledAt < tomorrow);
   const later = all.filter((b) => !now.includes(b));
   return (
     <div className="mx-auto max-w-2xl px-4 py-8">
-      <LiveRefresh seconds={15} />
+      <LiveRefresh seconds={6} />
       <PageHead title={`Hello, ${firstName(user.name)}`} />
       {!profile.isActive && <p className="mb-6 rounded-lg bg-clay-soft p-4">Your checks are not finished yet. Visits appear here once they are.</p>}
+      {profile.isActive && <JobSwitch on={profile.takingJobs} />}
+      {profile.isActive && profile.takingJobs && <section className="mb-8" aria-label="New job requests"><h2 className="mb-3 font-semibold text-muted">New job requests</h2>{offers.length ? <JobOffers offers={offers} /> : <Empty>No requests right now. Saying no to one never counts against you.</Empty>}</section>}
       {([["Today", now], ["Coming up", later]] as const).map(([title, list]) => (
         <section key={title} className="mb-8">
           <h2 className="mb-3 font-semibold text-muted">{title}</h2>

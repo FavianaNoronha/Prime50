@@ -3,11 +3,12 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { MapPin } from "lucide-react";
 import { call } from "@/lib/client";
+import { ActionButton } from "./ActionButton";
 import { ErrorNote } from "./bits";
 
 const NEXT = { ASSIGNED: ["EN_ROUTE", "I am on my way"], EN_ROUTE: ["IN_PROGRESS", "Check in here"], IN_PROGRESS: ["COMPLETED", "Finish: member is safe at home"] } as const;
 
-export function VisitActions({ id, status }: { id: string; status: string }) {
+export function VisitActions({ id, status, arrived }: { id: string; status: string; arrived?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -33,6 +34,7 @@ export function VisitActions({ id, status }: { id: string; status: string }) {
   };
   return (
     <div className="space-y-2">
+      {status === "EN_ROUTE" && !arrived && <ActionButton url={`/api/bookings/${id}/arrived`} method="POST" className="btn btn-quiet min-h-14">I have arrived</ActionButton>}
       <button type="button" className="btn btn-primary min-h-16 w-full text-lg" disabled={busy} onClick={() => void go()}>{next[0] === "IN_PROGRESS" && <MapPin size={22} aria-hidden />}{busy ? "One moment" : next[1]}</button>
       {next[0] === "IN_PROGRESS" && <p className="text-sm text-muted">This records the time and your location once.</p>}
       <ErrorNote>{error}</ErrorNote>

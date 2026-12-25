@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { call } from "@/lib/client";
 
-export function AuthForm({ kind }: { kind: "login" | "register" }) {
+export function AuthForm({ kind, next }: { kind: "login" | "register"; next?: string }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   return (
@@ -15,7 +15,7 @@ export function AuthForm({ kind }: { kind: "login" | "register" }) {
         const data = Object.fromEntries(new FormData(e.currentTarget));
         try {
           const { home } = await call<{ home: string }>(`/api/auth/${kind}`, "POST", data);
-          location.assign(home);
+          location.assign(next ?? home);
         } catch (err) {
           setError((err as Error).message);
           setBusy(false);

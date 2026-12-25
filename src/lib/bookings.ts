@@ -9,6 +9,7 @@ import { discounted, service, servicePrice } from "./catalog";
 import { BACKUP_SLA_HOURS, GOODWILL, MAX_OVERTIME_HOURS, NO_SHOW_AFTER_MIN, OVERTIME_PAYOUT_INR, cancelOutcome, explainCancel, graceApplies, inCurrency, overtimePrice, type CancelInput, type UserReason } from "./booking-rules";
 import { dispatchBackup, findClash } from "./dispatch-engine";
 import { firstName, fmtDateTime, money } from "./format";
+import { offerNext } from "./offers";
 import { notifyFamily, notifyOps, notifyOther } from "./notifications";
 
 export const activePlan = (payerId: string) =>
@@ -104,6 +105,7 @@ export async function createBooking(user: User, input: NewBooking) {
     `Booked: ${service(input.serviceType).name} for ${parent.fullName} on ${fmtDateTime(booking.scheduledAt)} at ${booking.hospitalOrLocation}. We will tell you as soon as a companion is assigned.`,
     booking.id,
   );
+  await offerNext(booking.id);
   return booking;
 }
 
@@ -158,6 +160,7 @@ export async function cancelBooking(user: User, id: string, { reason, expectFee,
       data: { status: "CANCELLED", cancellationReason: o.reason, cancelledAt: new Date(), cancelledBy: user.name, feeAmount: o.fee, refundAmount: { increment: o.refund }, paymentStatus: o.paymentStatus, ...NO_LOCATION },
     });
     if (!done.count) throw new HttpError(409, "This visit just changed. Please refresh.");
+    await tx.jobOffer.updateMany({ where: { bookingId: b.id, status: "OPEN" }, data: { status: "WITHDRAWN", answeredAt: new Date() } });
     await returnCredits(tx, b.payerId, o.creditBack);
     if (o.goodwillBack) await tx.user.update({ where: { id: b.payerId }, data: { goodwillCredit: { increment: o.goodwillBack } } });
     await tx.bookingEvent.create({ data: { bookingId: b.id, companionId: b.companionId, kind: "CANCELLED", byName: user.name, note: note || null, payoutInr: o.payoutInr + o.travelInr } });
@@ -179,7 +182,7 @@ async function reportNoShow(user: User, b: Full, note?: string) {
   await db.$transaction(async (tx) => {
     const done = await tx.booking.updateMany({
       where: { id: b.id, status: b.status, companionId: b.companionId, paymentStatus: b.paymentStatus },
-      data: { status: "PENDING", companionId: null, assignedAt: null, enRouteAt: null, refusedAt: null, scheduledAt: at, backupDueAt: new Date(Date.now() + BACKUP_SLA_HOURS * 3600_000), refundAmount: { increment: o.refund }, paymentStatus: o.paymentStatus, goodwillUsed: 0, ...NO_LOCATION },
+      data: { status: "PENDING", companionId: null, assignedAt: null, enRouteAt: null, arrivedAt: null, refusedAt: null, scheduledAt: at, backupDueAt: new Date(Date.now() + BACKUP_SLA_HOURS * 3600_000), refundAmount: { increment: o.refund }, paymentStatus: o.paymentStatus, goodwillUsed: 0, ...NO_LOCATION },
     });
     if (!done.count) throw new HttpError(409, "This visit just changed. Please refresh.");
     await returnCredits(tx, b.payerId, o.creditBack);
@@ -234,6 +237,15 @@ async function approveOvertime(b: Full, by: string, price: number) {
   await notifyFamily(b.parent, `One more hour is added to ${firstName(b.parent.fullName)}'s visit${price ? ` for ${money(price, b.currency)}` : ", included in your plan"}.`, b.id);
   if (b.companion && price) await notifyOther(b.companion.user.phone ?? b.companion.user.email, `The family said yes to one more hour with ${firstName(b.parent.fullName)}.`, { bookingId: b.id });
   return { status: "APPROVED", price };
+}
+
+/** "I am at the door", between setting off and starting. */
+export async function markArrived(user: User, id: string) {
+  const b = await load(id);
+  if (b.companion?.userId !== user.id) throw new HttpError(403, "That visit is not yours.");
+  const done = await db.booking.updateMany({ where: { id, status: "EN_ROUTE", arrivedAt: null }, data: { arrivedAt: new Date() } });
+  if (!done.count) throw new HttpError(400, b.arrivedAt ? "You have already said that you arrived." : "Please tap “I am on my way” first.");
+  await notifyFamily(b.parent, `${b.companion.user.name} has arrived for ${firstName(b.parent.fullName)}'s visit.`, b.id);
 }
 
 export async function moveBooking(user: User, bookingId: string, to: BookingStatus, gps?: { lat: number; lng: number }) {

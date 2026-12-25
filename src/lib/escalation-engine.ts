@@ -7,7 +7,7 @@ import { missedChai } from "./chai";
 import { CHAI_LADDER, nextRung } from "./chai-ladder";
 import { db } from "./db";
 import { firstName, fmtTime, istClock, istDate } from "./format";
-import { notifyFamily, notifyMember, notifyOps, notifyOther } from "./notifications";
+import { notifyCircle, notifyFamily, notifyMember, notifyOps, notifyOther } from "./notifications";
 import { raiseSos } from "./sos";
 
 export interface Gps { lat: number; lng: number }
@@ -93,7 +93,10 @@ export async function runChaiLadder(now = new Date(), cities?: City[]) {
     const name = firstName(p.fullName);
     if (step === "NUDGE") await notifyMember(p, `Good morning ${name} ji! Your chai button is waiting. One tap tells the family you are well.`);
     else if (step === "OPS") await notifyOps(`${p.fullName} has not tapped the chai button by ${fmtTime(now)}. Please call ${p.phone ?? "them"}.`, { parentId: p.id });
-    else await notifyFamily(p, `${name} has not tapped the chai button today, and we have not reached them yet. It is often just a busy morning. You can call them, or ask us to send someone round.`);
+    else {
+      await notifyFamily(p, `${name} has not tapped the chai button today, and we have not reached them yet. It is often just a busy morning. You can call them, or ask us to send someone round.`);
+      await notifyCircle(p, `${name} has not tapped the chai button today, and we have not reached them yet. It is often just a busy morning. Could you call them?`);
+    }
     out.push({ parentId: p.id, name: p.fullName, step });
   }
   return out;

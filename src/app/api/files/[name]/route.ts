@@ -1,5 +1,6 @@
 import { HttpError, requireUser, route } from "@/lib/api";
 import { parentScope } from "@/lib/access";
+import type { Can } from "@/lib/circle-rules";
 import { db } from "@/lib/db";
 import { linkIsGood } from "@/lib/signed-link";
 import { readUpload } from "@/lib/storage";
@@ -20,12 +21,24 @@ export const GET = route(async (req, { name }) => {
       where: { prescriptionImageUrl: url, booking: user.role === "COMPANION" ? { companion: { userId: user.id } } : { parent: scope } },
     })) ??
     (await db.bookingEvent.findFirst({ where: { photoUrl: url, booking: user.role === "COMPANION" ? { companion: { userId: user.id } } : { parent: scope } } })) ??
+    (await db.visitExpense.findFirst({ where: { receiptUrl: url, ...(user.role === "COMPANION" ? { booking: { companion: { userId: user.id } } } : { parent: scope }) } })) ??
     (await db.memoryPostcard.findFirst({ where: { OR: [{ audioUrl: url }, { photoUrl: url }], parent: scope } })) ??
     (await db.voiceReply.findFirst({ where: { audioUrl: url, postcard: { parent: scope } } })) ??
     (await db.visitReview.findFirst({ where: { voiceNoteUrl: url, parent: scope } }));
-  if (!allowed) throw new HttpError(404, "File not found.");
+  const shared = !allowed && user.role === "PAYER" && (await sharedFile(user.id, url));
+  if (!allowed && !shared) throw new HttpError(404, "File not found.");
   return send(req, url);
 });
+
+/** An invited relative opens a file only while the matching permission is on. */
+async function sharedFile(userId: string, url: string) {
+  const circle = (need: Can) => ({ circle: { some: { userId, joinedAt: { not: null }, [need]: true } } });
+  return (
+    (await db.emergencyVaultDoc.findFirst({ where: { fileUrl: url, parent: circle("seeDocuments") } })) ??
+    (await db.visitExpense.findFirst({ where: { receiptUrl: url, parent: circle("seeSpending") } })) ??
+    (await db.visitReport.findFirst({ where: { prescriptionImageUrl: url, publishedToFamilyAt: { not: null }, booking: { parent: circle("seeHealth") } } }))
+  );
+}
 
 async function send(req: Request, url: string) {
   const { data, type } = await readUpload(url);

@@ -10,6 +10,7 @@ import { LocationConsent } from "@/components/LocationConsent";
 import { EasyBar } from "@/components/MemberShell";
 import { ReportView } from "@/components/ReportView";
 import { FamilyReview, StampReview, type SavedReview } from "@/components/Reviews";
+import { SpendingList } from "@/components/Spending";
 import { CallLink, CancelVisit, MoveVisit, OvertimeAsk } from "@/components/VisitChange";
 import { Avatar, PageHead } from "@/components/bits";
 import { parentScope } from "@/lib/access";
@@ -31,7 +32,7 @@ const saved = (r: VisitReview): SavedReview => ({
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { user } = await memberContext();
-  const b = await db.booking.findFirst({ where: { id: (await params).id, parent: parentScope(user) }, include: { parent: true, companion: { include: { user: true } }, report: true, events: { orderBy: { createdAt: "desc" } }, reviews: { where: { overallRating: { not: null } } } } });
+  const b = await db.booking.findFirst({ where: { id: (await params).id, parent: parentScope(user) }, include: { parent: true, companion: { include: { user: true } }, report: true, offers: { where: { status: "OPEN" } }, expenses: { orderBy: { createdAt: "desc" } }, events: { orderBy: { createdAt: "desc" } }, reviews: { where: { overallRating: { not: null } } } } });
   if (!b) notFound();
   const pref = b.companionId ? await db.companionPreference.findUnique({ where: { parentId_companionId: { parentId: b.parentId, companionId: b.companionId } } }) : null;
   const mine = b.reviews.find((r) => r.reviewerRole === user.role), theirs = b.reviews.find((r) => r.reviewerRole !== user.role);
@@ -73,6 +74,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
                       {i < STATUS_FLOW.length - 1 && <span aria-hidden className={`absolute left-[13px] top-7 h-[calc(100%-1.75rem)] w-0.5 ${i < at ? "bg-teal" : "bg-[#cfd9d4]"}`} />}
                       <span aria-hidden className={`flex size-7 shrink-0 items-center justify-center rounded-full ${done ? "bg-teal text-white" : "border-2 border-[#8a9a93] bg-white"}`}>{done && <Check size={16} strokeWidth={3} />}</span>
                       <div className={now ? "font-bold" : done ? "" : "text-muted"}><p>{label}</p>{done && times[i] && <p className="font-mono text-sm font-normal text-muted">{fmtTime(times[i])}</p>}
+                        {st === "EN_ROUTE" && b.arrivedAt && <p className="font-normal">Arrived at {fmtTime(b.arrivedAt)}</p>}
+                        {st === "PENDING" && now && <p className="text-sm font-normal">{b.offers.length ? "We have asked a companion and are waiting for their answer." : "We are looking for the right companion."}</p>}
                         {st === "IN_PROGRESS" && done && b.checkInLat != null && <a className="link inline-flex items-center gap-1 text-sm" target="_blank" rel="noreferrer" href={`https://www.openstreetmap.org/?mlat=${b.checkInLat}&mlon=${b.checkInLng}#map=16/${b.checkInLat}/${b.checkInLng}`}><MapPin size={15} aria-hidden /> Check-in location</a>}
                       </div>
                     </li>
@@ -104,6 +107,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           <section className="card p-5 text-sm"><p className="flex justify-between"><span className="text-muted">Payment</span><strong>{PAYMENT_LABEL[b.paymentStatus]}</strong></p>{b.goodwillUsed > 0 && <p className="mt-2 flex justify-between"><span className="text-muted">Goodwill credit used</span><strong>{money(b.goodwillUsed, b.currency)}</strong></p>}{b.overtimeHours > 0 && <p className="mt-2 flex justify-between"><span className="text-muted">Extra time</span><strong>{b.overtimeHours} hr{b.addOnAmount ? `, ${money(b.addOnAmount, b.currency)}` : ", included"}</strong></p>}{b.refundAmount > 0 && b.status !== "CANCELLED" && <p className="mt-2 flex justify-between"><span className="text-muted">Refund</span><strong>{money(b.refundAmount, b.currency)} {b.paymentStatus === "REFUNDED" ? "sent" : "being arranged"}</strong></p>}{b.specialNotes && <p className="mt-3"><span className="text-muted">Notes:</span> {b.specialNotes}</p>}
             {canCancel && !b.refusedAt && <div className="mt-4 flex flex-wrap gap-2">{!rescheduleProblem(b) && <MoveVisit id={b.id} companion={b.companion ? firstName(b.companion.user.name) : null} />}<CancelVisit id={b.id} />{b.companion && lateBy >= NO_SHOW_AFTER_MIN * 60_000 && <CancelVisit id={b.id} reason="COMPANION_NO_SHOW" label={`${firstName(b.companion.user.name)} did not come`} title="Send someone else?" confirm="Send someone else" className="btn btn-sos" />}</div>}
           </section>
+          {b.expenses.length > 0 && <section className="card p-5"><h2 className="font-semibold text-muted">Spent on this visit</h2><SpendingList items={b.expenses} can="settle" /></section>}
           {live && <LocationConsent parentId={b.parentId} name={first} by={b.parent.liveLocationBy} at={b.parent.liveLocationAt ? fmtDay(b.parent.liveLocationAt) : null} />}
           <section className="card p-5"><h2 className="mb-3 font-semibold text-muted">WhatsApp updates</h2><Feed items={feed} /></section>
         </div>

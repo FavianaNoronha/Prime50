@@ -171,6 +171,8 @@ model User {
   conversations AgentConversation[]
   rsvps         EventRsvp[]
   whatsappLinks WhatsappLink[]
+  familyLinks   FamilyLink[]
+  caresFor      ParentProfile[]     @relation("CareManager")
 }
 
 model ParentProfile {
@@ -203,6 +205,9 @@ model ParentProfile {
   voiceWellnessAt        DateTime?
   liveLocationBy         String? // who agreed that the family may see the member on the map during a visit
   liveLocationAt         DateTime?
+  medAlertsAt            DateTime? // since when the family is told about medicines that are not ticked. Off when empty.
+  careManagerId          String?
+  careManager            User?     @relation("CareManager", fields: [careManagerId], references: [id])
   createdAt              DateTime  @default(now())
 
   bookings      Booking[]
@@ -220,6 +225,11 @@ model ParentProfile {
   chaiSteps     ChaiEscalation[]
   whatsappLinks WhatsappLink[]
   medProposals  MedProposal[]
+  circle        FamilyLink[]
+  tasks         FamilyTask[]
+  medReminders  MedReminder[]
+  expenses      VisitExpense[]
+  careMessages  CareMessage[]
 }
 
 model CompanionProfile {
@@ -239,6 +249,7 @@ model CompanionProfile {
   completedVisits   Int                   @default(0)
   tier              CompanionTier         @default(CARE_COMPANION)
   penaltyFlags      Int                   @default(0) // missed visits that ops has not cleared
+  takingJobs        Boolean               @default(true) // their own switch for new job requests
   scheduleVersion   Int                   @default(0) // raised inside each assignment, so two cannot happen at once
   createdAt         DateTime              @default(now())
   bookings          Booking[]
@@ -246,6 +257,7 @@ model CompanionProfile {
   preferences       CompanionPreference[]
   hosting           CommunityEvent[]
   bookingEvents     BookingEvent[]
+  offers            JobOffer[]
 }
 
 model Subscription {
@@ -282,6 +294,7 @@ model Booking {
   benefitCode        String?
   assignedAt         DateTime?
   enRouteAt          DateTime?
+  arrivedAt          DateTime?
   checkInAt          DateTime?
   checkInLat         Float?
   checkInLng         Float?
@@ -311,6 +324,8 @@ model Booking {
   events             BookingEvent[]
   payments           Payment[]
   reviews            VisitReview[]
+  expenses           VisitExpense[]
+  offers             JobOffer[]
 
   @@index([status, scheduledAt])
 }
@@ -669,7 +684,7 @@ model BookingEvent {
   booking     Booking           @relation(fields: [bookingId], references: [id], onDelete: Cascade)
   companionId String?
   companion   CompanionProfile? @relation(fields: [companionId], references: [id])
-  kind        String // CANCELLED, NO_SHOW, RESCHEDULED, OVERTIME, REFUSED_AT_DOOR, EMERGENCY, BACKUP
+  kind        String // NO_HELPER, CANCELLED, NO_SHOW, RESCHEDULED, OVERTIME, REFUSED_AT_DOOR, EMERGENCY, BACKUP
   byName      String
   note        String?
   lat         Float?
@@ -738,4 +753,108 @@ model MedProposal {
   createdAt DateTime           @default(now())
 
   @@index([parentId, status])
+}
+
+/// A brother, sister or other relative who may look in on a member. They see only what is switched on here.
+model FamilyLink {
+  id           String        @id @default(cuid())
+  parentId     String
+  parent       ParentProfile @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  userId       String? // empty until the invitation is accepted
+  user         User?         @relation(fields: [userId], references: [id])
+  name         String
+  relation     String
+  codeHash     String?       @unique // the invitation code itself is never stored, and works once
+  codeExpires  DateTime?
+  seeVisits    Boolean       @default(true)
+  seeHealth    Boolean       @default(false)
+  seeDocuments Boolean       @default(false)
+  seeSpending  Boolean       @default(false)
+  getAlerts    Boolean       @default(false)
+  invitedBy    String
+  joinedAt     DateTime?
+  createdAt    DateTime      @default(now())
+
+  @@unique([parentId, userId])
+  @@index([userId])
+}
+
+/// The family's shared to-do list.
+model FamilyTask {
+  id        String        @id @default(cuid())
+  parentId  String
+  parent    ParentProfile @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  title     String
+  dueOn     String? // YYYY-MM-DD
+  who       String? // the name of the person doing it
+  addedBy   String
+  doneAt    DateTime?
+  doneBy    String?
+  createdAt DateTime      @default(now())
+
+  @@index([parentId, doneAt])
+}
+
+/// One row for each reminder sent about unticked medicines, so none goes twice.
+model MedReminder {
+  id        String        @id @default(cuid())
+  parentId  String
+  parent    ParentProfile @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  dateKey   String
+  slot      MedSlot
+  step      String // MEMBER or FAMILY
+  createdAt DateTime      @default(now())
+
+  @@unique([parentId, dateKey, slot, step])
+}
+
+/// Money a companion spent for the member during a visit. Always in rupees, since that is what the shop charged.
+model VisitExpense {
+  id         String        @id @default(cuid())
+  bookingId  String
+  booking    Booking       @relation(fields: [bookingId], references: [id])
+  parentId   String
+  parent     ParentProfile @relation(fields: [parentId], references: [id])
+  what       String
+  amountInr  Int
+  receiptUrl String?
+  addedBy    String
+  paidBackAt DateTime?
+  paidBackBy String?
+  createdAt  DateTime      @default(now())
+
+  @@index([parentId, createdAt])
+  @@index([bookingId])
+}
+
+/// The chat between a family and their care manager.
+model CareMessage {
+  id        String        @id @default(cuid())
+  parentId  String
+  parent    ParentProfile @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  fromName  String
+  fromTeam  Boolean       @default(false)
+  text      String
+  readAt    DateTime? // when the other side opened the chat
+  createdAt DateTime      @default(now())
+
+  @@index([parentId, createdAt])
+}
+
+/// One visit offered to one companion. Only one offer per visit is open at a time.
+model JobOffer {
+  id          String           @id @default(cuid())
+  bookingId   String
+  booking     Booking          @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  companionId String
+  companion   CompanionProfile @relation(fields: [companionId], references: [id], onDelete: Cascade)
+  forTime     DateTime // the visit time that was offered. A moved visit may be offered to the same person again
+  status      String           @default("OPEN") // OPEN, ACCEPTED, DECLINED, EXPIRED or WITHDRAWN
+  expiresAt   DateTime
+  answeredAt  DateTime?
+  createdAt   DateTime         @default(now())
+
+  @@unique([bookingId, companionId, forTime])
+  @@index([companionId, status])
+  @@index([status, expiresAt])
 }
