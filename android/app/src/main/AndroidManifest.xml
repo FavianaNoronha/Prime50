@@ -57,5 +57,6 @@
         <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="upi" /></intent>
         <intent><action android:name="android.intent.action.DIAL" /></intent>
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
+        <intent><action android:name="android.speech.RecognitionService" /></intent>
     </queries>
 </manifest>

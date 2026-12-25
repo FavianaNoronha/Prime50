@@ -41,6 +41,9 @@ export function detectService(raw: string): ServiceType | null {
   return null;
 }
 
+/** Where a service happens when nobody says otherwise. */
+export const DEFAULT_PLACE: Partial<Record<ServiceType, string>> = { DIAGNOSTICS_PHARMACY: "Home", CYBER_SCAM_SHIELD: "Home", HOME_ATTENDANT: "Home", HOME_NURSING_PHYSIO: "Home" };
+
 const ALIASES: [RegExp, string][] = [
   [/manipal hospital,? goa|manipal goa/i, "Manipal Hospital Goa"],
   [/kasturba|manipal hospital,? (udupi|manipal)/i, "Kasturba Hospital, Manipal"],

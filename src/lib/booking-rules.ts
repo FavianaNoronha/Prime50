@@ -15,6 +15,14 @@ export const BACKUP_SLA_HOURS = 4;
 /** Visits that must never wait for a payment to go through. */
 export const URGENT: readonly ServiceType[] = ["OPD_ESCORT", "EMERGENCY_SUPPORT"];
 
+/** Null when a visit can be booked for this time, otherwise the reason it cannot. */
+export function visitTimeProblem(type: ServiceType, at: Date, now = new Date()) {
+  if (!Number.isFinite(at.getTime())) return "Please choose a valid date and time.";
+  if (at.getTime() < now.getTime() + HOUR / 2 && type !== "EMERGENCY_SUPPORT") return "Please choose a time at least 30 minutes from now.";
+  if (at.getTime() > now.getTime() + 180 * 24 * HOUR) return "Please choose a date within the next six months.";
+  return null;
+}
+
 export const inCurrency = (t: { INR: number; USD: number }, currency: string) => (currency === "USD" ? t.USD : t.INR);
 export const OWED: readonly PaymentStatus[] = ["UNPAID", "PAY_LATER", "PAY_LATER_INVOICE"];
 export type UserReason = "MEDICAL_EMERGENCY_WAIVER" | "COMPANION_NO_SHOW" | "PARENT_REFUSED_AT_DOOR";

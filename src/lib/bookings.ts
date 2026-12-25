@@ -6,7 +6,7 @@ import { assertParent } from "./access";
 import { benefitProblem } from "./benefits";
 import { canMove } from "./booking-state";
 import { discounted, service, servicePrice } from "./catalog";
-import { BACKUP_SLA_HOURS, GOODWILL, MAX_OVERTIME_HOURS, NO_SHOW_AFTER_MIN, OVERTIME_PAYOUT_INR, cancelOutcome, explainCancel, graceApplies, inCurrency, overtimePrice, type CancelInput, type UserReason } from "./booking-rules";
+import { BACKUP_SLA_HOURS, GOODWILL, MAX_OVERTIME_HOURS, NO_SHOW_AFTER_MIN, OVERTIME_PAYOUT_INR, cancelOutcome, explainCancel, graceApplies, inCurrency, overtimePrice, visitTimeProblem, type CancelInput, type UserReason } from "./booking-rules";
 import { dispatchBackup, findClash } from "./dispatch-engine";
 import { firstName, fmtDateTime, money } from "./format";
 import { offerNext } from "./offers";
@@ -40,10 +40,8 @@ export interface NewBooking {
 export async function createBooking(user: User, input: NewBooking) {
   const parent = await assertParent(user, input.parentId);
   const payer = await db.user.findUniqueOrThrow({ where: { id: parent.payerId } });
-  if (input.scheduledAt.getTime() < Date.now() + 30 * 60_000 && input.serviceType !== "EMERGENCY_SUPPORT")
-    throw new HttpError(400, "Please choose a time at least 30 minutes from now.");
-  if (input.scheduledAt.getTime() > Date.now() + 180 * 86400_000)
-    throw new HttpError(400, "Please choose a date within the next six months.");
+  const problem = visitTimeProblem(input.serviceType, input.scheduledAt);
+  if (problem) throw new HttpError(400, problem);
 
   let price = servicePrice(input.serviceType, payer.currency);
   const sub = await activePlan(payer.id);

@@ -7,6 +7,7 @@ import { call } from "@/lib/client";
 import { fmtDateTime, fromIst, istDate, money } from "@/lib/format";
 import { URGENT } from "@/lib/booking-rules";
 import { MethodPicker, useCheckout } from "./Checkout";
+import { takeVisit } from "./FirstVisitForm";
 import { ErrorNote } from "./bits";
 
 interface Quote { amount: number; base: number; currency: string; goodwill?: number; company?: string; percent?: number }
@@ -38,7 +39,18 @@ export function BookingWizard(p: Props) {
   const options = [p.credits >= 1 && (["credit", `Use 1 plan visit (${p.credits} left)`] as const), p.online && (["checkout", `Pay ${money(total, p.currency)} now`] as const), !p.online && (["later", `Book now. We will contact you about paying ${money(total, p.currency)}`] as const), p.online && canWait && (["later", `Book now, pay ${money(total, p.currency)} after the visit`] as const)].filter((x) => !!x);
   const atHome = !["OPD_ESCORT", "EMERGENCY_SUPPORT"].includes(type);
 
-  useEffect(() => { setQuote(null); setPayWith(p.credits >= 1 ? "credit" : p.online ? "checkout" : "later"); setPlace(atHome ? "Home" : p.preferred ?? ""); }, [type, atHome, p.preferred, p.credits, p.online]);
+  const choose = (t: ServiceType) => {
+    setType(t);
+    setQuote(null);
+    setPayWith(p.credits >= 1 ? "credit" : p.online ? "checkout" : "later");
+    setPlace(["OPD_ESCORT", "EMERGENCY_SUPPORT"].includes(t) ? p.preferred ?? "" : "Home");
+  };
+  // A visit prepared in the guide on the front page arrives here ready to check.
+  useEffect(() => {
+    const v = takeVisit();
+    if (!v) return;
+    setType(v.serviceType); setDate(v.date); setTime(v.time); setPlace(v.place); setNotes(v.notes ?? ""); setStep(3);
+  }, []);
   const shown = useRef(step);
   useEffect(() => {
     if (shown.current !== step) window.scrollTo({ top: 0 });
@@ -90,7 +102,7 @@ export function BookingWizard(p: Props) {
               <div className="card divide-y divide-line overflow-hidden">
                 {SERVICES.filter((x) => x.layer === l).map((x) => (
                   <label key={x.type} className={`flex cursor-pointer items-start gap-3 p-4 max-sm:[[data-ui-mode=senior]_&]:flex-wrap ${type === x.type ? "bg-[#dcefe9]" : "hover:bg-mist"}`}>
-                    <input type="radio" name="service" className="mt-1.5 size-4 shrink-0 accent-teal" checked={type === x.type} onChange={() => setType(x.type)} />
+                    <input type="radio" name="service" className="mt-1.5 size-4 shrink-0 accent-teal" checked={type === x.type} onChange={() => choose(x.type)} />
                     <span className="flex-1"><span className="font-semibold">{x.name}</span><span className="block text-sm text-ink-2">{x.blurb}</span></span>
                     <span className="whitespace-nowrap font-mono text-sm max-sm:[[data-ui-mode=senior]_&]:basis-full max-sm:[[data-ui-mode=senior]_&]:pl-7">{x.quote ? "Free assessment" : x.type === "EMERGENCY_SUPPORT" && p.hasPlan ? "Included" : money(p.currency === "USD" ? x.usd : x.inr, p.currency)}</span>
                   </label>

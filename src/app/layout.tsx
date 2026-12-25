@@ -8,6 +8,7 @@ import { TopBar } from "@/components/TopBar";
 import { DemoBar } from "@/components/DemoBar";
 import { ClickSound } from "@/components/ClickSound";
 import { Outbox } from "@/components/Outbox";
+import { GuideWidget } from "@/components/GuideWidget";
 import { SiteFooter } from "@/components/SiteFooter";
 import { NativeLinks } from "@/components/NativeApp";
 import { PwaRegister } from "@/components/PwaRegister";
@@ -32,6 +33,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <Outbox />
         <main id="main" className="flex-1">{children}</main>
         <SiteFooter />
+        <GuideWidget role={user?.role ?? null} />
         <NativeLinks />
         <PwaRegister />
         <ClickSound />

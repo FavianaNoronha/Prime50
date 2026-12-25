@@ -6,7 +6,7 @@ import { firstName, fmtDate, fmtDateTime, fromIst, istDate } from "../format";
 import type { MedView } from "../meds";
 import type { Card } from "./cards";
 import { parseDate, parseTime } from "./when";
-import { detectIntent, detectService, readSlots, type Slots } from "./intent";
+import { DEFAULT_PLACE, detectIntent, detectService, readSlots, type Slots } from "./intent";
 import { runTool, searchVault, type ToolCtx } from "./tools";
 
 export interface LocalState {
@@ -27,8 +27,6 @@ function whichParent(text: string, parents: ParentProfile[], selectedId: string)
   const rel = /\b(mom|mum|mummy|mother|amma|maa|mai|aai)('?s)?\b/.test(t) ? "Mother" : /\b(dad|daddy|father|papa|appa|nanna|pai|baba)('?s)?\b/.test(t) ? "Father" : null;
   return parents.find((p) => p.relation === rel) ?? parents.find((p) => p.id === selectedId) ?? parents[0];
 }
-
-const PLACE_WORD: Record<string, string> = { DIAGNOSTICS_PHARMACY: "Home", CYBER_SCAM_SHIELD: "Home", HOME_ATTENDANT: "Home", HOME_NURSING_PHYSIO: "Home" };
 
 /** The offline assistant: reads the request with rules, then uses the same tools a language model would. */
 export async function localTurn(text: string, ctx: ToolCtx, state: LocalState): Promise<TurnResult> {
@@ -145,7 +143,7 @@ export async function localTurn(text: string, ctx: ToolCtx, state: LocalState): 
     case "booking": {
       const s: Slots = { ...readSlots(text, state.slots ?? {}, regionOf(parent.city)), parentId: parent.id };
       if (!s.serviceType) return done("Of course. What is it for: a doctor visit, home tests, an errand, or something else?", { expecting: "booking", slots: s });
-      s.place ??= PLACE_WORD[s.serviceType];
+      s.place ??= DEFAULT_PLACE[s.serviceType];
       if (!s.date) return done(`Which day${s.time ? "" : " and time"} should we come?`, { expecting: "booking", slots: s });
       if (!s.time) {
         // Someone answering "10" to "what time?" means ten o'clock.

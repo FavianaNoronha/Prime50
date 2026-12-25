@@ -3,6 +3,7 @@ import { BadgeCheck, CassetteTape, Coffee, FileCheck2, Printer, RefreshCw, Steth
 import { BRAND, LAYERS, SERVICES } from "@/lib/catalog";
 import { money } from "@/lib/format";
 import { cardQr } from "@/lib/qr";
+import { GuideIntro } from "@/components/GuideWidget";
 import { MemberCard } from "@/components/MemberCard";
 import { Estimator } from "@/components/landing/Estimator";
 import { UiPreview } from "@/components/landing/UiPreview";
@@ -34,6 +35,7 @@ export default async function Page() {
               <a href="#eligible" className="btn btn-primary">Check eligibility and prices</a>
               <Link href="/register" className="btn btn-quiet">Set it up for a parent</Link>
             </div>
+            <GuideIntro />
             <p className="mt-6 text-sm text-ink-2">Now in Goa, Mangalore, Udupi and Hyderabad. Kochi is next.</p>
           </div>
           <div className="mx-auto w-full max-w-md"><MemberCard p={SAMPLE} qr={qr} /></div>

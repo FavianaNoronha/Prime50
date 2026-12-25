@@ -12,11 +12,16 @@ async function phone(page: Page) {
     const w = window as unknown as Record<string, unknown> & { calls: Call[]; Capacitor: Record<string, unknown> & { fromNative(r: object): void } };
     w.calls = [];
     const plugin = (name: string, methods: string[]) => ({ name, methods: methods.map((m) => ({ name: m, rtype: "promise" })) });
-    w.Capacitor = { PluginHeaders: [plugin("LocalNotifications", ["requestPermissions", "schedule", "cancel"]), plugin("TextToSpeech", ["speak", "stop"]), plugin("Browser", ["open"])] } as never;
+    w.Capacitor = { PluginHeaders: [plugin("LocalNotifications", ["requestPermissions", "schedule", "cancel"]), plugin("TextToSpeech", ["speak", "stop", "isLanguageSupported"]), { name: "SpeechRecognition", methods: [...["available", "requestPermissions", "start", "stop"].map((name) => ({ name, rtype: "promise" })), { name: "addListener", rtype: "callback" }, { name: "removeListener" }] }, plugin("Browser", ["open"])] } as never;
     w.androidBridge = { postMessage(text: string) {
       const c = JSON.parse(text);
       w.calls.push(c);
-      setTimeout(() => w.Capacitor.fromNative({ callbackId: c.callbackId, pluginId: c.pluginId, methodName: c.methodName, success: true, data: c.methodName === "requestPermissions" ? { display: "granted" } : {} }));
+      setTimeout(() => w.Capacitor.fromNative({ callbackId: c.callbackId, pluginId: c.pluginId, methodName: c.methodName, success: true, data: c.methodName === "requestPermissions" ? { display: "granted", speechRecognition: "granted" } : c.methodName === "available" ? { available: true } : c.methodName === "isLanguageSupported" ? { supported: true } : {} }));
+      // Someone says a sentence. Like an iPhone, the phone never reports that they have finished.
+      if (c.pluginId === "SpeechRecognition" && c.methodName === "start") {
+        const on = w.calls.find((x) => x.methodName === "addListener" && x.options.eventName === "partialResults") as unknown as { callbackId: string };
+        ["what does", "what does it cost"].forEach((t, i) => setTimeout(() => w.Capacitor.fromNative({ callbackId: on.callbackId, pluginId: "SpeechRecognition", methodName: "addListener", success: true, save: true, data: { matches: [t] } }), 100 + i * 100));
+      }
     } };
   });
   await page.addInitScript(BRIDGE);
@@ -46,4 +51,16 @@ test("the website does not show phone-only controls", async ({ page }) => {
   await as(page, "meera", "/parent#medicines");
   await expect(page.getByRole("heading", { name: /Today.s medicines/ }).first()).toBeVisible();
   await expect(page.getByText("Remind me on this phone")).toHaveCount(0);
+});
+
+test("in the phone app, a visitor asks by voice and hears the answer", async ({ page }) => {
+  await phone(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Ask a question" }).click();
+  const guide = page.getByRole("dialog", { name: /guide/ });
+  await guide.getByRole("button", { name: "Read replies aloud" }).click();
+  await guide.getByRole("button", { name: "Speak", exact: true }).click();
+  await expect(guide.getByText(/One doctor visit is ₹999/)).toBeVisible();
+  expect((await calls(page, "SpeechRecognition", "start"))[0].options).toMatchObject({ language: "en-IN", partialResults: true });
+  await expect.poll(async () => JSON.stringify((await calls(page, "TextToSpeech", "speak")).at(-1)?.options)).toContain("999");
 });

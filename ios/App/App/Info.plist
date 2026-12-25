@@ -65,5 +65,7 @@
 		<string>phonepe</string>
 		<string>paytmmp</string>
 	</array>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Prime50 turns what you say to the helper into text, so you can ask without typing.</string>
 </dict>
 </plist>

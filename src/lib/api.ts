@@ -61,6 +61,9 @@ export async function bodyWithFiles<T>(req: Request, schema: ZodType<T>) {
   return { data: schema.parse(raw), file: (name: string) => { const f = form.get(name); return f instanceof File && f.size ? f : null; } };
 }
 
+/** Tells visitors without an account apart, for limits only. The host puts the address in this header. */
+export const visitorKey = (req: Request) => req.headers.get("x-forwarded-for")?.split(",")[0].trim().slice(0, 60) || "local";
+
 // Per-process limiter. Enough for one server; move to Redis when running several.
 const hits = new Map<string, number[]>();
 export function rateLimit(bucket: string, max: number, windowMs: number) {
