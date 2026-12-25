@@ -16,6 +16,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ j
       <h1 className="display text-4xl">Join the club</h1>
       <p className="mb-6 mt-2 text-muted">Set up your account, then add the member. Already joined? <Link className="link" href={next ? `/login?join=${join}` : "/login"}>Sign in</Link></p>
       <div className="card p-5"><AuthForm kind="register" next={next} /></div>
+      <p className="mt-4 text-sm text-muted">By creating an account you agree to our <Link className="link" href="/terms">terms</Link>. Our <Link className="link" href="/privacy">privacy page</Link> says what we keep and why.</p>
     </div>
   );
 }

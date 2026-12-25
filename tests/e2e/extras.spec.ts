@@ -14,13 +14,15 @@ test("a tap made without signal is kept and sent later", async ({ page, context 
 });
 
 const PAGES: Record<string, string[]> = {
+  VISITOR: ["/", "/contact", "/careers", "/privacy", "/terms", "/delete-account", "/login", "/register", "/forgot"],
   rohan: ["/dashboard", "/dashboard/book", "/dashboard/health", "/dashboard/yaadein", "/dashboard/gazette", "/dashboard/documents", "/dashboard/whatsapp", "/dashboard/community", "/dashboard/plan", "/dashboard/visits", "/dashboard/family", "/dashboard/care", "/dashboard/spending", "/dashboard/benefits", "/dashboard/doctor"],
   neha: ["SHARED"],
+  ananya: ["/account"],
   clara: ["/dashboard", "VISIT"],
   meera: ["/parent", "/parent#yaadein", "/parent#medicines", "/parent#scam", "/dashboard/health", "/dashboard/yaadein", "/dashboard/documents", "/dashboard/whatsapp", "/dashboard/family", "/dashboard/care", "/dashboard/benefits", "/dashboard/doctor"],
   savio: ["/companion", "COMPANION_VISIT", "/companion/profile", "/companion/earnings"],
   nithin: ["/companion", "/companion/earnings"],
-  admin: ["/admin", "/admin/dispatch", "/admin/alerts", "/admin/quality", "/admin/clubs", "/admin/companions", "/admin/care", "ADMIN_CARE"],
+  admin: ["/admin", "/admin/dispatch", "/admin/alerts", "/admin/quality", "/admin/clubs", "/admin/companions", "/admin/care", "ADMIN_CARE", "/admin/messages", "/account"],
 };
 for (const [who, list] of Object.entries(PAGES))
   test(`every ${who} screen fits a phone and a laptop in both styles`, async ({ page }) => {
@@ -29,7 +31,7 @@ for (const [who, list] of Object.entries(PAGES))
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("console", (m) => { if (m.type() === "error") errors.push(`${page.url()} ${m.text()}`); });
     await noTiles(page);
-    await as(page, who);
+    if (who !== "VISITOR") await as(page, who);
     // The visit happening now has its own address, so it is looked up.
     for (const [name, home, link] of [["VISIT", "/dashboard/visits", "a[href^='/dashboard/visits/']"], ["COMPANION_VISIT", "/companion", "a[href^='/companion/visit/']"]]) if (list.includes(name)) {
       await page.goto(home);

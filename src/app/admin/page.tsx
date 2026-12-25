@@ -17,7 +17,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
   await requirePage("ADMIN");
   const region = readRegion((await searchParams).region);
   const inCity = { city: { in: regionCities(region) } };
-  const [members, subs, today, pending, sos, scams, inquiries, chai, quality, care] = await Promise.all([
+  const [members, subs, today, pending, sos, scams, inquiries, chai, quality, care, messages] = await Promise.all([
     db.parentProfile.findMany({ where: inCity, include: { payer: { select: { payerSegment: true, corporateAccountId: true } } } }),
     db.subscription.findMany({ where: { status: "ACTIVE", renewsAt: { gt: new Date() }, planTier: { not: "RECOVERY_30" }, payer: { paidParents: { some: inCity } } } }),
     db.booking.count({ where: { parent: inCity, status: { in: ["ASSIGNED", "EN_ROUTE", "IN_PROGRESS"] }, scheduledAt: { gte: istDayStart(), lt: istDayStart(1) } } }),
@@ -28,6 +28,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
     missedChai(regionCities(region)),
     db.visitReview.count({ where: { parent: inCity, requiresOpsFollowUp: true, opsResolvedAt: null } }),
     db.careMessage.count({ where: { parent: inCity, fromTeam: false, readAt: null } }),
+    db.enquiry.count({ where: { answeredAt: null } }),
   ]);
   const mrr = (c: string) => subs.filter((s) => s.currency === c).reduce((n, s) => n + s.amount, 0);
   const seg = (Object.keys(SEGMENTS) as PayerSegment[]).map((k) => ({ k, n: members.filter((m) => (m.payer.corporateAccountId ? "CORPORATE_B2B" : m.payer.payerSegment) === k).length }));
@@ -38,6 +39,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
     ["Missed chai check-ins", String(chai.length), "/admin/alerts#chai"],
     ["Reviews to follow up", String(quality), "/admin/quality"],
     ["Care messages to answer", String(care), "/admin/care"],
+    ["Website messages to answer", String(messages), "/admin/messages"],
     ["Waiting for a companion", String(pending), "/admin/dispatch"],
     ["Active visits today", String(today), "/admin/dispatch"],
     ["Members", String(members.length), "/admin"],

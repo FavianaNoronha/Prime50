@@ -16,6 +16,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ j
       <h1 className="display text-4xl">Welcome back</h1>
       <p className="mb-6 mt-2 text-muted">New here? <Link className="link" href={next ? `/register?join=${join}` : "/register"}>Create an account</Link></p>
       <div className="card p-5"><AuthForm kind="login" next={next} /></div>
+      <p className="mt-4"><Link className="link" href="/forgot">Forgot your password?</Link></p>
     </div>
   );
 }

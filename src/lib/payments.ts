@@ -2,14 +2,17 @@ import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { Payment, PaymentMethod } from "@prisma/client";
 import { HttpError } from "./api";
-import { BRAND } from "./catalog";
+import { BRAND, DEMO_MODE } from "./catalog";
 
 // INR goes through Razorpay, everything else through Stripe.
-// With no keys set, checkout runs as a sandbox: no provider is contacted and no money moves.
+// With no keys set, the demo runs a sandbox: no provider is contacted and no money moves. A live site refuses instead.
 // The live paths follow each provider's REST API but have not been run against real keys yet.
 export const providerFor = (currency: string) => (currency === "INR" ? "RAZORPAY" : "STRIPE");
 export const isLive = (provider: string) =>
   provider === "RAZORPAY" ? !!(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET) : !!process.env.STRIPE_SECRET_KEY;
+
+/** Whether someone can pay online right now. */
+export const canPayOnline = (currency: string) => DEMO_MODE || isLive(providerFor(currency));
 
 /** Razorpay's word for how someone paid, in ours. */
 export const methodFrom = (m?: string | null): PaymentMethod | undefined => ({ upi: "UPI", card: "CARD", netbanking: "NETBANKING", wallet: "WALLET" } as Record<string, PaymentMethod>)[m ?? ""];
@@ -58,7 +61,7 @@ export async function startCheckout(p: Payment, label: string): Promise<{ start:
 
 /** True only when the provider itself confirms the money arrived. The browser's word is never enough. */
 export async function verifyPayment(p: Payment, proof: { razorpayPaymentId?: string; razorpaySignature?: string }) {
-  if (p.isSandbox) return !isLive(p.provider);
+  if (p.isSandbox) return DEMO_MODE && !isLive(p.provider);
   if (!p.providerRef) return false;
   if (p.provider === "RAZORPAY") {
     if (!proof.razorpayPaymentId || !proof.razorpaySignature) return false;

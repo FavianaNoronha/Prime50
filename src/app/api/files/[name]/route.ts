@@ -2,7 +2,7 @@ import { HttpError, requireUser, route } from "@/lib/api";
 import { parentScope } from "@/lib/access";
 import type { Can } from "@/lib/circle-rules";
 import { db } from "@/lib/db";
-import { linkIsGood } from "@/lib/signed-link";
+import { linkIsGood, signedFileUrl } from "@/lib/signed-link";
 import { readUpload } from "@/lib/storage";
 
 /** Serves a health document only to the family it belongs to, a companion on that visit, ops, or someone holding a fresh signed link. */
@@ -25,8 +25,11 @@ export const GET = route(async (req, { name }) => {
     (await db.memoryPostcard.findFirst({ where: { OR: [{ audioUrl: url }, { photoUrl: url }], parent: scope } })) ??
     (await db.voiceReply.findFirst({ where: { audioUrl: url, postcard: { parent: scope } } })) ??
     (await db.visitReview.findFirst({ where: { voiceNoteUrl: url, parent: scope } }));
+  const cv = !allowed && user.role === "ADMIN" && (await db.enquiry.findFirst({ where: { cvUrl: url } }));
   const shared = !allowed && user.role === "PAYER" && (await sharedFile(user.id, url));
-  if (!allowed && !shared) throw new HttpError(404, "File not found.");
+  if (!allowed && !shared && !cv) throw new HttpError(404, "File not found.");
+  // The phone app opens papers in the phone's own viewer, which is not signed in, so it asks for a short-lived link.
+  if (q.has("link")) return { url: signedFileUrl(url) };
   return send(req, url);
 });
 

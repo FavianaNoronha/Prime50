@@ -7,6 +7,7 @@ import { activePlan } from "@/lib/bookings";
 import { REGIONS, regionOf } from "@/lib/catalog";
 import { db } from "@/lib/db";
 import { firstName } from "@/lib/format";
+import { canPayOnline } from "@/lib/payments";
 import { withParent } from "@/lib/member";
 
 export const metadata: Metadata = { title: "Book a visit" };
@@ -18,7 +19,7 @@ export default async function Page() {
     <div className="mx-auto max-w-6xl px-4 py-8 pb-28">
       <EasyBar user={user} parent={parent} />
       <PageHead title="Book a visit" sub={`For ${parent.fullName}`}><ParentSwitcher parents={parents.map((p) => ({ id: p.id, name: firstName(p.fullName) }))} current={parent.id} /></PageHead>
-      <BookingWizard key={parent.id} parentId={parent.id} parentName={firstName(parent.fullName)} hospitals={REGIONS[regionOf(parent.city)].hospitals} preferred={parent.preferredHospital} currency={payer.currency} credits={sub?.creditsRemaining ?? 0} hasPlan={!!sub} goodwill={payer.goodwillCredit} />
+      <BookingWizard key={parent.id} parentId={parent.id} parentName={firstName(parent.fullName)} hospitals={REGIONS[regionOf(parent.city)].hospitals} preferred={parent.preferredHospital} currency={payer.currency} credits={sub?.creditsRemaining ?? 0} hasPlan={!!sub} online={canPayOnline(payer.currency)} goodwill={payer.goodwillCredit} />
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { SignJWT, jwtVerify } from "jose";
 import type { Role, User } from "@prisma/client";
+import { createHash } from "node:crypto";
 import { db } from "./db";
 
 const COOKIE = "p50_session";
@@ -15,8 +16,11 @@ function key() {
   return new TextEncoder().encode(secret);
 }
 
-export async function startSession(user: Pick<User, "id" | "uiMode">) {
-  const token = await new SignJWT({})
+/** Changes with the password, so a new password signs out every other phone and computer. */
+const stamp = (passwordHash: string) => createHash("sha256").update(passwordHash).digest("base64url").slice(0, 16);
+
+export async function startSession(user: Pick<User, "id" | "uiMode" | "passwordHash">) {
+  const token = await new SignJWT({ v: stamp(user.passwordHash) })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(user.id)
     .setIssuedAt()
@@ -41,7 +45,8 @@ export const getUser = cache(async () => {
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, key(), { algorithms: ["HS256"] });
-    return payload.sub ? await db.user.findUnique({ where: { id: payload.sub } }) : null;
+    const user = payload.sub ? await db.user.findUnique({ where: { id: payload.sub } }) : null;
+    return user && payload.v === stamp(user.passwordHash) ? user : null;
   } catch {
     return null;
   }

@@ -1,7 +1,11 @@
 import "server-only";
 import type { ParentProfile, User } from "@prisma/client";
 import { db } from "./db";
-import { notifyCircle, notifyFamily, notifyOther } from "./notifications";
+import { notifyCircle, notifyFamily, notifyOps, notifyOther } from "./notifications";
+import { whatsappLive } from "./whatsapp";
+
+/** Whether an alert reaches the desk's phone, and not only its screen. */
+export const deskIsReached = () => whatsappLive() && !!process.env.OPS_WHATSAPP;
 
 export async function raiseSos(user: User, parent: ParentProfile, reason?: string) {
   // A second press while one alert is open must not create a second incident.
@@ -12,7 +16,7 @@ export async function raiseSos(user: User, parent: ParentProfile, reason?: strin
   await notifyFamily(parent, text);
   // Relatives may not have been given health details, so theirs has none.
   await notifyCircle(parent, `EMERGENCY: ${parent.fullName} pressed SOS. Our emergency desk and the family have been told. Please call the family now.`);
-  await notifyOther("Prime50 Ops Desk", text, { parentId: parent.id });
+  await notifyOps(text, { parentId: parent.id });
   if (parent.emergencyContactPhone) await notifyOther(parent.emergencyContactPhone, text, { parentId: parent.id });
   const next = await db.booking.findFirst({
     where: { parentId: parent.id, status: { in: ["ASSIGNED", "EN_ROUTE", "IN_PROGRESS"] } },

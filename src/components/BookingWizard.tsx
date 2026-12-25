@@ -10,7 +10,7 @@ import { MethodPicker, useCheckout } from "./Checkout";
 import { ErrorNote } from "./bits";
 
 interface Quote { amount: number; base: number; currency: string; goodwill?: number; company?: string; percent?: number }
-interface Props { parentId: string; parentName: string; hospitals: string[]; preferred: string | null; currency: string; credits: number; hasPlan: boolean; goodwill: number }
+interface Props { parentId: string; parentName: string; hospitals: string[]; preferred: string | null; currency: string; credits: number; online: boolean; hasPlan: boolean; goodwill: number }
 
 export function BookingWizard(p: Props) {
   const router = useRouter();
@@ -22,7 +22,7 @@ export function BookingWizard(p: Props) {
   const [notes, setNotes] = useState("");
   const [code, setCode] = useState("");
   const [quote, setQuote] = useState<Quote | null>(null);
-  const [payWith, setPayWith] = useState<"credit" | "checkout" | "later">(p.credits >= 1 ? "credit" : "checkout");
+  const [payWith, setPayWith] = useState<"credit" | "checkout" | "later">(p.credits >= 1 ? "credit" : p.online ? "checkout" : "later");
   const [method, setMethod] = useState<PaymentMethod>("UPI");
   const [created, setCreated] = useState("");
   const [error, setError] = useState("");
@@ -35,10 +35,10 @@ export function BookingWizard(p: Props) {
   const total = quote?.amount ?? base - goodwill;
   // A plan member's urgent visit can always be booked now and paid for afterwards.
   const canWait = p.hasPlan && URGENT.includes(type);
-  const options = [p.credits >= 1 && (["credit", `Use 1 plan visit (${p.credits} left)`] as const), ["checkout", `Pay ${money(total, p.currency)} now`] as const, canWait && (["later", `Book now, pay ${money(total, p.currency)} after the visit`] as const)].filter((x) => !!x);
+  const options = [p.credits >= 1 && (["credit", `Use 1 plan visit (${p.credits} left)`] as const), p.online && (["checkout", `Pay ${money(total, p.currency)} now`] as const), !p.online && (["later", `Book now. We will contact you about paying ${money(total, p.currency)}`] as const), p.online && canWait && (["later", `Book now, pay ${money(total, p.currency)} after the visit`] as const)].filter((x) => !!x);
   const atHome = !["OPD_ESCORT", "EMERGENCY_SUPPORT"].includes(type);
 
-  useEffect(() => { setQuote(null); setPayWith(p.credits >= 1 ? "credit" : "checkout"); setPlace(atHome ? "Home" : p.preferred ?? ""); }, [type, atHome, p.preferred, p.credits]);
+  useEffect(() => { setQuote(null); setPayWith(p.credits >= 1 ? "credit" : p.online ? "checkout" : "later"); setPlace(atHome ? "Home" : p.preferred ?? ""); }, [type, atHome, p.preferred, p.credits, p.online]);
   const shown = useRef(step);
   useEffect(() => {
     if (shown.current !== step) window.scrollTo({ top: 0 });
@@ -124,7 +124,7 @@ export function BookingWizard(p: Props) {
           {s.quote && <p className="rounded-lg bg-sage p-3 text-sm">The assessment is free. Ongoing care is quoted after it: {s.quote}.</p>}
           {total > 0 && (
             <>
-              {options.length > 1 && (
+              {(options.length > 1 || !p.online) && (
                 <fieldset className="space-y-2">
                   <legend className="label">How would you like to pay?</legend>
                   {options.map(([k, l]) => <label key={k} className="flex min-h-[var(--tap)] items-center gap-2"><input type="radio" className="size-4 accent-teal" checked={payWith === k} disabled={!!created} onChange={() => setPayWith(k)} /> {l}</label>)}

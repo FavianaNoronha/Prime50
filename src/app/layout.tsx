@@ -8,6 +8,7 @@ import { TopBar } from "@/components/TopBar";
 import { DemoBar } from "@/components/DemoBar";
 import { ClickSound } from "@/components/ClickSound";
 import { Outbox } from "@/components/Outbox";
+import { SiteFooter } from "@/components/SiteFooter";
 import { PwaRegister } from "@/components/PwaRegister";
 
 export const metadata: Metadata = {
@@ -29,6 +30,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <TopBar user={user && { name: user.name, role: user.role }} initialMode={mode} />
         <Outbox />
         <main id="main" className="flex-1">{children}</main>
+        <SiteFooter />
         <PwaRegister />
         <ClickSound />
       </body>

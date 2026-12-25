@@ -6,7 +6,7 @@ import { amountDue, baseDue } from "@/lib/booking-rules";
 import { activePlan, checkBenefitCode } from "@/lib/bookings";
 import { discounted, plan, planPrice, service, servicePrice } from "@/lib/catalog";
 import { db } from "@/lib/db";
-import { isLive, providerFor, startCheckout } from "@/lib/payments";
+import { canPayOnline, isLive, providerFor, startCheckout } from "@/lib/payments";
 
 // The price always comes from the server. The browser only says what is being bought.
 const schema = z.discriminatedUnion("kind", [
@@ -49,6 +49,7 @@ export const POST = route(async (req) => {
     amount = planPrice(d.planTier, currency);
     label = plan(d.planTier)!.name;
   }
+  if (!canPayOnline(currency)) throw new HttpError(503, "Online payment is not switched on yet. Please contact us, and we will help you pay.");
   const provider = providerFor(currency);
   const payment = await db.payment.create({ data: { payerId, bookingId, planTier, method: provider === "RAZORPAY" ? d.method : undefined, provider, amount, currency, isSandbox: !isLive(provider) } });
   const { start, ref } = await startCheckout(payment, label);

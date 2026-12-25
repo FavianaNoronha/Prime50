@@ -1,5 +1,5 @@
-// Runs on SQLite for local use. For PostgreSQL / Supabase, change provider to "postgresql"
-// and set DATABASE_URL. No model below uses a SQLite-only feature.
+// Runs on SQLite for local use. The live site uses PostgreSQL: scripts/live-schema.mjs makes that version from this file.
+// No model below uses a SQLite-only feature.
 generator client {
   provider = "prisma-client-js"
 }
@@ -558,6 +558,25 @@ model NotificationLog {
   createdAt  DateTime @default(now())
 
   @@index([userId, createdAt])
+}
+
+/// A message from the Contact page, or an application from the Careers page.
+model Enquiry {
+  id         String    @id @default(cuid())
+  kind       String // CONTACT or CAREER
+  topic      String // what it is about, or the role applied for
+  name       String
+  email      String
+  phone      String?
+  city       String?
+  languages  String?
+  message    String
+  cvUrl      String?
+  answeredAt DateTime?
+  answeredBy String?
+  createdAt  DateTime  @default(now())
+
+  @@index([answeredAt, createdAt])
 }
 
 model PartnerInquiry {

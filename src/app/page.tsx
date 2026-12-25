@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { BadgeCheck, CassetteTape, Coffee, FileCheck2, Printer, RefreshCw, Stethoscope } from "lucide-react";
-import { BRAND, DEMO_MODE, LAYERS, SERVICES } from "@/lib/catalog";
+import { BRAND, LAYERS, SERVICES } from "@/lib/catalog";
 import { money } from "@/lib/format";
 import { cardQr } from "@/lib/qr";
 import { MemberCard } from "@/components/MemberCard";
@@ -117,17 +117,10 @@ export default async function Page() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-4 pb-16">
+      <section id="partners" className="mx-auto max-w-6xl scroll-mt-28 px-4 pb-16">
         <h2 className="display mb-6 text-4xl sm:text-5xl">For employers and hospitals</h2>
         <PartnerInquiry />
       </section>
-
-      <footer className="border-t border-line bg-white">
-        <div className="mx-auto max-w-6xl space-y-2 px-4 py-8 text-sm text-muted">
-          <p>{BRAND} is a concierge service, not a hospital or an ambulance. In a medical emergency call <a className="link" href="tel:112">112</a>. For cyber fraud call <a className="link" href="tel:1930">1930</a>.</p>
-          {DEMO_MODE && <p>This is a demonstration. Families, companions and records are invented.</p>}
-        </div>
-      </footer>
     </>
   );
 }
