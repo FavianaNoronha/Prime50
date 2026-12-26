@@ -6,7 +6,8 @@ playwright-report
 tests/.tmp
 out
 .env
-.env.local
+.env.*
+!.env.example
 *.db
 *.db-journal
 storage

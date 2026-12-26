@@ -7,6 +7,7 @@ need((e.FILE_KEY ?? "").length >= 32, "FILE_KEY is missing or shorter than 32 le
 need(e.FILE_KEY !== e.JWT_SECRET, "FILE_KEY and JWT_SECRET must be different.");
 need(/^https:\/\/[^/]+$/.test(e.APP_URL ?? ""), "APP_URL must be the site's own https address, with nothing after the name.");
 need(/^postgres(ql)?:/.test(e.DATABASE_URL ?? ""), "DATABASE_URL must be a PostgreSQL address.");
+need(!/supabase\.com/.test(e.DATABASE_URL ?? "") || /sslmode=(require|verify)/.test(e.DATABASE_URL), "DATABASE_URL must end with ?sslmode=require, so that nothing travels unencrypted.");
 need(e.STORAGE_DIR, "STORAGE_DIR must point at a permanent disk, or uploaded documents are lost at the next update.");
 if (e.TIMERS === "off") need(e.CRON_SECRET, "TIMERS is off, so CRON_SECRET is needed for the scheduler.");
 

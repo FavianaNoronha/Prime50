@@ -13,6 +13,10 @@ if (!existsSync(".env")) {
   writeFileSync(".env", `${env.trimEnd()}\n\n# Encrypts stored documents. Never change or lose it, or the files cannot be opened.\nFILE_KEY="${old || secret()}"\n`);
 }
 
+// The online database uses a different client. If that window was closed suddenly, the local one is put back here.
+const client = "node_modules/.prisma/client/schema.prisma";
+if (existsSync(client) && readFileSync(client, "utf8").includes('provider = "postgresql"')) execSync("npx prisma generate", { stdio: "ignore" });
+
 const url = process.env.DATABASE_URL ?? /^DATABASE_URL="?([^"\n]*)"?/m.exec(readFileSync(".env", "utf8"))?.[1] ?? "";
 if (url.startsWith("file:")) {
   const raw = url.slice(5), file = raw.startsWith("/") ? raw : `prisma/${raw.replace(/^\.\//, "")}`;

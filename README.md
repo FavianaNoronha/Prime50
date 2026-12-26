@@ -133,6 +133,21 @@ After a change to `prisma/schema.prisma`, run `npm run live:migration -- short_n
 
 Before the first real family: get legal advice on the privacy and terms pages and on health data under India's DPDP Act, and medical advice on the Voice Wellness wording.
 
+### A free online database
+
+The app is React and Next.js on both sides, and its live database is PostgreSQL. Supabase gives a free one in Mumbai, and nothing has to be rewritten.
+
+1. Create a Supabase account and a project. Choose the region **South Asia (Mumbai)**. In the project's API settings turn the **Data API** off, because this app does not use it.
+2. Run `npm run online:setup`. The first time it makes `.env.online`. Press Connect in Supabase, choose **Session pooler**, and copy the address and your database password into that file. It stays on your computer.
+3. Run `npm run online:setup -- --demo` to make the tables and add the demo families. Leave out `--demo` for an empty database.
+4. Close the app if it is open, then run `npm run online:dev`.
+
+Uploaded documents are still saved on the computer that runs the app, not in the database. Your local database stays as it is, and `npm run dev` goes back to it.
+
+The free plan holds 500 MB, has **no backups**, and pauses after a week without use. That is fine for trying things out. Use a paid plan with backups before real families join. Never put the demo families in the live site's database: the live site refuses to start if it finds them.
+
+To use Supabase for the live site, set `DATABASE_URL` in Render to its Session pooler address with `?sslmode=require` at the end, and remove the `databases` part of `render.yaml`.
+
 ### Contact details
 
 `NEXT_PUBLIC_CONTACT_EMAIL`, `NEXT_PUBLIC_CAREERS_EMAIL`, `NEXT_PUBLIC_CONTACT_PHONE`, `NEXT_PUBLIC_CONTACT_ADDRESS` and `NEXT_PUBLIC_COMPANY_NAME` fill the Contact, Careers, Privacy and Terms pages. Until they are set, the pages say so and point to the form. Build again after changing them. Messages and applications are under Messages for an admin.

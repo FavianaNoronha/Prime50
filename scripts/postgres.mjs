@@ -35,6 +35,10 @@ async function live(dir) {
       return { status: r.status, text: await r.text(), set };
     };
     const is = (what, ok) => { console.log(`${ok ? "ok  " : "FAIL"} ${what}`); if (!ok) process.exitCode = 1; };
+    const sql = pg.getPgClient("live"); await sql.connect();
+    const { rows } = await sql.query("SELECT count(*)::int AS n, count(*) FILTER (WHERE NOT relrowsecurity)::int AS open FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r'");
+    await sql.end();
+    is("every table is closed to outside readers", rows[0].n > 30 && rows[0].open === 0);
     const home = await go("/");
     is("no demo bar or demo notes", !/Demo: view as|demonstration/.test(home.text));
     is("no signing in as someone else", (await go("/api/auth/demo-switch", "POST", { email: "admin@demo.prime50.in" })).status === 404);
