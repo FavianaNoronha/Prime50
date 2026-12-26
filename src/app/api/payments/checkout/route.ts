@@ -6,7 +6,9 @@ import { amountDue, baseDue } from "@/lib/booking-rules";
 import { activePlan, checkBenefitCode } from "@/lib/bookings";
 import { discounted, plan, planPrice, service, servicePrice } from "@/lib/catalog";
 import { db } from "@/lib/db";
+import { fmtDate } from "@/lib/format";
 import { canPayOnline, isLive, providerFor, startCheckout } from "@/lib/payments";
+import { RENEW_DAYS } from "@/lib/plan-reminders";
 
 // The price always comes from the server. The browser only says what is being bought.
 const schema = z.discriminatedUnion("kind", [
@@ -43,6 +45,8 @@ export const POST = route(async (req) => {
     label = b.status === "CANCELLED" ? "Cancellation charge" : baseDue(b) ? service(b.serviceType).name : "Extra time";
   } else {
     if (user.role !== "PAYER") throw new HttpError(403, "The person who pays needs to choose the plan.");
+    const now = await activePlan(user.id);
+    if (now?.planTier === d.planTier && now.renewsAt.getTime() - Date.now() > RENEW_DAYS * 86400_000) throw new HttpError(400, `You already have this plan until ${fmtDate(now.renewsAt)}. You can renew it in the last ${RENEW_DAYS} days.`);
     currency = user.currency;
     payerId = user.id;
     planTier = d.planTier;

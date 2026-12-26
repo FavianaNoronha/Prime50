@@ -8,7 +8,8 @@ export const PATCH = route(async (req, { id }) => {
   const { note } = await body(req, z.object({ note: z.string().trim().min(3, "write how it ended").max(500) }));
   const a = await db.sosAlert.findUnique({ where: { id }, include: { parent: true } });
   if (!a) throw new HttpError(404, "Alert not found.");
-  await db.sosAlert.update({ where: { id }, data: { status: "RESOLVED", resolvedAt: new Date(), notes: [a.notes, `Outcome: ${note}`].filter(Boolean).join(". ") } });
+  const done = await db.sosAlert.updateMany({ where: { id, status: "OPEN" }, data: { status: "RESOLVED", resolvedAt: new Date(), notes: [a.notes, `Outcome: ${note}`].filter(Boolean).join(". ") } });
+  if (!done.count) throw new HttpError(409, "This alert is already closed.");
   await notifyFamily(a.parent, `SOS closed for ${a.parent.fullName}. ${note}`);
   return { ok: true };
 });

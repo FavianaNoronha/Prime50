@@ -15,9 +15,9 @@ const schema = z.object({
 });
 
 export const GET = route(async (req) => {
-  const parentId = new URL(req.url).searchParams.get("parentId");
+  const user = await requireUser("PAYER", "PARENT", "ADMIN"), parentId = new URL(req.url).searchParams.get("parentId");
   if (!parentId) throw new HttpError(400, "Which member?");
-  await assertParent(await requireUser("PAYER", "PARENT", "ADMIN"), parentId);
+  await assertParent(user, parentId);
   return { medications: (await db.medication.findMany({ where: { parentId, isActive: true }, orderBy: { name: "asc" } })).map(toMedView) };
 });
 

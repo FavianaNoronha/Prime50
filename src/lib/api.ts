@@ -2,7 +2,7 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { ZodError, type ZodType } from "zod";
 import type { Role } from "@prisma/client";
-import { getUser } from "./auth";
+import { getUser, keepSession } from "./auth";
 
 export class HttpError extends Error {
   constructor(public status: number, message: string) {
@@ -35,6 +35,7 @@ export async function requireUser(...roles: Role[]) {
   const user = await getUser();
   if (!user) throw new HttpError(401, "Please sign in first.");
   if (roles.length && !roles.includes(user.role)) throw new HttpError(403, "Your account cannot do this.");
+  await keepSession(user);
   return user;
 }
 

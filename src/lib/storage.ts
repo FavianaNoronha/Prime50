@@ -5,12 +5,36 @@ import path from "node:path";
 import { HttpError } from "./api";
 
 // Health documents stay outside /public and are only served by /api/files after an access check.
-// This uses the local disk. On a host without a permanent disk, swap these for S3 or Supabase Storage.
+// They are kept on the local disk, or in a private Supabase Storage bucket when SUPABASE_SECRET_KEY is set. Supabase only ever holds the encrypted bytes.
 const DIR = process.env.STORAGE_DIR ?? path.join(process.cwd(), "storage");
 const TYPES: Record<string, string> = {
   "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf",
   "audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "m4a", "audio/mpeg": "mp3", "audio/wav": "wav",
 };
+const online = () => !!(process.env.SUPABASE_URL && process.env.SUPABASE_SECRET_KEY);
+async function bucket(method: string, name: string, body?: Buffer) {
+  const k = process.env.SUPABASE_SECRET_KEY!, at = `${process.env.SUPABASE_URL!.replace(/\/$/, "")}/storage/v1/object/${process.env.SUPABASE_BUCKET || "prime50-files"}/${name}`;
+  try {
+    return await fetch(at, {
+      method, body: body && new Uint8Array(body), signal: AbortSignal.timeout(20_000), cache: "no-store",
+      // Older keys are JWTs and are also expected here. The new sb_secret_ keys go in apikey alone.
+      headers: { apikey: k, ...(k.startsWith("eyJ") && { Authorization: `Bearer ${k}` }), ...(body && { "Content-Type": "application/octet-stream" }) },
+    });
+  } catch { throw new HttpError(502, "Our file store did not answer. Please try again."); }
+}
+async function put(name: string, data: Buffer) {
+  if (!online()) { await mkdir(DIR, { recursive: true }); return writeFile(path.join(DIR, name), data, { mode: 0o600 }); }
+  const r = await bucket("POST", name, data);
+  if (!r.ok) { console.error("File store:", r.status); throw new HttpError(502, "The file could not be saved. Please try again."); }
+}
+async function get(name: string) {
+  if (!online()) return readFile(path.join(DIR, name)).catch(() => null);
+  const r = await bucket("GET", name);
+  if (r.ok) return Buffer.from(await r.arrayBuffer());
+  if (r.status === 400 || r.status === 404) return null; // Supabase answers 400 for a missing file
+  console.error("File store:", r.status);
+  throw new HttpError(502, "Our file store did not answer. Please try again.");
+}
 const MAX = 8 * 1024 * 1024;
 
 function sniff(b: Buffer) {
@@ -54,9 +78,8 @@ export async function saveUpload(file: File, kind: keyof typeof KINDS = "documen
   const buf = Buffer.from(await file.arrayBuffer());
   const type = sniff(buf);
   if (!type || !KINDS[kind].ok(type)) throw new HttpError(400, KINDS[kind].ask);
-  await mkdir(DIR, { recursive: true });
   const name = `${randomUUID()}.${TYPES[type]}`;
-  await writeFile(path.join(DIR, name), seal(buf), { mode: 0o600 });
+  await put(name, seal(buf));
   return `/api/files/${name}`;
 }
 
@@ -64,8 +87,15 @@ export async function readUpload(url: string) {
   const name = path.basename(url);
   const type = Object.entries(TYPES).find(([, ext]) => name.endsWith(`.${ext}`))?.[0];
   if (!/^[0-9a-f-]{36}\.\w+$/.test(name) || !type) throw new HttpError(404, "File not found.");
-  const raw = await readFile(path.join(DIR, name)).catch(() => { throw new HttpError(404, "File not found."); });
+  const raw = await get(name);
+  if (!raw) throw new HttpError(404, "File not found.");
   return { data: unseal(raw), type };
 }
 
-export const removeUpload = (url: string) => rm(path.join(DIR, path.basename(url)), { force: true });
+export async function removeUpload(url: string) {
+  const name = path.basename(url);
+  if (!online()) return rm(path.join(DIR, name), { force: true });
+  const r = await bucket("DELETE", name);
+  // Health papers must not be left behind without anyone knowing.
+  if (!r.ok && r.status !== 400 && r.status !== 404) { console.error("File store could not delete", name, r.status); throw new HttpError(502, "The file could not be deleted. Please try again."); }
+}

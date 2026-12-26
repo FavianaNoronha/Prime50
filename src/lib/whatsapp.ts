@@ -26,17 +26,19 @@ export function messagePayload(to: string, body: string, windowOpen: boolean) {
 }
 
 /** Sends one logged message, and writes down what WhatsApp said. Never throws: a message must not undo a booking. */
-export async function deliver(logId: string, to: string, body: string, lastInboundAt: Date | null) {
+export async function deliver(logId: string, to: string, body: string, lastInboundAt: Date | null, patience = 10_000) {
   try {
     const open = !!lastInboundAt && Date.now() - lastInboundAt.getTime() < 24 * 3600_000 - 60_000;
     const res = await fetch(`${GRAPH()}/${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`, {
-      method: "POST", headers: { ...auth(), "Content-Type": "application/json" }, body: JSON.stringify(messagePayload(to, body, open)), signal: AbortSignal.timeout(10_000),
+      method: "POST", headers: { ...auth(), "Content-Type": "application/json" }, body: JSON.stringify(messagePayload(to, body, open)), signal: AbortSignal.timeout(patience),
     });
     const json = (await res.json().catch(() => ({}))) as { messages?: { id: string }[]; error?: { message?: string } };
     const id = json.messages?.[0]?.id;
     await db.notificationLog.update({ where: { id: logId }, data: res.ok && id ? { status: "SENT", providerId: id } : { status: "FAILED", error: (json.error?.message ?? `HTTP ${res.status}`).slice(0, 300) } });
+    return res.ok && !!id;
   } catch (e) {
     await db.notificationLog.update({ where: { id: logId }, data: { status: "FAILED", error: (e as Error).message.slice(0, 300) } }).catch(() => {});
+    return false;
   }
 }
 

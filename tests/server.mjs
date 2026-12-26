@@ -11,7 +11,7 @@ const env = {
   ...process.env, NODE_ENV: "production", NEXT_DIST_DIR: ".next-test", DATABASE_URL: process.env.TEST_DATABASE_URL ?? `file:${path.join(tmp, "test.db")}`, STORAGE_DIR: path.join(tmp, "storage"),
   JWT_SECRET: "test-only-secret-test-only-secret-1234", NEXT_PUBLIC_DEMO_MODE: "true", APP_URL: `http://localhost:${port}`, WEATHER: "off", NEXT_TELEMETRY_DISABLED: "1",
   ANTHROPIC_API_KEY: "", OPENAI_API_KEY: "", RAZORPAY_KEY_ID: "", RAZORPAY_KEY_SECRET: "", STRIPE_SECRET_KEY: "", NEXT_PUBLIC_GOOGLE_MAPS_KEY: "",
-  TIMERS: "off", CRON_SECRET: "test-cron", FILE_KEY: "test-file-key", RAZORPAY_WEBHOOK_SECRET: "test-razorpay",
+  TIMERS: "off", CRON_SECRET: "test-cron", FILE_KEY: "test-file-key", RAZORPAY_WEBHOOK_SECRET: "test-razorpay", STRIPE_WEBHOOK_SECRET: "test-stripe", SUPABASE_URL: "", SUPABASE_SECRET_KEY: "",
   WHATSAPP_TOKEN: "", WHATSAPP_PHONE_NUMBER_ID: "", WHATSAPP_APP_SECRET: "test-app-secret", WHATSAPP_VERIFY_TOKEN: "test-verify", WHATSAPP_NUMBER: "910000000000", OPS_WHATSAPP: "",
 };
 const run = (cmd) => execSync(cmd, { env, stdio: ["ignore", "ignore", "inherit"] });

@@ -95,9 +95,21 @@ In Google Cloud, switch on the Maps JavaScript API and create a key limited to y
 2. Add a webhook to `https://YOUR-ADDRESS/api/payments/webhook` for `payment.captured`, and put its secret in `RAZORPAY_WEBHOOK_SECRET`.
 3. Switch on UPI, cards, net banking and wallets in your Razorpay account. Try each in test mode before using live keys.
 
+### Connect Stripe
+
+Put the secret key in `STRIPE_SECRET_KEY`. Add a webhook to `https://YOUR-ADDRESS/api/payments/webhook/stripe` for the four `checkout.session` events (completed, async payment succeeded, async payment failed, expired), and put its signing secret in `STRIPE_WEBHOOK_SECRET`. Without it, a payment is missed when someone closes the page too early.
+
+### Keep uploaded papers online
+
+Papers are always encrypted by the app before they are saved. To keep them in Supabase instead of on this computer, put the project's **secret key** (Project Settings, API Keys) in `SUPABASE_SECRET_KEY` inside `.env.online`, then run `npm run online:setup` once. It makes a private store called `prime50-files`. On a host, set `SUPABASE_URL` and `SUPABASE_SECRET_KEY`. Papers already saved on this computer are not moved. This has been tested against a stand-in, not yet a real Supabase store.
+
+### Check that the app is alive
+
+`/api/health` answers 200 while the database and the every-minute checks work, and 503 when they do not. Point an uptime monitor at it.
+
 ### Timed jobs
 
-While the app runs, it checks job requests, missed chai, missed medicines and document renewals every minute by itself. On a host that sleeps, set `TIMERS="off"` and have its scheduler call `/api/cron/chai-check` with the header `Authorization: Bearer CRON_SECRET`.
+While the app runs, it checks unanswered SOS alerts, job requests, missed chai, missed medicines and document renewals every minute by itself. On a host that sleeps, set `TIMERS="off"` and have its scheduler call `/api/cron/chai-check` with the header `Authorization: Bearer CRON_SECRET`.
 
 ## Rules the code enforces
 

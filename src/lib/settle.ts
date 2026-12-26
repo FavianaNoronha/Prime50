@@ -23,6 +23,14 @@ export const settlePayment = (p: Payment, method?: PaymentMethod) =>
       });
     }
     if (p.planTier) {
+      // Holds this payer's row, so two payments landing together are handled one after the other.
+      await tx.user.update({ where: { id: p.payerId }, data: { goodwillCredit: { increment: 0 } } });
+      // Paying for the plan they already have adds a month. Nobody loses money or visits by paying early or twice.
+      const same = await tx.subscription.findFirst({ where: { payerId: p.payerId, status: "ACTIVE", planTier: p.planTier, renewsAt: { gt: new Date() } }, orderBy: { createdAt: "desc" } });
+      if (same) {
+        await tx.subscription.update({ where: { id: same.id }, data: { renewsAt: new Date(same.renewsAt.getTime() + 30 * 86400_000), creditsRemaining: { increment: plan(p.planTier)!.credits }, remindedAt: null } });
+        return;
+      }
       await tx.subscription.updateMany({ where: { payerId: p.payerId, status: "ACTIVE" }, data: { status: "CANCELLED" } });
       await tx.subscription.create({
         data: {

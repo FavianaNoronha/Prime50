@@ -59,6 +59,15 @@ export async function startCheckout(p: Payment, label: string): Promise<{ start:
   return { start: { mode: "stripe", url: session.url }, ref: session.id };
 }
 
+/** Stripe signs the time and the body together. An old message is refused, so a copied one cannot be played back. */
+export function signedByStripe(raw: string, header: string | null, secret: string, now = Date.now()) {
+  const parts = (header ?? "").split(",").map((x) => x.trim().split("="));
+  const t = parts.find(([k]) => k === "t")?.[1] ?? "";
+  if (!/^\d+$/.test(t) || Math.abs(now / 1000 - Number(t)) > 300) return false;
+  const want = createHmac("sha256", secret).update(`${t}.${raw}`).digest();
+  return parts.some(([k, v]) => { const got = Buffer.from(k === "v1" ? v ?? "" : "", "hex"); return got.length === want.length && timingSafeEqual(want, got); });
+}
+
 /** True only when the provider itself confirms the money arrived. The browser's word is never enough. */
 export async function verifyPayment(p: Payment, proof: { razorpayPaymentId?: string; razorpaySignature?: string }) {
   if (p.isSandbox) return DEMO_MODE && !isLive(p.provider);

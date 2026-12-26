@@ -104,7 +104,7 @@ export async function rescheduleBooking(user: User, bookingId: string, when: Dat
     }
     const done = await tx.booking.updateMany({
       where: { id: b.id, status: b.status, companionId: b.companionId, rescheduledCount: b.rescheduledCount },
-      data: { scheduledAt: when, rescheduledCount: { increment: user.role === "ADMIN" ? 0 : 1 }, ...(b.companionId && !keep && { companionId: null, status: "PENDING", assignedAt: null }) },
+      data: { slotKey: null, scheduledAt: when, rescheduledCount: { increment: user.role === "ADMIN" ? 0 : 1 }, ...(b.companionId && !keep && { companionId: null, status: "PENDING", assignedAt: null }) },
     });
     if (!done.count) throw new HttpError(409, "This visit just changed. Please refresh.");
     await tx.jobOffer.updateMany({ where: { bookingId: b.id, status: "OPEN" }, data: { status: "WITHDRAWN", answeredAt: new Date() } });

@@ -9,6 +9,7 @@ import { PLANS, plan, planPrice } from "@/lib/catalog";
 import { db } from "@/lib/db";
 import { fmtDate, money } from "@/lib/format";
 import { withParent } from "@/lib/member";
+import { RENEW_DAYS } from "@/lib/plan-reminders";
 
 export const metadata: Metadata = { title: "Plan" };
 
@@ -28,7 +29,7 @@ export default async function Page() {
       <div className="grid gap-4 md:grid-cols-3">
         {PLANS.filter((p) => p.id !== "PAY_PER_VISIT").map((p) => (
           <article key={p.id} className="card flex flex-col p-5"><h2 className="font-semibold">{p.name}</h2><p className="mt-2"><span className="font-mono text-2xl font-semibold">{money(planPrice(p.id, payer.currency), payer.currency)}</span> <span className="text-sm text-muted">{p.period}</span></p><ul className="mb-5 mt-4 space-y-2 text-sm">{p.points.map((x) => <li key={x} className="flex gap-2"><Check size={17} className="mt-0.5 shrink-0 text-teal" aria-hidden />{x}</li>)}</ul>
-            <div className="mt-auto">{sub?.planTier === p.id ? <p className="tag tag-teal">Your plan</p> : isPayer ? <PayButton what={{ kind: "plan", planTier: p.id }} currency={payer.currency} className="btn btn-quiet w-full">{sub ? "Switch to this" : "Choose"}</PayButton> : <p className="text-sm text-muted">Ask {payer.name} to change the plan.</p>}</div>
+            <div className="mt-auto">{sub?.planTier === p.id ? <><p className="tag tag-teal">Your plan</p>{isPayer && sub.renewsAt.getTime() - Date.now() < RENEW_DAYS * 86400_000 && <div className="mt-3"><PayButton what={{ kind: "plan", planTier: p.id }} currency={payer.currency} className="btn btn-primary w-full">Renew for another month</PayButton></div>}</> : isPayer ? <PayButton what={{ kind: "plan", planTier: p.id }} currency={payer.currency} className="btn btn-quiet w-full">{sub ? "Switch to this" : "Choose"}</PayButton> : <p className="text-sm text-muted">Ask {payer.name} to change the plan.</p>}</div>
           </article>
         ))}
       </div>

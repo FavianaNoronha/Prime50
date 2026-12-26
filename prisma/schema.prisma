@@ -271,10 +271,12 @@ model Subscription {
   status           SubscriptionStatus @default(ACTIVE)
   provider         String
   renewsAt         DateTime
+  remindedAt       DateTime?
   createdAt        DateTime           @default(now())
 }
 
 model Booking {
+  slotKey            String?             @unique // member, service and time, so a double tap cannot book or charge twice
   id                 String              @id @default(cuid())
   parentId           String
   parent             ParentProfile       @relation(fields: [parentId], references: [id])
@@ -510,7 +512,14 @@ model SosAlert {
   status      AlertStatus   @default(OPEN)
   notes       String?
   resolvedAt  DateTime?
+  pressedAt   DateTime      @default(now()) // the latest press
+  ackAt       DateTime? // when someone at the desk said "I am on it"
+  ackBy       String?
+  deskToldAt  DateTime? // when WhatsApp accepted a message to the desk
+  nudges      Int           @default(0)
   createdAt   DateTime      @default(now())
+
+  @@index([status, ackAt])
 }
 
 model CorporateAccount {

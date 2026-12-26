@@ -25,6 +25,9 @@ export async function checkBenefitCode(code: string, payer: User) {
   return { acct, alreadyMember };
 }
 
+/** One visit of a kind, for one member, at one time. Empty once it is cancelled or moved by us, so the time can be booked again. */
+export const slotKey = (parentId: string, type: ServiceType, at: Date) => `${parentId}:${type}:${at.toISOString()}`;
+
 export interface NewBooking {
   parentId: string;
   serviceType: ServiceType;
@@ -55,6 +58,8 @@ export async function createBooking(user: User, input: NewBooking) {
   const useCredit = price > 0 && input.payWith === "credit" && !(grace && sub!.creditsRemaining < 1);
   if (useCredit && !sub) throw new HttpError(400, "There is no active plan to use. Please choose another way to pay.");
 
+  const key = slotKey(parent.id, input.serviceType, input.scheduledAt), already = "This visit is already booked. You can see it under Visits.";
+  if (await db.booking.findUnique({ where: { slotKey: key } })) throw new HttpError(409, already);
   const booking = await db.$transaction(async (tx) => {
     if (useCredit) {
       const used = await tx.subscription.updateMany({
@@ -81,6 +86,7 @@ export async function createBooking(user: User, input: NewBooking) {
     }
     return tx.booking.create({
       data: {
+        slotKey: key,
         parentId: parent.id,
         payerId: payer.id,
         serviceType: input.serviceType,
@@ -97,6 +103,10 @@ export async function createBooking(user: User, input: NewBooking) {
         checklistJson: JSON.stringify(service(input.serviceType).checklist.map((label) => ({ label, done: false }))),
       },
     });
+  }).catch((e: { code?: string; meta?: { target?: unknown } }) => {
+    // Two taps at the same moment: the database lets one through, and nothing is taken for the other.
+    if (e.code === "P2002" && String(e.meta?.target).includes("slotKey")) throw new HttpError(409, already);
+    throw e;
   });
   await notifyFamily(
     parent,
@@ -155,7 +165,7 @@ export async function cancelBooking(user: User, id: string, { reason, expectFee,
   await db.$transaction(async (tx) => {
     const done = await tx.booking.updateMany({
       where: { id: b.id, status: b.status, companionId: b.companionId, paymentStatus: b.paymentStatus },
-      data: { status: "CANCELLED", cancellationReason: o.reason, cancelledAt: new Date(), cancelledBy: user.name, feeAmount: o.fee, refundAmount: { increment: o.refund }, paymentStatus: o.paymentStatus, ...NO_LOCATION },
+      data: { slotKey: null, status: "CANCELLED", cancellationReason: o.reason, cancelledAt: new Date(), cancelledBy: user.name, feeAmount: o.fee, refundAmount: { increment: o.refund }, paymentStatus: o.paymentStatus, ...NO_LOCATION },
     });
     if (!done.count) throw new HttpError(409, "This visit just changed. Please refresh.");
     await tx.jobOffer.updateMany({ where: { bookingId: b.id, status: "OPEN" }, data: { status: "WITHDRAWN", answeredAt: new Date() } });
@@ -180,7 +190,7 @@ async function reportNoShow(user: User, b: Full, note?: string) {
   await db.$transaction(async (tx) => {
     const done = await tx.booking.updateMany({
       where: { id: b.id, status: b.status, companionId: b.companionId, paymentStatus: b.paymentStatus },
-      data: { status: "PENDING", companionId: null, assignedAt: null, enRouteAt: null, arrivedAt: null, refusedAt: null, scheduledAt: at, backupDueAt: new Date(Date.now() + BACKUP_SLA_HOURS * 3600_000), refundAmount: { increment: o.refund }, paymentStatus: o.paymentStatus, goodwillUsed: 0, ...NO_LOCATION },
+      data: { slotKey: null, status: "PENDING", companionId: null, assignedAt: null, enRouteAt: null, arrivedAt: null, refusedAt: null, scheduledAt: at, backupDueAt: new Date(Date.now() + BACKUP_SLA_HOURS * 3600_000), refundAmount: { increment: o.refund }, paymentStatus: o.paymentStatus, goodwillUsed: 0, ...NO_LOCATION },
     });
     if (!done.count) throw new HttpError(409, "This visit just changed. Please refresh.");
     await returnCredits(tx, b.payerId, o.creditBack);

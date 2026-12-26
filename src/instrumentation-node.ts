@@ -2,16 +2,21 @@ import { remindExpiring } from "./lib/documents";
 import { runChaiLadder } from "./lib/escalation-engine";
 import { runMedAlerts } from "./lib/med-alerts";
 import { runOffers } from "./lib/offers";
+import { remindRenewals } from "./lib/plan-reminders";
+import { runSos } from "./lib/sos";
 
-/** While the server runs: job requests, the missed-chai ladder, missed medicines and paper-expiry reminders. TIMERS=off leaves this to a scheduler calling /api/cron/chai-check. */
+/** While the server runs: unanswered SOS alerts, job requests, the missed-chai ladder, missed medicines and paper-expiry reminders. TIMERS=off leaves this to a scheduler calling /api/cron/chai-check. */
 export function startTimers() {
-  const holder = globalThis as { __p50timer?: NodeJS.Timeout };
+  const holder = globalThis as { __p50timer?: NodeJS.Timeout; __p50tick?: number };
+  holder.__p50tick = Date.now();
   clearInterval(holder.__p50timer);
   let busy = false;
   holder.__p50timer = setInterval(async () => {
     if (busy) return;
     busy = true;
-    try { await runOffers(); await runChaiLadder(); await runMedAlerts(); await remindExpiring(); } catch (e) { console.error("Timer", e); }
+    // Each on its own, so a fault in one never stops the others. An unanswered SOS always comes first.
+    for (const job of [runSos, runOffers, runChaiLadder, runMedAlerts, remindExpiring, remindRenewals]) try { await job(); } catch (e) { console.error("Timer", job.name, e); }
+    holder.__p50tick = Date.now();
     busy = false;
   }, 60_000);
   holder.__p50timer.unref();

@@ -19,18 +19,24 @@ function key() {
 /** Changes with the password, so a new password signs out every other phone and computer. */
 const stamp = (passwordHash: string) => createHash("sha256").update(passwordHash).digest("base64url").slice(0, 16);
 
+const issue = (user: Pick<User, "id" | "passwordHash">) =>
+  new SignJWT({ v: stamp(user.passwordHash) }).setProtectedHeader({ alg: "HS256" }).setSubject(user.id).setIssuedAt().setExpirationTime(`${DAYS}d`).sign(key());
+const base = () => ({ path: "/", sameSite: "lax", maxAge: DAYS * 86400, secure: (process.env.APP_URL ?? "").startsWith("https") }) as const;
+
 export async function startSession(user: Pick<User, "id" | "uiMode" | "passwordHash">) {
-  const token = await new SignJWT({ v: stamp(user.passwordHash) })
-    .setProtectedHeader({ alg: "HS256" })
-    .setSubject(user.id)
-    .setIssuedAt()
-    .setExpirationTime(`${DAYS}d`)
-    .sign(key());
   const jar = await cookies();
-  const base = { path: "/", sameSite: "lax", maxAge: DAYS * 86400, secure: (process.env.APP_URL ?? "").startsWith("https") } as const;
-  jar.set(COOKIE, token, { ...base, httpOnly: true });
-  jar.set("p50_mode", user.uiMode === "SENIOR" ? "senior" : "family", base);
+  jar.set(COOKIE, await issue(user), { ...base(), httpOnly: true });
+  jar.set("p50_mode", user.uiMode === "SENIOR" ? "senior" : "family", base());
   jar.delete("p50_parent");
+}
+
+/** Someone who uses the app stays signed in. A parent must not meet a sign-in page on the day they need SOS. Only for API routes, because pages cannot set cookies. */
+export async function keepSession(user: Pick<User, "id" | "uiMode" | "passwordHash">) {
+  const jar = await cookies(), token = jar.get(COOKIE)?.value;
+  const { iat } = JSON.parse(Buffer.from(token?.split(".")[1] ?? "e30", "base64url").toString()) as { iat?: number };
+  if (!iat || Date.now() / 1000 - iat < 86400) return;
+  jar.set(COOKIE, await issue(user), { ...base(), httpOnly: true });
+  jar.set("p50_mode", user.uiMode === "SENIOR" ? "senior" : "family", base());
 }
 
 export async function endSession() {

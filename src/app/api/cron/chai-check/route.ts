@@ -5,6 +5,8 @@ import { runChaiLadder } from "@/lib/escalation-engine";
 import { fromIst, istDate } from "@/lib/format";
 import { runMedAlerts } from "@/lib/med-alerts";
 import { runOffers } from "@/lib/offers";
+import { remindRenewals } from "@/lib/plan-reminders";
+import { runSos } from "@/lib/sos";
 
 const fromCron = (req: Request) => {
   const secret = process.env.CRON_SECRET, got = req.headers.get("authorization") ?? "";
@@ -19,9 +21,10 @@ export const POST = route(async (req) => {
   const at = new URL(req.url).searchParams.get("at");
   if (at && (cron || process.env.NEXT_PUBLIC_DEMO_MODE !== "true" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(at))) throw new HttpError(400, "That time cannot be used here.");
   const now = at ? fromIst(istDate(), at) : undefined;
+  const sos = at ? [] : await runSos();
   const steps = await runChaiLadder(now), medicines = await runMedAlerts(now);
-  if (cron) await remindExpiring();
+  if (cron) { await remindExpiring(); await remindRenewals(); }
   const offers = at ? [] : await runOffers();
-  return { steps, medicines, offers };
+  return { sos, steps, medicines, offers };
 });
 export const GET = POST; // Vercel Cron sends a GET

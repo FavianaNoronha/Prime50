@@ -14,11 +14,12 @@ export const metadata: Metadata = { title: "Alerts" };
 
 export default async function Page() {
   await requirePage("ADMIN");
-  const [steps, sos, scams, closed, chai] = await Promise.all([
+  const [steps, sos, scams, closed, unsent, chai] = await Promise.all([
     db.chaiEscalation.findMany({ where: { dateKey: istDate() }, orderBy: { createdAt: "asc" } }),
     db.sosAlert.findMany({ where: { status: "OPEN" }, include: { parent: true }, orderBy: { createdAt: "asc" } }),
     db.scamCheckRequest.findMany({ where: { status: "OPEN" }, include: { parent: true }, orderBy: [{ createdAt: "asc" }] }),
     db.sosAlert.findMany({ where: { status: "RESOLVED" }, include: { parent: true }, orderBy: { resolvedAt: "desc" }, take: 5 }),
+    db.notificationLog.count({ where: { status: "FAILED", createdAt: { gt: new Date(Date.now() - 86400_000) } } }),
     missedChai([...CITY_KEYS]),
   ]);
   chai.sort((a, b) => Number(steps.some((s) => s.parentId === b.id && s.step === "WELFARE")) - Number(steps.some((s) => s.parentId === a.id && s.step === "WELFARE")));
@@ -27,10 +28,11 @@ export default async function Page() {
     <>
       <LiveRefresh seconds={5} />
       <PageHead title="Alerts" />
+      {unsent > 0 && <p role="alert" className="mb-6 rounded-[14px] bg-clay-soft p-4"><strong>{unsent} WhatsApp {unsent === 1 ? "message" : "messages"} did not go through in the last day.</strong> People may not have heard from us. Please phone them about anything urgent.</p>}
       <h2 className="mb-3 font-semibold text-muted">Emergency SOS</h2>
       {sos.length ? <ul className="space-y-4">{sos.map((a) => (
         <li key={a.id} className="grid gap-4 rounded-[14px] border-2 border-sos bg-white p-5 md:grid-cols-2">
-          <div><p className="text-xl font-bold text-sos">{a.parent.fullName}, {a.parent.age}</p><p>{fmtDateTime(a.createdAt)}, pressed by {a.triggeredBy}</p>{a.notes && <p>{a.notes}</p>}<p className="mt-2">{a.parent.address}, {CITIES[a.parent.city].label}</p><p>Blood {a.parent.bloodGroup ?? "not recorded"}. Allergies: {a.parent.allergies ?? "not recorded"}. Hospital: {a.parent.preferredHospital ?? "not chosen"}. Consent {a.parent.emergencyConsentSigned ? "signed" : "not signed"}.</p><div className="mt-3 flex flex-wrap gap-2">{a.parent.phone && <a className="btn btn-sos" href={`tel:${a.parent.phone.replace(/\s/g, "")}`}>Call member</a>}{a.parent.emergencyContactPhone && <a className="btn btn-quiet" href={`tel:${a.parent.emergencyContactPhone.replace(/\s/g, "")}`}>Call {a.parent.emergencyContactName ?? "contact"}</a>}</div></div>
+          <div><p className="text-xl font-bold text-sos">{a.parent.fullName}, {a.parent.age}</p><p>{fmtDateTime(a.createdAt)}, pressed by {a.triggeredBy}</p>{a.notes && <p>{a.notes}</p>}<p className={a.ackAt ? "font-semibold text-teal" : "font-semibold text-sos"}>{a.ackAt ? `${a.ackBy} is on it since ${fmtTime(a.ackAt)}` : "Nobody has answered yet"}</p><p className="mt-2">{a.parent.address}, {CITIES[a.parent.city].label}</p><p>Blood {a.parent.bloodGroup ?? "not recorded"}. Allergies: {a.parent.allergies ?? "not recorded"}. Hospital: {a.parent.preferredHospital ?? "not chosen"}. Consent {a.parent.emergencyConsentSigned ? "signed" : "not signed"}.</p><div className="mt-3 flex flex-wrap gap-2">{!a.ackAt && <ActionButton url={`/api/sos/${a.id}`} className="btn btn-primary">I am on it</ActionButton>}{a.parent.phone && <a className="btn btn-sos" href={`tel:${a.parent.phone.replace(/\s/g, "")}`}>Call member</a>}{a.parent.emergencyContactPhone && <a className="btn btn-quiet" href={`tel:${a.parent.emergencyContactPhone.replace(/\s/g, "")}`}>Call {a.parent.emergencyContactName ?? "contact"}</a>}</div></div>
           <JsonForm url={`/api/sos/${a.id}/resolve`} method="PATCH" submit="Close alert"><label className="label" htmlFor={`s-${a.id}`}>How did it end?</label><textarea id={`s-${a.id}`} name="note" className="field" rows={3} required minLength={3} /></JsonForm>
         </li>
       ))}</ul> : <Empty>No open emergencies.</Empty>}
