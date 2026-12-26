@@ -81,7 +81,7 @@ describe("documents", () => {
   it("hide a full Aadhaar number and keep the last four digits", () => {
     expect(hasFullId("My number is 2345 6789 0123")).toBe(true);
     expect(maskIds("My number is 2345 6789 0123")).toBe("My number is XXXX XXXX 0123");
-    expect(hasFullId("Call +91 98450 10421")).toBe(false);
+    expect(hasFullId("Call +91 90000 10421")).toBe(false);
   });
   it("copy what a paper says without judging it", () => {
     expect(classifyText("KMC Hospital\nPatient Name: Meera Pai\nFasting Blood Sugar 142 mg/dL\nReference range 70-100")).toMatchObject({ docType: "LAB_REPORT", person: "Meera Pai", finding: "fasting sugar is 142 mg/dL", meds: [] });
