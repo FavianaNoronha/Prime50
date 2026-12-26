@@ -1,4 +1,5 @@
 "use client";
+import { BRAND } from "@/lib/catalog";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import type { PaymentMethod } from "@prisma/client";
@@ -78,7 +79,7 @@ export function useCheckout(onPaid: () => void) {
           ...(chosen && { config: { display: { blocks: { chosen: { name: `Pay by ${chosen.name}`, instruments: [{ method: chosen.razorpay }] } }, sequence: ["block.chosen"], preferences: { show_default_blocks: true } } } }),
           // Closing the window after a failed try tells us, so an urgent visit can go ahead.
           modal: { ondismiss: () => { if (failed) void confirm({ paymentId: s.paymentId, failed: true }); } },
-          key: keyId, order_id: orderId, name: "Prime50", description: s.label, theme: { color: "#0F6A5E" },
+          key: keyId, order_id: orderId, name: BRAND, description: s.label, theme: { color: "#0F6A5E" },
           handler: (r: { razorpay_payment_id: string; razorpay_signature: string }) =>
             void confirm({ paymentId: s.paymentId, razorpayPaymentId: r.razorpay_payment_id, razorpaySignature: r.razorpay_signature }),
         });

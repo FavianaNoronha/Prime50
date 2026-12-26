@@ -1,3 +1,4 @@
+import { BRAND } from "@/lib/catalog";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionButton } from "@/components/ActionButton";
@@ -22,7 +23,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ k
         <li key={e.id} className={`card p-5 ${e.answeredAt ? "bg-mist" : ""}`}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0"><p className="text-lg font-semibold">{e.name} <span className={`tag ${e.kind === "CAREER" ? "tag-clay" : "tag-teal"}`}>{e.kind === "CAREER" ? "Job" : "Contact"}</span></p><p className="font-semibold">{e.topic}</p>
-              <p className="break-words"><a className="link" href={`mailto:${e.email}?subject=${encodeURIComponent(`Prime50: ${e.topic}`)}`}>{e.email}</a>{e.phone && <>, <a className="link" href={`tel:${e.phone.replace(/\s/g, "")}`}>{e.phone}</a></>}</p>
+              <p className="break-words"><a className="link" href={`mailto:${e.email}?subject=${encodeURIComponent(`${BRAND}: ${e.topic}`)}`}>{e.email}</a>{e.phone && <>, <a className="link" href={`tel:${e.phone.replace(/\s/g, "")}`}>{e.phone}</a></>}</p>
               {e.city && <p className="text-sm">{e.city}. Speaks {e.languages}</p>}</div>
             <p className="text-sm text-muted">{fmtDate(e.createdAt)}</p>
           </div>

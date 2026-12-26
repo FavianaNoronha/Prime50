@@ -1,4 +1,5 @@
 "use client";
+import { BRAND } from "@/lib/catalog";
 import { Printer, Share2 } from "lucide-react";
 import { useState } from "react";
 import { inApp, openOutside } from "@/lib/native";
@@ -15,7 +16,7 @@ export function CardActions({ text }: { text: string }) {
         type="button" className="btn btn-quiet"
         onClick={async () => {
           try {
-            if (navigator.share) await navigator.share({ title: "Prime50 member card", text });
+            if (navigator.share) await navigator.share({ title: `${BRAND} member card`, text });
             else { await navigator.clipboard.writeText(text); setNote("Card details copied"); }
           } catch { /* the person closed the share sheet */ }
         }}

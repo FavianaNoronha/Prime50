@@ -1,4 +1,5 @@
 "use client";
+import { BRAND } from "@/lib/catalog";
 import { canListenInApp, canSpeakInApp, hushInApp, inApp, listenInApp, speakInApp } from "@/lib/native";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -38,7 +39,7 @@ export function useVoice(lang: string, onFinal: (text: string) => void) {
       listenInApp(lang, setHeard, (text) => {
         stopApp.current = null; setListening(false); setHeard("");
         if (text.trim()) cb.current(text.trim()); else setError("I did not hear anything. Tap and try again.");
-      }).then((stop) => { stopApp.current = stop; }, (e: Error) => { setListening(false); setError(e.message === "not-allowed" ? "The microphone is blocked. Allow it for Prime50 in your phone's settings, or type instead." : "I could not listen just now. Please type instead."); });
+      }).then((stop) => { stopApp.current = stop; }, (e: Error) => { setListening(false); setError(e.message === "not-allowed" ? `The microphone is blocked. Allow it for ${BRAND} in your phone's settings, or type instead.` : "I could not listen just now. Please type instead."); });
       return;
     }
     const w = window as unknown as { SpeechRecognition?: Ctor; webkitSpeechRecognition?: Ctor };

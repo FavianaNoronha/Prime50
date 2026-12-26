@@ -1,5 +1,6 @@
 "use client";
 // What the Android and iPhone apps add to the website. In a browser every function here does nothing or uses the browser's own way.
+import { BRAND } from "@/lib/catalog";
 import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
 import { Browser } from "@capacitor/browser";
 import { LocalNotifications } from "@capacitor/local-notifications";
@@ -59,7 +60,7 @@ export const remindersOn = () => localStorage.getItem(KEY) !== null;
 
 /** Daily reminders made by the phone itself, so they ring without internet. They never name a medicine, because lock screens are public. */
 export async function setReminders(slots: Slot[]) {
-  if ((await LocalNotifications.requestPermissions()).display !== "granted") throw new Error("Notifications are switched off for Prime50. Please allow them in your phone's settings.");
+  if ((await LocalNotifications.requestPermissions()).display !== "granted") throw new Error(`Notifications are switched off for ${BRAND}. Please allow them in your phone's settings.`);
   await LocalNotifications.cancel({ notifications: Object.values(DAILY).map(({ id }) => ({ id })) });
   const notifications = dailyReminders(slots);
   if (notifications.length) await LocalNotifications.schedule({ notifications });

@@ -10,7 +10,7 @@
     "start": "next start",
     "build:live": "node scripts/live-schema.mjs && prisma generate --schema prisma/live/schema.prisma && next build",
     "start:live": "node scripts/check-live.mjs && prisma migrate deploy --schema prisma/live/schema.prisma && next start",
-    "app:sync": "cap sync",
+    "app:sync": "node scripts/app-name.mjs && cap sync",
     "app:android": "cap open android",
     "app:ios": "cap open ios",
     "live:admin": "tsx scripts/make-admin.ts",

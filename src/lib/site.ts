@@ -1,4 +1,5 @@
 // The public details of the business. All of them are settings, so nothing here is made up: what is not set is shown as not ready yet.
+import { BRAND } from "@/lib/catalog";
 export const SITE = {
   email: process.env.NEXT_PUBLIC_CONTACT_EMAIL || "",
   careersEmail: process.env.NEXT_PUBLIC_CAREERS_EMAIL || process.env.NEXT_PUBLIC_CONTACT_EMAIL || "",
@@ -8,7 +9,9 @@ export const SITE = {
   company: process.env.NEXT_PUBLIC_COMPANY_NAME || "",
 };
 
-export const TOPICS = ["A visit or booking", "Joining Prime50", "A payment or refund", "My account or data", "A complaint", "Something else"] as const;
+/** For families searching the web and for sharing. Never shown in 50+ Easy Mode or on a member's own screens. */
+export const HASHTAG = "#Elderlycare";
+export const TOPICS = ["A visit or booking", `Joining ${BRAND}`, "A payment or refund", "My account or data", "A complaint", "Something else"] as const;
 export const REGIONS_SERVED = ["Goa", "Mangalore or Udupi", "Hyderabad", "Somewhere else"] as const;
 
 /** The kinds of people we work with. Whether there is an opening is for the team to say. */

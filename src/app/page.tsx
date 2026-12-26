@@ -1,11 +1,14 @@
 import Link from "next/link";
-import { BadgeCheck, CassetteTape, Coffee, FileCheck2, Printer, RefreshCw, Stethoscope } from "lucide-react";
+import { BadgeCheck, FileCheck2, RefreshCw, Stethoscope } from "lucide-react";
 import { BRAND, LAYERS, SERVICES } from "@/lib/catalog";
 import { money } from "@/lib/format";
 import { cardQr } from "@/lib/qr";
 import { GuideIntro } from "@/components/GuideWidget";
+import { FatherAndDaughter } from "@/components/People";
+import { Scene } from "@/components/Scene";
 import { MemberCard } from "@/components/MemberCard";
 import { Estimator } from "@/components/landing/Estimator";
+import { Moments } from "@/components/landing/Moments";
 import { UiPreview } from "@/components/landing/UiPreview";
 import { PartnerInquiry } from "@/components/landing/PartnerInquiry";
 
@@ -26,21 +29,21 @@ export default async function Page() {
   const qr = await cardQr(SAMPLE);
   return (
     <>
-      <section className="border-b border-line bg-sage">
-        <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-12 lg:grid-cols-[1.15fr_1fr] lg:py-20">
-          <div>
-            <h1 className="display text-5xl sm:text-7xl">If you&rsquo;re 50+, you&rsquo;re eligible.</h1>
-            <p className="mt-5 max-w-[34rem] text-lg text-ink-2">You spent fifty years taking care of everyone else. {BRAND} is the club that takes the hospital queues, bank errands and suspicious calls off your day, and keeps your children in the loop wherever they live.</p>
+      <section className="hero relative isolate overflow-hidden bg-sky">
+        <div className="relative z-10 mx-auto max-w-6xl px-4 pb-6 pt-12 lg:pb-20 lg:pt-16">
+          <div className="max-w-[33rem]">
+            <h1 className="display text-[3.4rem] sm:text-7xl">If you&rsquo;re 50+, you&rsquo;re eligible.</h1>
+            <p className="mt-5 max-w-[31rem] text-lg text-ink">You spent fifty years taking care of everyone else. {BRAND} is the club that takes the hospital queues, bank errands and suspicious calls off your day, and keeps your children in the loop wherever they live.</p>
             <div className="mt-7 flex flex-wrap gap-3">
               <a href="#eligible" className="btn btn-primary">Check eligibility and prices</a>
               <Link href="/register" className="btn btn-quiet">Set it up for a parent</Link>
             </div>
             <GuideIntro />
-            <p className="mt-6 text-sm text-ink-2">Now in Goa, Mangalore, Udupi and Hyderabad. Kochi is next.</p>
           </div>
-          <div className="mx-auto w-full max-w-md"><MemberCard p={SAMPLE} qr={qr} /></div>
         </div>
+        <Scene className="hero-scene" />
       </section>
+      <p className="bg-teal-deep px-4 py-3 text-center font-semibold text-white">Now in Goa, Mangalore, Udupi and Hyderabad. Kochi is next.</p>
 
       <section id="eligible" className="mx-auto max-w-6xl px-4 py-16">
         <h2 className="display text-4xl sm:text-5xl">Are they eligible? What does it cost?</h2>
@@ -48,21 +51,34 @@ export default async function Page() {
         <Estimator />
       </section>
 
-      <section className="border-y border-line bg-white">
-        <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 lg:grid-cols-2">
+      <section className="bg-teal-deep text-white">
+        <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-16 lg:grid-cols-2 lg:py-24">
           <div>
-            <h2 className="display text-4xl sm:text-5xl">You cannot take leave for every check-up. We can go.</h2>
-            <p className="mt-4 max-w-prose text-ink-2">A trained companion who speaks the family&rsquo;s language collects your parent, waits in the queue, listens to the doctor and brings everyone home. You get the update as it happens and a clear English report the same day.</p>
-            <p className="mt-4 max-w-prose text-ink-2">The companion checks every medicine and dose against the prescription before the report reaches you.</p>
+            <h2 className="display text-4xl sm:text-6xl">You cannot take leave for every check-up. We can go.</h2>
+            <p className="mt-5 max-w-prose text-lg text-white/90">A trained companion who speaks the family&rsquo;s language collects your parent, waits in the queue, listens to the doctor and brings everyone home. You get the update as it happens and a clear English report the same day.</p>
+            <p className="mt-4 max-w-prose text-lg text-white/90">The companion checks every medicine and dose against the prescription before the report reaches you.</p>
           </div>
-          <figure>
-            <ol className="space-y-3 rounded-[18px] bg-mist p-5">
-              {VISIT.map(([t, m]) => (
-                <li key={t} className="flex gap-3"><time className="w-12 shrink-0 pt-2 font-mono text-sm text-muted">{t}</time><p className="rounded-xl rounded-tl-sm bg-white px-4 py-2 text-ink">{m}</p></li>
-              ))}
-            </ol>
-            <figcaption className="mt-2 text-sm text-muted">Example of the updates a family receives.</figcaption>
+          <figure className="mx-auto w-full max-w-md">
+            <div className="rounded-[34px] bg-ink p-3 shadow-2xl shadow-black/40">
+              <div className="overflow-hidden rounded-[24px] bg-sky text-ink">
+                <p className="flex items-center gap-3 bg-white px-4 py-3 font-semibold"><span aria-hidden className="display flex size-10 items-center justify-center rounded-full bg-marigold text-xl">S</span><span>Dad&rsquo;s hospital visit</span></p>
+                <ol className="space-y-3 p-4">
+                  {VISIT.map(([t, m]) => <li key={t} className="w-fit max-w-[92%] rounded-2xl rounded-tl-sm bg-white px-4 py-2.5"><p>{m}</p><time className="block text-right font-mono text-[13px] text-muted">{t}</time></li>)}
+                </ol>
+              </div>
+            </div>
+            <figcaption className="mt-3 text-center text-sm text-white/85">Example of the updates a family receives.</figcaption>
           </figure>
+        </div>
+      </section>
+
+      <section className="overflow-hidden bg-marigold">
+        <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-16 lg:grid-cols-[1fr_1.1fr] lg:py-20">
+          <div className="mx-auto w-full max-w-md lg:-rotate-3"><div className="rounded-[22px] shadow-2xl shadow-ink/30"><MemberCard p={SAMPLE} qr={qr} /></div></div>
+          <div>
+            <h2 className="display text-4xl sm:text-6xl">One card says who you are and who to call</h2>
+            <p className="mt-5 max-w-prose text-lg">Blood group, allergies, hospital and your person are on the front, and behind a code that a nurse can scan. Keep it on the phone, or print it for the purse.</p>
+          </div>
         </div>
       </section>
 
@@ -94,16 +110,7 @@ export default async function Page() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-4 pt-16">
-        <h2 className="display text-4xl sm:text-5xl">For the days between visits</h2>
-        <div className="mt-8 grid gap-x-10 gap-y-8 md:grid-cols-3">
-          {([
-            [Coffee, "Morning Chai & Radio", "The day's weather, medicines and visits, read aloud. One tap tells you the chai is on and all is well."],
-            [CassetteTape, "Yaadein voice postcards", "A new question each week. They answer in their own language, and you keep the recording."],
-            [Printer, "The Sunday Fridge Gazette", "The week on one large-print sheet, with a code that calls you when it is scanned."],
-          ] as const).map(([Icon, t, x]) => <div key={t}><Icon className="text-clay" size={28} aria-hidden /><h3 className="mt-2 text-lg font-semibold">{t}</h3><p className="mt-1 max-w-prose text-ink-2">{x}</p></div>)}
-        </div>
-      </section>
+      <section className="bg-sage"><div className="mx-auto max-w-6xl px-4 py-16 lg:py-20"><div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-6"><div className="max-w-[34rem] sm:pb-10"><h2 className="display text-4xl sm:text-6xl">For the days between visits</h2><p className="mt-4 text-lg">Living in another city should not mean guessing how they are. These small things keep you in each other&rsquo;s day.</p></div><FatherAndDaughter className="w-full max-w-[24rem]" /></div><div className="-mt-8"><Moments /></div></div></section>
 
       <section className="mx-auto max-w-6xl px-4 py-16">
         <h2 className="display text-4xl sm:text-5xl">Who we send to the door</h2>
@@ -114,7 +121,7 @@ export default async function Page() {
             [RefreshCw, "A backup within 4 hours", "If a home attendant cannot come, we send a replacement within four hours."],
             [FileCheck2, "Clear about what we are not", "Companions help, note and accompany. They do not diagnose, prescribe or decide on treatment. Nursing and physio come from licensed partners."],
           ] as const).map(([Icon, t, x]) => (
-            <div key={t} className="flex gap-4"><Icon className="mt-1 shrink-0 text-teal" size={26} aria-hidden /><div><h3 className="text-lg font-semibold">{t}</h3><p className="mt-1 max-w-prose text-ink-2">{x}</p></div></div>
+            <div key={t} className="flex gap-4"><span aria-hidden className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-teal text-white"><Icon size={26} /></span><div><h3 className="text-lg font-semibold">{t}</h3><p className="mt-1 max-w-prose text-ink-2">{x}</p></div></div>
           ))}
         </div>
       </section>

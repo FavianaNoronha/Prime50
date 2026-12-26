@@ -6,6 +6,7 @@ import type { MedView } from "@/lib/meds";
 import { slotsOf } from "@/lib/reminder-times";
 import { PhoneReminders } from "./NativeApp";
 import { fmtDayLong, fmtTime } from "@/lib/format";
+import { Scene } from "./Scene";
 import { Avatar } from "./bits";
 import { ChaiRadio, type ChaiProps } from "./ChaiRadio";
 import { ClickToggle } from "./ClickSound";
@@ -74,20 +75,20 @@ export function SeniorHome(p: SeniorProps) {
 
   return (
     <div className="mx-auto max-w-2xl space-y-4 px-4 py-5">
-      <h1 className="display text-[42px]">Namaste, {p.name}</h1>
+      <div className="relative isolate overflow-hidden rounded-[22px] border-2 border-ink bg-sky"><h1 className="display px-4 pt-4 text-[42px]">Namaste, {p.name}</h1><Scene className="-mt-5 -z-10 relative h-[180px] w-full" /></div>
       <ChaiRadio parentId={p.parentId} {...p.chai} />
       <button type="button" onClick={() => openAgent(true)} className="tile !min-h-[132px] !gap-5 !bg-teal text-white hover:!bg-teal-deep">
         <span className="flex size-20 shrink-0 items-center justify-center rounded-full bg-white text-teal"><Mic size={44} aria-hidden /></span>
         <span><strong className="block text-[28px] leading-tight">Talk to your helper</strong><span className="mt-1 block">Tap and speak. Book a visit, or ask anything.</span></span>
       </button>
-      <a href="#visit" className="tile"><CalendarHeart size={44} className="shrink-0 text-teal" aria-hidden /><span><strong className="block text-[24px] leading-tight">Your next visit</strong><span>{p.visit ? `${fmtDayLong(p.visit.when)}, ${fmtTime(p.visit.when)}` : "Nothing booked"}</span></span></a>
+      <a href="#visit" className="tile"><span aria-hidden className="tile-icon bg-teal"><CalendarHeart size={38} /></span><span><strong className="block text-[24px] leading-tight">Your next visit</strong><span>{p.visit ? `${fmtDayLong(p.visit.when)}, ${fmtTime(p.visit.when)}` : "Nothing booked"}</span></span></a>
       {p.review && <StampReview key={p.review.bookingId} {...p.review} />}
-      <a href="#medicines" className="tile"><Pill size={44} className="shrink-0 text-teal" aria-hidden /><span><strong className="block text-[24px] leading-tight">Today&rsquo;s medicines</strong><span>{!p.meds.length ? "None on your list" : left ? `${left} left to take` : "All taken"}</span></span></a>
-      <Link href="/dashboard/documents" className="tile"><FolderHeart size={44} className="shrink-0 text-teal" aria-hidden /><span><strong className="block text-[24px] leading-tight">My papers</strong><span>Reports, prescriptions and insurance</span></span></Link>
-      <Link href="/dashboard/care" className="tile"><HandHeart size={44} className="shrink-0 text-teal" aria-hidden /><span><strong className="block text-[24px] leading-tight">My care manager</strong><span>Ask a question</span></span></Link>
-      <a href="#yaadein" className="tile"><CassetteTape size={44} className="shrink-0 text-clay" aria-hidden /><span><strong className="block text-[24px] leading-tight">Yaadein</strong><span>Record a memory for the family</span></span></a>
-      <a href="#scam" className="tile"><ShieldAlert size={44} className="shrink-0 text-clay" aria-hidden /><span><strong className="block text-[24px] leading-tight">Check a suspicious call</strong><span>Or a message that feels wrong</span></span></a>
-      <Link href="/dashboard/benefits" className="tile"><Landmark size={44} className="shrink-0 text-teal" aria-hidden /><span><strong className="block text-[24px] leading-tight">Government help</strong><span>Health card, pension and helpline</span></span></Link>
+      <a href="#medicines" className="tile"><span aria-hidden className="tile-icon bg-teal"><Pill size={38} /></span><span><strong className="block text-[24px] leading-tight">Today&rsquo;s medicines</strong><span>{!p.meds.length ? "None on your list" : left ? `${left} left to take` : "All taken"}</span></span></a>
+      <Link href="/dashboard/documents" className="tile"><span aria-hidden className="tile-icon bg-teal"><FolderHeart size={38} /></span><span><strong className="block text-[24px] leading-tight">My papers</strong><span>Reports, prescriptions and insurance</span></span></Link>
+      <Link href="/dashboard/care" className="tile"><span aria-hidden className="tile-icon bg-teal"><HandHeart size={38} /></span><span><strong className="block text-[24px] leading-tight">My care manager</strong><span>Ask a question</span></span></Link>
+      <a href="#yaadein" className="tile"><span aria-hidden className="tile-icon bg-clay"><CassetteTape size={38} /></span><span><strong className="block text-[24px] leading-tight">Yaadein</strong><span>Record a memory for the family</span></span></a>
+      <a href="#scam" className="tile"><span aria-hidden className="tile-icon bg-clay"><ShieldAlert size={38} /></span><span><strong className="block text-[24px] leading-tight">Check a suspicious call</strong><span>Or a message that feels wrong</span></span></a>
+      <Link href="/dashboard/benefits" className="tile"><span aria-hidden className="tile-icon bg-teal"><Landmark size={38} /></span><span><strong className="block text-[24px] leading-tight">Government help</strong><span>Health card, pension and helpline</span></span></Link>
       <div className="flex flex-wrap items-center justify-center gap-x-6"><ClickToggle /><Link href="/account" className="link inline-flex min-h-[60px] items-center">My account</Link></div>
       <SosButton parentId={p.parentId} contactName={p.contactName} contactPhone={p.contactPhone} className="tile sticky bottom-3 z-10 !gap-5 !bg-sos text-white shadow-lg hover:!bg-[#7f1d1d] sm:!min-h-[110px]">
         <Siren size={44} className="shrink-0" aria-hidden /><span><strong className="block text-[28px] leading-tight">Emergency SOS</strong><span className="hidden sm:inline">Alerts our team and {p.contactName?.split(" ")[0] ?? "your family"}</span></span>

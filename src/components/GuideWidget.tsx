@@ -40,7 +40,7 @@ export function GuideIntro() {
     speak(WELCOME[l], l, () => { if (run.current === mine) setPlaying(false); });
   };
   return (
-    <section aria-label="Hear about it or ask" className="mt-7 max-w-[34rem] rounded-[18px] bg-white p-4">
+    <section id="guide-intro" aria-label="Hear about it or ask" className="mt-7 rounded-[22px] bg-white p-5 shadow-xl shadow-ink/10">
       <p className="mb-3 font-semibold">New here? Hear it in a minute, or just ask.</p>
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn btn-primary" onClick={() => (playing ? stop() : void play(lang))}>{playing ? <Square size={18} aria-hidden /> : <Volume2 size={20} aria-hidden />} {playing ? "Stop" : "Listen"}</button>
@@ -58,10 +58,10 @@ export function GuideWidget({ role }: { role: Role | null }) {
   const path = usePathname();
   // Staff and companions have their own screens. Members keep their own helper inside the app.
   if (!PAGES.includes(path) || (role && role !== "PAYER" && role !== "PARENT")) return null;
-  return <Guide key={path} signedIn={!!role} />;
+  return <Guide key={path} signedIn={!!role} front={path === "/"} />;
 }
 
-function Guide({ signedIn }: { signedIn: boolean }) {
+function Guide({ signedIn, front }: { signedIn: boolean; front: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -115,11 +115,20 @@ function Guide({ signedIn }: { signedIn: boolean }) {
   }, [start]);
   useEffect(() => { if (msgs.length || busy) end.current?.scrollIntoView({ block: "end" }); }, [msgs, busy]);
   const close = () => { voice.stop(); hush(); ref.current?.close(); };
+  // The front page has its own Ask button. This one waits until that is out of sight.
+  const [near, setNear] = useState(front);
+  useEffect(() => {
+    const el = document.getElementById("guide-intro");
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setNear(e.isIntersecting));
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
   const last = msgs.at(-1);
 
   return (
     <>
-      <button type="button" onClick={() => openGuide({ lang })} className="no-print btn btn-primary fixed bottom-[calc(1.25rem+var(--safe-bottom))] right-4 z-30 min-h-14 rounded-full !px-5 shadow-lg shadow-ink/20">
+      <button type="button" onClick={() => openGuide({ lang })} className={`${near ? "invisible " : ""}no-print btn btn-primary fixed bottom-[calc(1.25rem+var(--safe-bottom))] right-4 z-30 min-h-14 rounded-full !px-5 shadow-lg shadow-ink/20`}>
         <MessageCircleQuestion size={22} aria-hidden /> Ask {BRAND}
       </button>
       <dialog ref={ref} aria-label={`${BRAND} guide`} onClose={() => hush()} className="m-0 ml-auto h-dvh max-h-none w-full max-w-none bg-mist p-0 text-ink backdrop:bg-ink/55 sm:w-[30rem] [[data-ui-mode=senior]_&]:sm:w-[42rem]">

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Coffee, Printer } from "lucide-react";
+import { CalendarHeart, Coffee, HeartPulse, Pill, Printer, ReceiptText } from "lucide-react";
 import { ActionButton } from "@/components/ActionButton";
 import { CardActions } from "@/components/PrintButton";
 import { Consent } from "@/components/Consent";
@@ -74,13 +74,22 @@ export default async function Page() {
         {proposals > 0 && <p className="mb-6 rounded-[14px] bg-clay-soft p-4"><strong>{proposals} {proposals === 1 ? "medicine" : "medicines"} to check</strong> from a paper you sent. <Link className="link" href="/dashboard/documents">Compare and approve</Link></p>}
         {renew.length > 0 && <p className="mb-6 rounded-[14px] bg-clay-soft p-4"><strong>Needs renewing:</strong> {renew.map((d) => d.title).join(", ")}. <Link className="link" href="/dashboard/documents">Open Documents</Link></p>}
 
+        <ul className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {([
+            ["/dashboard/health", Pill, "Medicines taken", `${meds.filter((m) => m.taken).length} of ${meds.length}`],
+            ["/dashboard/health", HeartPulse, "Blood pressure", vital ? `${vital.systolic}/${vital.diastolic}` : "None yet"],
+            ["/dashboard/plan", CalendarHeart, sub ? "Visits left on plan" : "Pay per visit", sub ? String(sub.creditsRemaining) : "No plan"],
+            ["/dashboard/spending", ReceiptText, "To pay back", money(owed._sum.amountInr ?? 0, "INR")],
+          ] as const).map(([href, Icon, label, value]) => <li key={label}><Link href={href} className="card flex h-full flex-col gap-3 p-4 hover:bg-sage"><span aria-hidden className="flex size-10 items-center justify-center rounded-xl bg-sage text-teal-deep"><Icon size={21} /></span><span><strong className="display block text-4xl">{value}</strong><span className="text-sm text-muted">{label}</span></span></Link></li>)}
+        </ul>
+
         <div className="grid items-start gap-6 lg:grid-cols-[1.6fr_1fr]">
           <div className="space-y-6">
-            <section className="card p-5">
-              <h2 className="mb-3 font-semibold text-muted">Next visit</h2>
+            <section className="next-visit card p-5">
+              <h2 className="mb-3 font-semibold">Next visit</h2>
               {visit ? (
-                <Link href={`/dashboard/visits/${visit.id}`} className="block rounded-lg hover:bg-mist">
-                  <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="display text-3xl">{fmtDateTime(visit.scheduledAt)}</p><p className="mt-1">{service(visit.serviceType).name}, {visit.hospitalOrLocation}</p></div><StatusTag status={visit.status} /></div>
+                <Link href={`/dashboard/visits/${visit.id}`} className="block rounded-lg">
+                  <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="display text-4xl sm:text-5xl">{fmtDateTime(visit.scheduledAt)}</p><p className="mt-1">{service(visit.serviceType).name}, {visit.hospitalOrLocation}</p></div><StatusTag status={visit.status} /></div>
                   {visit.companion && <div className="mt-4 flex items-center gap-3"><Avatar name={visit.companion.user.name} /><div><p className="font-semibold">{visit.companion.user.name}</p><p className="text-sm text-muted">{visit.companion.qualification}. Speaks {visit.companion.languages}</p></div></div>}
                 </Link>
               ) : <Empty>Nothing is booked. <Link href="/dashboard/book" className="link">Book a visit</Link>, or ask the helper to do it for you.</Empty>}
@@ -105,9 +114,7 @@ export default async function Page() {
             <section className="card divide-y divide-line px-5">
               <Link href="/dashboard/documents" className="flex items-baseline justify-between py-4 hover:text-teal"><span>Documents</span><span className="font-semibold">Open</span></Link>
               <Link href="/dashboard/doctor" className="flex items-baseline justify-between py-4 hover:text-teal"><span>Summary for the doctor</span><span className="font-semibold">Print</span></Link>
-              <Link href="/dashboard/spending" className="flex items-baseline justify-between py-4 hover:text-teal"><span>Spent on visits, to pay back</span><span className="font-mono text-lg font-semibold">{money(owed._sum.amountInr ?? 0, "INR")}</span></Link>
-              <Link href="/dashboard/health" className="flex items-baseline justify-between py-4 hover:text-teal"><span>Latest blood pressure</span><span className="font-mono text-lg font-semibold">{vital ? `${vital.systolic}/${vital.diastolic}` : "None yet"}</span></Link>
-              <Link href="/dashboard/plan" className="flex items-baseline justify-between py-4 hover:text-teal"><span>{sub ? plan(sub.planTier)!.name : "No plan, pay per visit"}</span><span className="font-mono text-lg font-semibold">{sub ? `${sub.creditsRemaining} left` : ""}</span></Link>
+              <Link href="/dashboard/plan" className="flex items-baseline justify-between py-4 hover:text-teal"><span>Your plan</span><span className="font-semibold">{sub ? plan(sub.planTier)!.name : "Pay per visit"}</span></Link>
             </section>
             <section className="card p-5"><h2 className="mb-3 font-semibold text-muted">WhatsApp updates</h2><Feed items={feed} /></section>
           </div>

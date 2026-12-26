@@ -15,7 +15,7 @@ test("a brother is invited, signs up from the link and sees only what was switch
   await peter.getByLabel(/name/i).first().fill("Peter Fernandes");
   await peter.getByLabel(/email/i).fill("peter.circle@example.com");
   await peter.getByLabel(/password/i).fill("long-enough-pass");
-  await peter.locator("form button:not([type=button])").click();
+  await peter.locator("main form button:not([type=button])").click();
   await peter.getByRole("button", { name: "Join the circle" }).click();
   await expect(peter.getByRole("heading", { name: "Joseph Fernandes" })).toBeVisible();
   await expect(peter.getByRole("heading", { name: "Coming up" })).toBeVisible();

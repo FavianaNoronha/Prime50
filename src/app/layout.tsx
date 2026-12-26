@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 import "./globals.css";
 import { BRAND, DEMO_MODE } from "@/lib/catalog";
+import { HASHTAG } from "@/lib/site";
 import { getUser } from "@/lib/auth";
 import { TopBar } from "@/components/TopBar";
 import { DemoBar } from "@/components/DemoBar";
@@ -16,6 +17,8 @@ import { PwaRegister } from "@/components/PwaRegister";
 export const metadata: Metadata = {
   title: { default: `${BRAND}: if you're 50+, you're eligible`, template: `%s · ${BRAND}` },
   description: "A health and life concierge club for people over 50 in Goa, Mangalore and Hyderabad, and for the families who love them from a distance.",
+  keywords: ["Elderlycare", "elderly care", "care for parents", "doctor visit companion", "Goa", "Mangalore", "Udupi", "Hyderabad"],
+  openGraph: { type: "website", siteName: BRAND, title: `${BRAND}: help for your parents, wherever you live`, description: `Hospital visits, errands and daily check-ins for parents over 50 in Goa, Mangalore and Hyderabad. ${HASHTAG}` },
   applicationName: BRAND,
   appleWebApp: { capable: true, title: BRAND },
 };

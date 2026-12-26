@@ -1,3 +1,4 @@
+import { BRAND } from "@/lib/catalog";
 import { HttpError, requireUser, route } from "@/lib/api";
 import { parentScope } from "@/lib/access";
 import type { Can } from "@/lib/circle-rules";
@@ -9,7 +10,7 @@ import { readUpload } from "@/lib/storage";
 export const GET = route(async (req, { name }) => {
   const q = new URL(req.url).searchParams;
   if (q.has("sig")) {
-    if (!linkIsGood(name, q.get("exp"), q.get("sig"))) throw new HttpError(403, "This link has run out. Please open the file in Prime50.");
+    if (!linkIsGood(name, q.get("exp"), q.get("sig"))) throw new HttpError(403, `This link has run out. Please open the file in ${BRAND}.`);
     return send(req, `/api/files/${name}`);
   }
   const user = await requireUser();

@@ -4,7 +4,7 @@ import type { CompanionMatchPref, Prisma, User } from "@prisma/client";
 import { assertParent } from "./access";
 import { HttpError } from "./api";
 import { canReview } from "./booking-state";
-import { service } from "./catalog";
+import { BRAND, service } from "./catalog";
 import { db } from "./db";
 import { firstName, fmtDay } from "./format";
 import { notifyFamily, notifyOther } from "./notifications";
@@ -44,7 +44,7 @@ export async function submitReview(user: User, d: ReviewInput, saveVoice?: () =>
     if (!d.companionSafetyNote) throw new HttpError(400, "Please write what you noticed.");
     const note = { companionSafetyNote: d.companionSafetyNote, opsResolvedAt: null, opsNote: null };
     const review = await db.visitReview.upsert({ where: key, create: { ...base, ...note }, update: note });
-    await notifyOther("Prime50 Ops Desk", `Home-safety note from ${user.name} about ${b.parent.fullName}: ${d.companionSafetyNote}`, { parentId: b.parentId, bookingId: b.id });
+    await notifyOther(`${BRAND} Ops Desk`, `Home-safety note from ${user.name} about ${b.parent.fullName}: ${d.companionSafetyNote}`, { parentId: b.parentId, bookingId: b.id });
     return { review };
   }
 
@@ -62,7 +62,7 @@ export async function submitReview(user: User, d: ReviewInput, saveVoice?: () =>
   });
   if (d.preference) await setPreference(user, b.parentId, b.companionId, d.preference, d.privateReason);
   if (flagged)
-    await notifyOther("Prime50 Ops Desk", `Quality follow-up: ${b.parent.fullName}'s ${service(b.serviceType).name.toLowerCase()} on ${fmtDay(b.scheduledAt)} was rated ${overall} by ${user.name}. Please call them.`, { parentId: b.parentId, bookingId: b.id });
+    await notifyOther(`${BRAND} Ops Desk`, `Quality follow-up: ${b.parent.fullName}'s ${service(b.serviceType).name.toLowerCase()} on ${fmtDay(b.scheduledAt)} was rated ${overall} by ${user.name}. Please call them.`, { parentId: b.parentId, bookingId: b.id });
   return { review, companion: rating };
 }
 

@@ -48,11 +48,12 @@ export function ChaiRadio({ parentId, done, lines, weather, note }: ChaiProps) {
   };
 
   return (
-    <section aria-label="Morning Chai and Radio" className="rounded-[18px] border-2 border-ink bg-sage p-4">
+    <section aria-label="Morning Chai and Radio" className="radio">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-[26px] font-bold leading-tight">Morning Chai &amp; Radio</h2>
         <span aria-hidden className="flex gap-1.5">{[0, 1, 2].map((i) => <span key={i} className={`size-3 rounded-full border-2 border-ink ${playing ? "bg-sos" : "bg-brass"}`} />)}</span>
       </div>
+      <div aria-hidden className="radio-dial"><i /><span>88</span><span>94</span><span>100</span><span>106</span></div>
       {error && <p role="alert" className="mt-3 font-bold text-sos">{error}</p>}
       {tap ? (
         <div className="mt-3 rounded-xl border-2 border-teal bg-white p-4" role="status">

@@ -1,3 +1,4 @@
+import { BRAND } from "@/lib/catalog";
 import "server-only";
 import type { User } from "@prisma/client";
 import { assertParent } from "./access";
@@ -19,7 +20,7 @@ export async function addExpense(user: User, bookingId: string, d: { what: strin
   if (!["IN_PROGRESS", "COMPLETED"].includes(b.status)) throw new HttpError(400, "You can add spending from check-in until the report is sent.");
   const receiptUrl = receipt ? await saveUpload(receipt) : null;
   const e = await db.visitExpense.create({ data: { ...d, bookingId, parentId: b.parentId, receiptUrl, addedBy: user.name } });
-  await notifyFamily(b.parent, `${user.name} paid ${money(d.amountInr, "INR")} for ${firstName(b.parent.fullName)}: ${d.what}. ${receiptUrl ? "The receipt is" : "There is no receipt. The details are"} in Prime50.`, bookingId);
+  await notifyFamily(b.parent, `${user.name} paid ${money(d.amountInr, "INR")} for ${firstName(b.parent.fullName)}: ${d.what}. ${receiptUrl ? "The receipt is" : "There is no receipt. The details are"} in ${BRAND}.`, bookingId);
   return e;
 }
 

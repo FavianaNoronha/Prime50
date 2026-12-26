@@ -1,3 +1,4 @@
+import { BRAND } from "@/lib/catalog";
 import "server-only";
 import type { ParentProfile, User } from "@prisma/client";
 import { HttpError } from "./api";
@@ -11,7 +12,7 @@ export async function sendCareMessage(user: User, parent: ParentProfile, text: s
   if (!team && !parent.careManagerId) throw new HttpError(400, "No care manager has been chosen for this member yet.");
   const m = await db.careMessage.create({ data: { parentId: parent.id, fromName: user.name, fromTeam: team, text: maskIds(text) } });
   // The words stay in Prime50. The alert only says that there is a message.
-  if (team) await notifyFamily(parent, `${user.name} has written to you about ${firstName(parent.fullName)}. Open "Care manager" in Prime50 to read it.`);
+  if (team) await notifyFamily(parent, `${user.name} has written to you about ${firstName(parent.fullName)}. Open "Care manager" in ${BRAND} to read it.`);
   else await notifyOps(`${user.name} has written about ${parent.fullName}.`, { parentId: parent.id });
   return m;
 }

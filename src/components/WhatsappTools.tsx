@@ -1,4 +1,5 @@
 "use client";
+import { BRAND } from "@/lib/catalog";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { Paperclip, Send } from "lucide-react";
@@ -10,7 +11,7 @@ export function ConnectPhone({ parentId, label }: { parentId?: string; label: st
   const [r, setR] = useState<{ text: string; url: string | null } | null>(null);
   const [error, setError] = useState("");
   if (r) return (
-    <div className="space-y-2 rounded-[14px] border border-line p-4"><p>From that phone, send this message to Prime50 on WhatsApp within 30 minutes:</p><p className="font-mono text-xl font-semibold">{r.text}</p>{r.url ? <a className="btn btn-primary" href={r.url} target="_blank" rel="noreferrer">Open WhatsApp</a> : <p className="text-sm text-muted">Prime50&rsquo;s WhatsApp number is not set up yet, so this will work once it is.</p>}</div>
+    <div className="space-y-2 rounded-[14px] border border-line p-4"><p>From that phone, send this message to {BRAND} on WhatsApp within 30 minutes:</p><p className="font-mono text-xl font-semibold">{r.text}</p>{r.url ? <a className="btn btn-primary" href={r.url} target="_blank" rel="noreferrer">Open WhatsApp</a> : <p className="text-sm text-muted">{BRAND}&rsquo;s WhatsApp number is not set up yet, so this will work once it is.</p>}</div>
   );
   return <><button type="button" className="btn btn-quiet" onClick={async () => { setError(""); try { setR(await call("/api/whatsapp/link", "POST", { parentId })); } catch (e) { setError((e as Error).message); } }}>{label}</button><ErrorNote>{error}</ErrorNote></>;
 }

@@ -1,3 +1,4 @@
+import { BRAND } from "@/lib/catalog";
 import "server-only";
 import { randomInt } from "node:crypto";
 import type { ParentProfile, User, WhatsappLink } from "@prisma/client";
@@ -20,7 +21,7 @@ import { LINK_WORD, findCode, type InMessage } from "./whatsapp-inbound";
 const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const PRIVACY = "Please never send bank PINs, OTPs or a full Aadhaar number here. A masked ID is fine.";
 const HELP = `Send me a photo or PDF of a prescription, lab report or insurance card and I will file it. Forward any message that worries you and I will check if it is a scam. ${PRIVACY}`;
-const UNKNOWN = "Namaste! This number is not linked to a Prime50 family yet, so I cannot file anything from it. Please sign in to Prime50, open WhatsApp in the menu and tap Connect.";
+const UNKNOWN = `Namaste! This number is not linked to a ${BRAND} family yet, so I cannot file anything from it. Please sign in to ${BRAND}, open WhatsApp in the menu and tap Connect.`;
 export const mayWrite = (u: Pick<User, "role">) => u.role === "PAYER" || u.role === "PARENT";
 
 export type Sender = WhatsappLink & { user: User };
@@ -36,7 +37,7 @@ export async function startLink(user: User, parentId: string | null) {
 
 async function finishLink(from: string, code: string) {
   const link = await db.whatsappLink.findUnique({ where: { code }, include: { parent: true, user: true } });
-  if (!link || !link.codeExpiresAt || link.codeExpiresAt < new Date()) return "That code has run out. Please tap Connect in Prime50 again for a new one.";
+  if (!link || !link.codeExpiresAt || link.codeExpiresAt < new Date()) return `That code has run out. Please tap Connect in ${BRAND} again for a new one.`;
   await db.$transaction([
     db.whatsappLink.deleteMany({ where: { id: { not: link.id }, OR: [{ phone: from }, { userId: link.userId, parentId: link.parentId, phone: { not: null } }] } }),
     db.whatsappLink.update({ where: { id: link.id }, data: { phone: from, code: null, codeExpiresAt: null, linkedAt: new Date(), lastInboundAt: new Date() } }),
@@ -107,11 +108,11 @@ export async function answer(s: Sender, m: { text: string; file: File | null; ki
   if (/^(stop|unsubscribe|band karo)[.! ]*$/i.test(text)) {
     await forgetWaiting(s);
     if (s.phone) await db.whatsappLink.delete({ where: { id: s.id } });
-    return { outcome: "STOP", text: "You are disconnected. I will not message this number again. You can connect again from Prime50 at any time." };
+    return { outcome: "STOP", text: `You are disconnected. I will not message this number again. You can connect again from ${BRAND} at any time.` };
   }
   if (!mayWrite(s.user)) return { outcome: "NOT_FAMILY", text: "Files can be sent in by families only. Please use the companion app for your visits." };
   const members = await membersOf(s);
-  if (!members.length) return { outcome: "NO_MEMBER", text: "There is no member on your account yet. Please add one in Prime50 first." };
+  if (!members.length) return { outcome: "NO_MEMBER", text: `There is no member on your account yet. Please add one in ${BRAND} first.` };
   const waiting = parseJson<Waiting[]>(s.pendingJson, []);
 
   if (m.file) {
@@ -162,7 +163,7 @@ export async function answer(s: Sender, m: { text: string; file: File | null; ki
   }
   if (detectIntent(text) === "emergency") {
     await notifyOps(`WhatsApp from ${sentBy(s, members).name}, possible emergency: "${maskIds(text).slice(0, 200)}". Please call now. Members: ${members.map((p) => `${p.fullName} ${p.phone ?? ""}`).join(", ")}.`, { parentId: members[0].id });
-    return { outcome: "EMERGENCY", text: "If someone is in danger, call 112 now. I have told our team, and they will call you. You can also press the red SOS button in Prime50." };
+    return { outcome: "EMERGENCY", text: `If someone is in danger, call 112 now. I have told our team, and they will call you. You can also press the red SOS button in ${BRAND}.` };
   }
   if (text.length > 80 || /https?:|www\./i.test(text)) return { outcome: "SCAM_LOW", text: scamReply("LOW", [], v.advice) };
   return { outcome: "HELP", text: waiting.length ? `I still have ${waiting.length === 1 ? "a paper" : "some papers"} waiting. Who is it for: ${members.map((p) => firstName(p.fullName)).join(" or ")}? Reply CANCEL and I will not keep it.` : HELP };

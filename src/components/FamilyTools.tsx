@@ -1,4 +1,5 @@
 "use client";
+import { BRAND } from "@/lib/catalog";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Check, Circle, Copy, Send } from "lucide-react";
@@ -21,7 +22,7 @@ export function InviteForm({ parentId, member }: { parentId: string; member: str
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   if (link) {
-    const text = `${link.name}, join ${member}'s family circle on Prime50: ${link.url}`;
+    const text = `${link.name}, join ${member}'s family circle on ${BRAND}: ${link.url}`;
     return (
       <div role="status" className="space-y-3 rounded-lg bg-sage p-4">
         <p className="font-semibold">Send this link to {link.name}. It works once, for {link.days} days, and is not shown again.</p>

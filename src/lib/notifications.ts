@@ -1,3 +1,4 @@
+import { BRAND } from "@/lib/catalog";
 import "server-only";
 import { after } from "next/server";
 import type { ParentProfile, WhatsappLink } from "@prisma/client";
@@ -47,4 +48,4 @@ export async function notifyOther(recipient: string, body: string, extra: Extra 
 
 /** To our own desk. OPS_WHATSAPP is the desk's number with its country code, once there is one. */
 export const notifyOps = (body: string, extra: Extra = {}) =>
-  send({ recipient: "Prime50 Ops Desk", body, ...extra }, process.env.OPS_WHATSAPP ? { phone: process.env.OPS_WHATSAPP.replace(/\D/g, ""), lastInboundAt: null } : null);
+  send({ recipient: `${BRAND} Ops Desk`, body, ...extra }, process.env.OPS_WHATSAPP ? { phone: process.env.OPS_WHATSAPP.replace(/\D/g, ""), lastInboundAt: null } : null);

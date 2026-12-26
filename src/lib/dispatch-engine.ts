@@ -3,7 +3,7 @@ import type { Booking, CompanionProfile, ParentProfile, Prisma, User } from "@pr
 import { HttpError } from "./api";
 import { assertParent } from "./access";
 import { BACKUP_SLA_HOURS, rescheduleProblem } from "./booking-rules";
-import { service } from "./catalog";
+import { BRAND, service } from "./catalog";
 import { db } from "./db";
 import { TIERS, TRAVEL_BUFFER_MIN, tierCan, tooClose, type Slot } from "./dispatch-rules";
 import { firstName, fmtDateTime } from "./format";
@@ -74,7 +74,7 @@ export async function dispatchBackup(bookingId: string) {
     if (failed.includes(c.id)) continue;
     try {
       await assignCompanion(b.id, c.id);
-      await db.bookingEvent.create({ data: { bookingId: b.id, companionId: c.id, kind: "BACKUP", byName: "Prime50", note: `${c.user.name} takes over this visit.` } });
+      await db.bookingEvent.create({ data: { bookingId: b.id, companionId: c.id, kind: "BACKUP", byName: BRAND, note: `${c.user.name} takes over this visit.` } });
       return c;
     } catch (e) {
       if (!(e instanceof HttpError)) throw e; // busy or not suitable: try the next person

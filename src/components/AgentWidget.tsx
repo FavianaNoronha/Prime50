@@ -1,4 +1,5 @@
 "use client";
+import { BRAND } from "@/lib/catalog";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -88,10 +89,10 @@ export function AgentWidget({ parentId, parentName, isMember, measure }: { paren
 
   return (
     <>
-      <button type="button" onClick={() => openAgent()} className="only-family btn btn-primary fixed bottom-5 right-4 z-30 min-h-14 rounded-full !px-5 shadow-lg shadow-ink/20">
-        <MessageCircleHeart size={22} aria-hidden /> Ask {`Prime50`}
+      <button type="button" onClick={() => openAgent()} className="only-family btn btn-primary ask-float fixed bottom-5 right-4 z-30 min-h-14 min-w-14 rounded-full !px-4 md:!px-5 shadow-lg shadow-ink/20">
+        <MessageCircleHeart size={22} aria-hidden /> <span className="sr-only md:not-sr-only">Ask {BRAND}</span>
       </button>
-      <dialog ref={ref} aria-label="Prime50 helper" className="m-0 ml-auto h-dvh max-h-none w-full max-w-none bg-mist p-0 text-ink backdrop:bg-ink/55 sm:w-[30rem] [[data-ui-mode=senior]_&]:sm:w-[42rem]">
+      <dialog ref={ref} aria-label={`${BRAND} helper`} className="m-0 ml-auto h-dvh max-h-none w-full max-w-none bg-mist p-0 text-ink backdrop:bg-ink/55 sm:w-[30rem] [[data-ui-mode=senior]_&]:sm:w-[42rem]">
         <div className="flex h-full flex-col">
           <div className="flex items-center gap-2 border-b border-line bg-white px-4 py-3">
             <h2 className="display text-2xl">Your helper</h2>

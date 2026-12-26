@@ -1,7 +1,7 @@
 import "server-only";
 import type { User } from "@prisma/client";
 import { HttpError } from "./api";
-import { CITIES, service } from "./catalog";
+import { BRAND, CITIES, service } from "./catalog";
 import { db } from "./db";
 import { announce, findClash, place } from "./dispatch-engine";
 import { fmtDateTime, fmtDay, fmtTime, money } from "./format";
@@ -31,13 +31,13 @@ export async function offerNext(bookingId: string, now = new Date()) {
     });
     if (!offer) return null;
     // Nothing about the member goes out before the companion accepts.
-    await notifyOther(c.user.phone ?? c.user.email, `New job request: ${s.name}, ${fmtDateTime(b.scheduledAt)}, ${CITIES[b.parent.city].label}. You earn ${money(s.payoutInr, "INR")}. Please answer by ${fmtDay(expiresAt)}, ${fmtTime(expiresAt)}, in Prime50.`, { bookingId: b.id });
+    await notifyOther(c.user.phone ?? c.user.email, `New job request: ${s.name}, ${fmtDateTime(b.scheduledAt)}, ${CITIES[b.parent.city].label}. You earn ${money(s.payoutInr, "INR")}. Please answer by ${fmtDay(expiresAt)}, ${fmtTime(expiresAt)}, in ${BRAND}.`, { bookingId: b.id });
     return offer;
   }
   // Ops hears once for each visit time. The visit stays open, so someone who switches on later is still asked.
   const mark = b.scheduledAt.toISOString();
   if (!b.events.some((e) => e.kind === "NO_HELPER" && e.note === mark)) {
-    await db.bookingEvent.create({ data: { bookingId: b.id, kind: "NO_HELPER", byName: "Prime50", note: mark } });
+    await db.bookingEvent.create({ data: { bookingId: b.id, kind: "NO_HELPER", byName: BRAND, note: mark } });
     await notifyOps(`Nobody has taken the visit for ${b.parent.fullName}, ${fmtDateTime(b.scheduledAt)}. Please choose someone in Dispatch.`, { parentId: b.parentId, bookingId: b.id });
   }
   return null;

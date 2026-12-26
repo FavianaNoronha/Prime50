@@ -5,7 +5,7 @@ import { initials } from "@/lib/format";
 
 /** Monogram until companions upload a verified photo. */
 export function Avatar({ name, big }: { name: string; big?: boolean }) {
-  return <span aria-hidden className={`display inline-flex shrink-0 items-center justify-center rounded-full bg-sage text-teal ${big ? "size-20 text-4xl" : "size-11 text-xl"}`}>{initials(name)}</span>;
+  return <span aria-hidden className={`display inline-flex shrink-0 items-center justify-center rounded-full bg-marigold text-ink ${big ? "size-20 text-4xl" : "size-11 text-xl"}`}>{initials(name)}</span>;
 }
 
 export function StatusTag({ status }: { status: BookingStatus }) {
@@ -15,8 +15,8 @@ export function StatusTag({ status }: { status: BookingStatus }) {
 
 export function PageHead({ title, sub, children }: { title: string; sub?: string; children?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div><h1 className="display text-4xl sm:text-5xl">{title}</h1>{sub && <p className="mt-2 max-w-prose text-muted">{sub}</p>}</div>
+    <div className="page-head mb-6 flex flex-wrap items-end justify-between gap-4">
+      <div><h1 className="display text-4xl sm:text-6xl">{title}</h1>{sub && <p className="mt-2 max-w-prose text-muted">{sub}</p>}</div>
       {children}
     </div>
   );

@@ -172,3 +172,15 @@ npm run test:e2e
 - `src/lib/ai`: the helper, its tools, scam checks and visit reports
 - `src/components`: screens and shared parts
 - `prisma`: database schema and demo data
+
+## Guide for first-time visitors
+
+The front page has **Listen** and **Ask a question**. The guide explains the service, answers questions and books a first visit, by text or voice, in five languages. It cannot read any member's data and saves nothing from the chat. An account, the 50+ check and the booking are saved together only when the visitor submits the form.
+
+- Without `ANTHROPIC_API_KEY` a built-in guide answers. With a key, a real AI answers up to `GUIDE_AI_PER_DAY` messages a day (30 for one visitor), then the built-in guide takes over.
+- Reading aloud and listening use the browser's or phone's own speech service. Voices differ by device. The Hindi, Kannada, Telugu and Marathi introductions in `src/lib/ai/guide.ts` need checking by native speakers.
+
+## Name, look and pictures
+
+- The name comes from `NEXT_PUBLIC_BRAND_NAME`. Change it, rebuild the website, and run `npm run app:sync` for the phone apps.
+- The coast scene and the people in `src/components/Scene.tsx`, `People.tsx` and `landing/Moments.tsx` are original drawings made for this project. No stock photos are used. If photos are added, use ones with a signed model release, or your own with written consent, and note the source and licence here. Do not present stock models as members.

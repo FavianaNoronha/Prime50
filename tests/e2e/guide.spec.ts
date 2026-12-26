@@ -50,18 +50,30 @@ test("a newcomer hears what it is, asks, and books a first visit", async ({ page
 
 test("someone with an account takes the visit through sign-in to the booking page", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /^Ask / }).last().click();
+  await page.getByRole("button", { name: "Ask a question" }).click();
   const guide = page.getByRole("dialog", { name: /guide/ });
   await guide.getByLabel("Your question").fill("Book a bank errand tomorrow at 11 am at Kadri branch");
   await guide.getByRole("button", { name: "Send" }).click();
   await guide.getByRole("button", { name: "Book this visit" }).click();
   await guide.getByRole("link", { name: "Sign in and book" }).click();
+  await page.waitForURL(/\/login/);
   await page.getByLabel("Email").fill("rohan@demo.prime50.in");
   await page.getByLabel("Password").fill("demo1234");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.waitForURL(/\/dashboard\/book/);
   await expect(page.getByText(/Life-admin errand for/)).toBeVisible();
   await expect(page.getByText("Kadri branch")).toBeVisible();
+});
+
+test("#Elderlycare is for families and search, never on a parent's own screens", async ({ page }) => {
+  const tag = page.getByText("#Elderlycare");
+  await page.goto("/");
+  await expect(tag).toBeVisible();
+  await expect(page.locator('meta[property="og:description"]')).toHaveAttribute("content", /#Elderlycare/);
+  await mode(page, "50+ Easy");
+  await expect(tag).toBeHidden();
+  await as(page, "meera");
+  await expect(tag).toHaveCount(0);
 });
 
 test("the guide fits a phone in both styles, and stays away from staff and member screens", async ({ page }) => {

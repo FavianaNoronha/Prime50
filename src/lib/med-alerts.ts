@@ -1,5 +1,5 @@
 import "server-only";
-import { SLOTS, SLOT_LABEL } from "./catalog";
+import { BRAND, SLOTS, SLOT_LABEL } from "./catalog";
 import { db } from "./db";
 import { firstName, fromIst, istClock, istDate } from "./format";
 import { MED_LADDER, medStep } from "./med-ladder";
@@ -23,7 +23,7 @@ export async function runMedAlerts(now = new Date()) {
     // The unique row is claimed first, so two timers can never both send the message.
     try { await db.medReminder.create({ data: { parentId: p.id, dateKey, slot, step, createdAt: now } }); } catch { continue; }
     const name = firstName(p.fullName), when = SLOT_LABEL[slot].toLowerCase(), names = [...new Set(left.map((m) => m.name))].join(", ");
-    if (step === "MEMBER") await notifyMember(p, `${name} ji, have you had your ${when} medicines? ${names}. If yes, please tap "I took this" in Prime50.`);
+    if (step === "MEMBER") await notifyMember(p, `${name} ji, have you had your ${when} medicines? ${names}. If yes, please tap "I took this" in ${BRAND}.`);
     else {
       const body = `${name} has not ticked off the ${when} medicines yet: ${names}. They may have taken them and forgotten to tap, so a quick call helps. Please do not suggest a double dose. Ask the doctor or pharmacist if one was missed.`;
       await notifyFamily(p, body);

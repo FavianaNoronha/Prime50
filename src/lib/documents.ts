@@ -1,3 +1,4 @@
+import { BRAND } from "@/lib/catalog";
 import "server-only";
 import type { EmergencyVaultDoc, User } from "@prisma/client";
 import { z } from "zod";
@@ -74,7 +75,7 @@ export async function remindExpiring(today = istDate()) {
     if (at === null) continue;
     const action = `REMINDED_${at}_${d.expiresOn}`;
     if (await db.docEvent.findFirst({ where: { docId: d.id, action } })) continue;
-    await logDoc(d, action, "Prime50");
+    await logDoc(d, action, BRAND);
     const day = new Date(d.expiresOn!).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
     await notifyFamily(d.parent, `${firstName(d.parent.fullName)}'s ${docName(d.docType).toLowerCase()} "${d.title}" ${d.expiresOn! < today ? `ran out on ${day}` : `runs out on ${day}`}. Once it is renewed, please add the new one in Documents.`);
     sent++;

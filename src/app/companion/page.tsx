@@ -30,7 +30,7 @@ export default async function Page() {
         <section key={title} className="mb-8">
           <h2 className="mb-3 font-semibold text-muted">{title}</h2>
           {list.length ? <ul className="space-y-3">{list.map((b) => (
-            <li key={b.id}><Link href={`/companion/visit/${b.id}`} className="card block p-4 hover:bg-mist"><div className="flex flex-wrap items-start justify-between gap-2"><p className="text-lg font-semibold">{b.parent.fullName}, {b.parent.age}</p>{b.status === "COMPLETED" ? <span className="tag tag-clay">Report needed</span> : <StatusTag status={b.status} />}</div><p>{fmtDateTime(b.scheduledAt)}</p><p>{service(b.serviceType).name}, {b.hospitalOrLocation}</p><p className="mt-1 text-sm text-muted">{b.parent.address}. Speaks {b.parent.languages}</p></Link></li>
+            <li key={b.id}><Link href={`/companion/visit/${b.id}`} className={`card block p-5 hover:bg-sage ${title === "Today" ? "!border-2 !border-teal" : ""}`}><div className="flex flex-wrap items-start justify-between gap-2"><p className="text-lg font-semibold">{b.parent.fullName}, {b.parent.age}</p>{b.status === "COMPLETED" ? <span className="tag tag-clay">Report needed</span> : <StatusTag status={b.status} />}</div><p>{fmtDateTime(b.scheduledAt)}</p><p>{service(b.serviceType).name}, {b.hospitalOrLocation}</p><p className="mt-1 text-sm text-muted">{b.parent.address}. Speaks {b.parent.languages}</p></Link></li>
           ))}</ul> : <Empty>{title === "Today" ? "No visits today." : "Nothing else is booked yet."}</Empty>}
         </section>
       ))}
