@@ -18,6 +18,7 @@
     "live:admin": "tsx scripts/make-admin.ts",
     "live:migration": "node scripts/postgres.mjs migration",
     "test:live": "node scripts/postgres.mjs test",
+    "test:team": "node scripts/postgres.mjs team",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "setup": "node scripts/ensure-setup.mjs",

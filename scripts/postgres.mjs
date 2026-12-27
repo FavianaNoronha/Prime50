@@ -1,5 +1,6 @@
 // Works with a real PostgreSQL that lives only while this runs.
 //   npm run test:live                    checks the app on PostgreSQL, then starts it the way the live site does
+//   npm run test:team                    starts the team test version the way Render does, and checks its password
 //   npm run live:migration -- <name>     writes the next database change after prisma/schema.prisma was edited
 import { execFileSync, spawn } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -65,6 +66,50 @@ async function live(dir) {
   } finally { process.kill(-server.pid, "SIGTERM"); }
 }
 
+/** The team's test version, built and started with the same two commands as in render.yaml. */
+async function team(dir) {
+  const env = { cwd: dir, NODE_ENV: "production", ONLINE_DATABASE_URL: `postgresql://test:[YOUR-PASSWORD]@localhost:${PORT}/live`, ONLINE_DATABASE_PASSWORD: "test", TEAM_PASSWORD: "mango-river-lamp", JWT_SECRET: "a".repeat(40), FILE_KEY: "b".repeat(40), RENDER_EXTERNAL_URL: "https://prime50-team.test", WEATHER: "off", TIMERS: "on", WHATSAPP_TOKEN: "must-not-be-used" };
+  const is = (what, ok) => { console.log(`${ok ? "ok  " : "FAIL"} ${what}`); if (!ok) process.exitCode = 1; };
+  const refuses = (more) => { try { run(process.execPath, ["scripts/team.mjs", "start", "-p", "3301"], { ...env, ...more }, "ignore"); return false; } catch { return true; } };
+  is("it does not start without a long password", refuses({ TEAM_PASSWORD: "" }) && refuses({ TEAM_PASSWORD: "short" }));
+  run(process.execPath, ["scripts/team.mjs", "build"], env, ["ignore", "ignore", "inherit"]);
+  run("npx", ["tsx", "prisma/seed.ts"], { cwd: dir, DATABASE_URL: url("live"), JWT_SECRET: env.JWT_SECRET, FILE_KEY: env.FILE_KEY }, "ignore");
+  const { cwd, ...rest } = env, server = spawn(process.execPath, ["--max-old-space-size=256", "scripts/team.mjs", "start"], { cwd, env: { ...process.env, ...rest, PORT: "3300" }, stdio: ["ignore", "ignore", "inherit"], detached: true });
+  try {
+    const at = "http://localhost:3300";
+    for (let i = 0; ; i++) { if (await fetch(`${at}/api/health`).then((r) => r.ok, () => false)) break; if (i > 120) throw new Error("The team version did not start."); await new Promise((r) => setTimeout(r, 500)); }
+    const jar = {};
+    const go = async (p, init = {}) => {
+      const r = await fetch(at + p, { redirect: "manual", ...init, headers: { ...init.headers, cookie: Object.entries(jar).map(([k, v]) => `${k}=${v}`).join("; ") } });
+      for (const c of r.headers.getSetCookie()) { const [k, ...v] = c.split(";")[0].split("="); jar[k] = v.join("="); }
+      return { status: r.status, to: r.headers.get("location"), robots: r.headers.get("x-robots-tag"), set: r.headers.getSetCookie(), text: await r.text() };
+    };
+    const json = (data) => ({ method: "POST", body: JSON.stringify(data), headers: { "Content-Type": "application/json" } });
+    const form = (password, to) => ({ method: "POST", body: new URLSearchParams({ password, to }) });
+    const demo = json({ email: "admin@demo.prime50.in" });
+    const shut = await Promise.all(["/", "/login", "/admin", "/contact", "/_next/image?url=%2Ficon-512.png&w=640&q=75"].map((p) => go(p)));
+    is("strangers only see the password page", shut.every((r) => r.status === 307 && r.to.startsWith("https://prime50-team.test/team?to=") && r.robots.includes("noindex")));
+    is("strangers cannot become a demo person", (await go("/api/auth/demo-switch", demo)).status === 401);
+    is("a pass-through header does not open it", (await go("/admin", { headers: { "x-middleware-subrequest": "src/middleware:src/middleware:src/middleware:src/middleware:src/middleware" } })).status === 307);
+    const page = await go("/team?to=%2F%22%3E%3Cscript%3Ealert(1)%3C%2Fscript%3E");
+    is("the password page is safe and says not to add real people", page.status === 200 && !page.text.includes("<script>alert") && /do not add real people/.test(page.text));
+    is("a wrong password is refused", (await go("/team", form("mango", "/admin"))).status === 401);
+    const away = await go("/team", form("mango-river-lamp", "//evil.example"));
+    is("the right one opens it, over https only, and never sends people elsewhere", away.status === 303 && away.to === "/" && /HttpOnly.*Secure/.test(away.set.join()));
+    is("then the whole team can look around as anyone", (await go("/")).status === 200 && (await go("/api/auth/demo-switch", demo)).status === 200 && (await go("/admin")).status === 200);
+    await go("/api/auth/demo-switch", json({ email: "rohan@demo.prime50.in" }));
+    is("a family's pages open", (await Promise.all(["/dashboard", "/dashboard/book", "/dashboard/plan"].map((p) => go(p)))).every((r) => r.status === 200));
+    // The free plan has 512 MB. Only this copy of the app is counted.
+    for (let i = 0; i < 6; i++) await Promise.all(["/dashboard", "/admin", "/admin/dispatch", "/parent", "/companion", "/"].map((p) => go(p, { headers: { "x-forwarded-for": "load" } })));
+    const mb = Math.round(String(execFileSync("ps", ["-axo", "pgid,rss"])).split("\n").map((l) => l.trim().split(/\s+/)).filter(([g]) => Number(g) === server.pid).reduce((n, [, r]) => n + Number(r), 0) / 1024);
+    is(`it fits the free plan's memory (${mb} MB)`, mb > 50 && mb < 450);
+    delete jar.p50_team;
+    is("someone signed in still needs the password", (await go("/dashboard")).status === 307);
+    const guesses = []; for (let i = 0; i < 12; i++) guesses.push((await go("/team", form(`guess-${i}`, "/"))).status);
+    is("guessing is slowed down", guesses.includes(429));
+  } finally { process.kill(-server.pid, "SIGTERM"); }
+}
+
 try {
   await pg.initialise(); await pg.start();
   for (const d of ["changes", "test", "live"]) await pg.createDatabase(d);
@@ -91,9 +136,12 @@ try {
     for (const f of String(run("git", ["ls-files", "-co", "--exclude-standard"], {}, "pipe")).split("\n").filter((f) => f && existsSync(f) && !/^(android|ios)\//.test(f))) cpSync(f, path.join(dir, f));
     cpSync(LIVE, path.join(dir, LIVE));
     run("cp", [process.platform === "darwin" ? "-cR" : "-R", "node_modules", dir]);
-    run("npx", ["prisma", "generate", "--schema", LIVE], { cwd: dir }, "ignore");
-    run("npx", ["vitest", "run", "--project", "api"], { cwd: dir, TEST_DATABASE_URL: url("test") });
-    await live(dir);
+    if (task === "team") await team(dir);
+    else {
+      run("npx", ["prisma", "generate", "--schema", LIVE], { cwd: dir }, "ignore");
+      run("npx", ["vitest", "run", "--project", "api"], { cwd: dir, TEST_DATABASE_URL: url("test") });
+      await live(dir);
+    }
   }
 } catch (e) { console.error(e.message ?? e); process.exitCode = 1; } finally {
   await pg.stop().catch(() => {});

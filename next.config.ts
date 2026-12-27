@@ -5,6 +5,8 @@ const config: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",
   outputFileTracingRoot: process.cwd(),
   poweredByHeader: false,
+  // The free host has little memory, so there each page is loaded when it is first opened.
+  experimental: { preloadEntriesOnStart: !process.env.TEAM_PASSWORD },
   devIndicators: false,
   async headers() {
     return [

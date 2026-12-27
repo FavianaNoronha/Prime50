@@ -129,15 +129,24 @@ While the app runs, it checks unanswered SOS alerts, job requests, missed chai, 
 - ₹150 travel pay and ₹150 for an extra hour to the companion, and $3 as the overseas price of the credit and of an extra hour (`src/lib/booking-rules.ts`).
 - Browser voice input does not support Konkani or Tulu, so those speakers type or use another language. Some browsers send speech to their own online service.
 
+## A test link for the team
+
+`render.yaml` puts a test version online for free, on Render, using the free online database below. It shows the sample families in demo mode. Nothing opens until someone types the team password, and search engines are told to stay away.
+
+1. Do the steps under "A free online database" first, with `--demo`.
+2. On Render choose New, then Blueprint, and pick this repository. Paste the two values from `.env.online`, and choose a `TEAM_PASSWORD` of at least 12 characters.
+3. Send the team the address and the password, separately.
+
+Limits of the free plan: it sleeps after 15 minutes without a visitor and takes about a minute to wake, uploaded files are lost when it sleeps, and reminders and SOS follow-ups only run while it is awake. Everyone in the team can open every sample account, so **no real person's details belong in it**. To shut someone out, change `TEAM_PASSWORD`. `npm run test:team` checks all this.
+
 ## Put it online
 
-GitHub stores this code but does not run it. `render.yaml` describes everything a host needs on Render: the app, a PostgreSQL database and a private disk for encrypted documents. It has been checked as a file, but not yet used on Render.
+GitHub stores this code but does not run it. `render.live.yaml` describes everything a host needs on Render: the app, a PostgreSQL database and a private disk for encrypted documents. It has been checked as a file, but not yet used on Render.
 
-1. Make the GitHub repository private.
-2. On Render choose New, then Blueprint, and pick the repository. Fill in the address and contact details it asks for.
-3. Copy `FILE_KEY` from Render to somewhere safe. Without it, stored documents cannot be opened again.
-4. In Render's shell run `npm run live:admin -- you@your-domain "Your Name"`. It prints a link, valid once, to choose the first admin password. Then it asks you to set up an authenticator app, because admins need a password and a code. If an admin loses their phone and backup codes, run it again with `--new-phone` at the end, once you are sure it is them.
-5. Add the keys below as each account is ready: Resend for password emails, WhatsApp, Razorpay.
+1. On Render choose New, then Blueprint, and pick the repository and write `render.live.yaml` under Blueprint Path. Fill in the address and contact details it asks for.
+2. Copy `FILE_KEY` from Render to somewhere safe. Without it, stored documents cannot be opened again.
+3. In Render's shell run `npm run live:admin -- you@your-domain "Your Name"`. It prints a link, valid once, to choose the first admin password. Then it asks you to set up an authenticator app, because admins need a password and a code. If an admin loses their phone and backup codes, run it again with `--new-phone` at the end, once you are sure it is them.
+4. Add the keys below as each account is ready: Resend for password emails, WhatsApp, Razorpay.
 
 The live site refuses to start in demo mode, or with weak secrets, no https address or no permanent disk. Its log lists what is not connected yet. **Until WhatsApp and `OPS_WHATSAPP` are set, an SOS only shows on the desk's screen, so someone must be watching it.** It does not call 112.
 
@@ -158,7 +167,7 @@ Uploaded documents are still saved on the computer that runs the app, not in the
 
 The free plan holds 500 MB, has **no backups**, and pauses after a week without use. That is fine for trying things out. Use a paid plan with backups before real families join. Never put the demo families in the live site's database: the live site refuses to start if it finds them.
 
-To use Supabase for the live site, set `DATABASE_URL` in Render to its Session pooler address with `?sslmode=require` at the end, and remove the `databases` part of `render.yaml`.
+To use Supabase for the live site, set `DATABASE_URL` in Render to its Session pooler address with `?sslmode=require` at the end, and remove the `databases` part of `render.live.yaml`.
 
 ### Contact details
 

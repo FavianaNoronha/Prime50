@@ -1,0 +1,37 @@
+# Everything the live site needs on Render: the app, its database and a private disk for encrypted documents.
+# On render.com choose New, then Blueprint, pick this repository and write render.live.yaml under "Blueprint Path". Render asks for each value marked "sync: false".
+services:
+  - type: web
+    name: prime50
+    runtime: node
+    region: singapore # the closest to India that Render has
+    plan: 0.5c-512mb
+    buildCommand: npm ci --include=dev && npm run build:live
+    startCommand: npm run start:live
+    healthCheckPath: /api/health
+    autoDeployTrigger: "off" # going live is your decision each time
+    disk:
+      name: documents
+      mountPath: /var/prime50
+      sizeGB: 5
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase: { name: prime50-db, property: connectionString }
+      - { key: JWT_SECRET, generateValue: true }
+      - { key: FILE_KEY, generateValue: true } # copy it somewhere safe: without it, stored documents cannot be opened
+      - { key: CRON_SECRET, generateValue: true }
+      - { key: STORAGE_DIR, value: /var/prime50/files }
+      - { key: NEXT_PUBLIC_DEMO_MODE, value: "false" }
+      - { key: TIMERS, value: "on" }
+      - { key: WEATHER, value: "off" } # the free weather service is for non-commercial use
+      - { key: NODE_VERSION, value: "24" }
+      - { key: APP_URL, sync: false } # https://your-domain, with nothing after it
+      - { key: NEXT_PUBLIC_CONTACT_EMAIL, sync: false }
+      - { key: NEXT_PUBLIC_CONTACT_PHONE, sync: false }
+      - { key: NEXT_PUBLIC_COMPANY_NAME, sync: false }
+databases:
+  - name: prime50-db
+    region: singapore
+    plan: 0.1c-256mb
+    diskSizeGB: 1 # it can grow later, but never shrink
+    ipAllowList: [] # only the app can reach it
