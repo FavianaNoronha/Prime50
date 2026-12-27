@@ -5,6 +5,7 @@ import { regionOf } from "./catalog";
 import { checked, hospitalsNear } from "./hospitals";
 import { comingLeave, worksAt } from "./helper";
 import { rankCompanions, type Pref } from "./match";
+import { sameName } from "./names";
 import { contactOf } from "./phone";
 import { trips, type Trip } from "./travel";
 import { policeOk } from "./work-rules";
@@ -59,9 +60,12 @@ export async function sosHelp(a: SosAlert & { parent: ParentProfile }) {
     const live = c.bookings.find((b) => b.liveAt && now.getTime() - b.liveAt.getTime() < FRESH_MS), here = live ? pointOf({ lat: live.liveLat, lng: live.liveLng }) : null, p = here ?? baseOf(c);
     return p ? [{ c, at: p, now: !!here, busy: c.bookings.find((b) => b.parentId !== a.parentId) ? true : false }] : [];
   })).slice(0, 10);
-  const [out, back] = await Promise.all([trips([at], wards.map((w) => w.at), { urgent: true }), trips(people.map((p) => p.at), [at], { urgent: true })]);
+  const mine = a.parent.preferredHospital, own = mine ? placed.find((x) => sameName(x.h.name, mine)) : undefined;
+  const [out, back, [[ownTrip]]] = await Promise.all([trips([at], wards.map((w) => w.at), { urgent: true }), trips(people.map((p) => p.at), [at], { urgent: true }), own ? trips([at], [own.at], { urgent: true }) : [[null]]]);
   return {
     ...place, region,
+    // The hospital the family chose, only when it is on our list by its exact name and has a place on the map.
+    own: own && ownTrip ? { id: own.h.id, at: own.at, trip: ownTrip, erPhone: checked(own.h) ? own.h.erPhone : null, ambulancePhone: checked(own.h) ? own.h.ambulancePhone : null } : null,
     // Hospitals our desk has rung come first, then the quickest to reach.
     hospitals: wards.map((w, i) => ({ id: w.h.id, name: w.h.name, address: w.h.address, at: w.at, trip: out[0][i], confirmed: checked(w.h), confirmedAt: w.h.confirmedAt, erPhone: checked(w.h) ? w.h.erPhone : null, ambulancePhone: checked(w.h) ? w.h.ambulancePhone : null, icu: checked(w.h) ? w.h.hasIcu : null, cath: checked(w.h) ? w.h.hasCathLab : null }))
       .sort((x, y) => Number(y.confirmed) - Number(x.confirmed) || x.trip.min - y.trip.min).slice(0, TOP),

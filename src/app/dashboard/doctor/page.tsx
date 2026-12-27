@@ -35,7 +35,7 @@ export default async function Page() {
       </div>
       <article className="print-sheet doctor" style={{ "--gz": fit } as CSSProperties} aria-label="Summary for the doctor">
         <header><h2>{p.fullName}</h2><p>{p.age} years{p.dob && `, born ${fmtDate(p.dob)}`}. {CITIES[p.city].label}. Speaks {p.languages}.</p></header>
-        <dl>{[["Allergies", p.allergies], ["Conditions", p.chronicConditions], ["Blood group", p.bloodGroup], ["Family contact", p.emergencyContactName && `${p.emergencyContactName}, ${p.emergencyContactPhone ?? "no number"}`]].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v || "Not recorded"}</dd></div>)}</dl>
+        <dl>{[["Allergies", p.allergies], ["Conditions", p.chronicConditions], ["Blood group", p.bloodGroup], ["Insurance", [p.insurer, p.tpa && `TPA ${p.tpa}`].filter(Boolean).join(", ")], ["Family contact", p.emergencyContactName && `${p.emergencyContactName}, ${p.emergencyContactPhone ?? "no number"}`]].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v || "Not recorded"}</dd></div>)}</dl>
         <section><h3>Medicines now</h3>{rows.length ? <table><thead><tr><th scope="col">Medicine</th><th scope="col">Dose</th><th scope="col">When</th><th scope="col">Notes</th></tr></thead><tbody>{rows.map((r) => <tr key={r.id}><th scope="row">{r.name}</th><td>{r.dosage}</td><td>{SLOTS.filter((s) => r.slots.includes(s)).map((s) => SLOT_LABEL[s]).join(", ")}</td><td>{r.notes}</td></tr>)}</tbody></table> : <p>None on the list.</p>}</section>
         <div className="doc-two">
           <section><h3>Blood pressure (mmHg)</h3>{bp.length ? <ul>{bp.map((v) => <li key={v.id}><span>{fmtDate(v.recordedAt)}</span><b>{v.systolic}/{v.diastolic}</b></li>)}</ul> : <p>No readings.</p>}</section>

@@ -214,6 +214,8 @@ model ParentProfile {
   chronicConditions      String?
   allergies              String?
   preferredHospital      String?
+  insurer                String? // the policy itself is in Documents
+  tpa                    String? // handles cashless claims for the insurer
   emergencyContactName   String?
   emergencyContactPhone  String?
   emergencyConsentSigned Boolean   @default(false)
@@ -249,6 +251,21 @@ model ParentProfile {
   medReminders  MedReminder[]
   expenses      VisitExpense[]
   careMessages  CareMessage[]
+  doctors       MemberDoctor[]
+}
+
+/// A doctor the member already goes to. We never send them to another one.
+model MemberDoctor {
+  id         String        @id @default(cuid())
+  parentId   String
+  parent     ParentProfile @relation(fields: [parentId], references: [id])
+  name       String
+  clinic     String
+  speciality String?
+  phone      String?
+  createdAt  DateTime      @default(now())
+
+  @@index([parentId])
 }
 
 model CompanionProfile {
@@ -455,6 +472,9 @@ model Booking {
   status             BookingStatus       @default(PENDING)
   scheduledAt        DateTime
   hospitalOrLocation String
+  doctorName         String?
+  ride               String? // a key of RIDES in lib/rides.ts: who arranges the ride
+  vehicle            String? // CAB or AUTO
   specialNotes       String?
   bookedViaAgent     Boolean             @default(false)
   priceAmount        Int

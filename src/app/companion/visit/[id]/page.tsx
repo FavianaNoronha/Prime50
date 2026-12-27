@@ -20,6 +20,7 @@ import { db } from "@/lib/db";
 import { docName } from "@/lib/doc-rules";
 import { emergencyVault } from "@/lib/escalation-engine";
 import { firstName, fmtDate, fmtDateTime, fmtTime, parseJson } from "@/lib/format";
+import { RIDE_RULE, needsRide, rideTask } from "@/lib/rides";
 import { PinsMap } from "@/components/PinsMap";
 import { RED } from "@/components/map-colors";
 import { mapLink, pointOf } from "@/lib/zones";
@@ -57,6 +58,12 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       {b.checkInAt && <p className="flex items-center gap-2 text-sm"><MapPin size={17} className="text-teal" aria-hidden /> Checked in at {fmtTime(b.checkInAt)}{b.checkInLat != null ? `, location ${b.checkInLat.toFixed(4)}, ${b.checkInLng!.toFixed(4)}` : ", no location recorded"}</p>}
 
       <section className="rounded-[14px] bg-sos-soft p-4"><h2 className="font-semibold text-sos">Medical alerts</h2><p><strong>Allergies:</strong> {p.allergies ?? "not recorded"}</p><p><strong>Conditions:</strong> {p.chronicConditions ?? "not recorded"}</p><p><strong>Blood group:</strong> {p.bloodGroup ?? "not recorded"}</p><p><strong>Emergency consent:</strong> {p.emergencyConsentSigned ? "signed" : "not signed"}</p></section>
+
+      {(b.doctorName || (b.serviceType === "OPD_ESCORT" && (p.insurer || p.tpa)) || needsRide(b.serviceType)) && b.status !== "REPORT_SENT" && <section className="card space-y-3 p-5"><h2 className="font-semibold text-muted">Doctor and ride</h2>
+        {b.serviceType === "OPD_ESCORT" && <p><span className="text-muted">Take {firstName(p.fullName)} to:</span> <strong>{[b.doctorName, b.hospitalOrLocation].filter(Boolean).join(", ")}</strong></p>}
+        {b.serviceType === "OPD_ESCORT" && (p.insurer || p.tpa) && <p><span className="text-muted">Insurance:</span> {[p.insurer, p.tpa && `TPA ${p.tpa}`].filter(Boolean).join(", ")}. Bring the card.</p>}
+        {needsRide(b.serviceType) && <><p>{rideTask(b, firstName(p.fullName)) ?? "Ask the family how they would like to travel."}</p><p className="rounded-lg bg-clay-soft p-3 font-semibold">{RIDE_RULE}</p></>}
+      </section>}
 
       <section className="card space-y-3 p-5"><p><span className="text-muted">Address:</span> {p.address}</p>{home && <PinsMap label={`Map of ${firstName(p.fullName)}'s home`} pins={[{ ...home, label: `${firstName(p.fullName)}'s home`, color: RED }]} />}<p><span className="text-muted">Speaks:</span> {p.languages}</p>{b.specialNotes && <p><span className="text-muted">Notes:</span> {b.specialNotes}</p>}
         <div className="flex flex-wrap gap-2">{p.phone && <a className="btn btn-quiet" href={`tel:${p.phone.replace(/\s/g, "")}`}><Phone size={18} aria-hidden /> Call {firstName(p.fullName)}</a>}<a className="btn btn-quiet" target="_blank" rel="noreferrer" href={home ? mapLink(home) : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.address)}`}><MapPin size={18} aria-hidden /> Directions</a></div>

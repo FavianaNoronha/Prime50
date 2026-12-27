@@ -5,6 +5,8 @@ import { notFound } from "next/navigation";
 import { Check, MapPin } from "lucide-react";
 import { PayButton } from "@/components/Checkout";
 import { Feed } from "@/components/Feed";
+import { needsRide } from "@/lib/rides";
+import { RideCard } from "@/components/RideCard";
 import { LiveMap } from "@/components/LiveMap";
 import { AREA_AT, pointOf } from "@/lib/zones";
 import { LiveRefresh } from "@/components/LiveRefresh";
@@ -53,13 +55,13 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const canCancel = ["PENDING", "ASSIGNED", "EN_ROUTE"].includes(b.status);
   const lateBy = Date.now() - b.scheduledAt.getTime();
   const report = b.report?.publishedToFamilyAt ? b.report : null;
-  const live = !["REPORT_SENT", "CANCELLED"].includes(b.status);
+  const live = !["REPORT_SENT", "CANCELLED"].includes(b.status), canMoveRide = live && b.status !== "COMPLETED";
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 pb-28">
       {live && <LiveRefresh seconds={6} />}
       <EasyBar user={user} parent={b.parent} />
-      <PageHead title={`${s.name} for ${firstName(b.parent.fullName)}`} sub={`${fmtDateTime(b.scheduledAt)}, ${b.hospitalOrLocation}`} />
+      <PageHead title={`${s.name} for ${firstName(b.parent.fullName)}`} sub={`${fmtDateTime(b.scheduledAt)}, ${b.doctorName ? `${b.doctorName}, ` : ""}${b.hospitalOrLocation}`} />
       {b.overtimeStatus === "REQUESTED" && b.status === "IN_PROGRESS" && b.companion && <OvertimeAsk id={b.id} companion={firstName(b.companion.user.name)} member={first} price={overtimePrice(b.currency, sub?.planTier)} currency={b.currency} />}
       {refusal && b.companion && <section role="alert" className="mb-6 space-y-3 rounded-[14px] bg-clay-soft p-4"><p className="text-lg font-semibold">{firstName(b.companion.user.name)} is at the door, but {first} would rather not go</p><p>{refusal.note ? <>&ldquo;{refusal.note}&rdquo; </> : null}A word from you often helps. Arrived at {fmtTime(refusal.createdAt)}. {refusal.lat !== null && <a className="link" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${refusal.lat},${refusal.lng}`}>Where they are</a>}{refusal.photoUrl && <> <a className="link" target="_blank" rel="noreferrer" href={refusal.photoUrl}>Photo</a></>}</p><div className="flex flex-wrap gap-3"><CallLink phone={b.parent.phone} className="btn btn-primary">Call {first}</CallLink><CallLink phone={b.companion.user.phone}>Call {firstName(b.companion.user.name)}</CallLink><CancelVisit id={b.id} reason="PARENT_REFUSED_AT_DOOR" label="Let them stay home" title="Let them stay home?" confirm="End this visit" /></div></section>}
       {b.escalatedAt && live && <p role="alert" className="mb-6 rounded-[14px] bg-sos p-4 font-semibold text-white">A medical emergency was raised at {fmtTime(b.escalatedAt)}. Our emergency desk is on it, and {b.companion?.user.name ?? "your companion"} is with {first}.</p>}
@@ -115,6 +117,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           <section className="card p-5 text-sm"><p className="flex justify-between"><span className="text-muted">Payment</span><strong>{PAYMENT_LABEL[b.paymentStatus]}</strong></p>{b.goodwillUsed > 0 && <p className="mt-2 flex justify-between"><span className="text-muted">Goodwill credit used</span><strong>{money(b.goodwillUsed, b.currency)}</strong></p>}{b.overtimeHours > 0 && <p className="mt-2 flex justify-between"><span className="text-muted">Extra time</span><strong>{b.overtimeHours} hr{b.addOnAmount ? `, ${money(b.addOnAmount, b.currency)}` : ", included"}</strong></p>}{b.refundAmount > 0 && b.status !== "CANCELLED" && <p className="mt-2 flex justify-between"><span className="text-muted">Refund</span><strong>{money(b.refundAmount, b.currency)} {b.paymentStatus === "REFUNDED" ? "sent" : "being arranged"}</strong></p>}{b.specialNotes && <p className="mt-3"><span className="text-muted">Notes:</span> {b.specialNotes}</p>}
             {canCancel && !b.refusedAt && <div className="mt-4 flex flex-wrap gap-2">{!rescheduleProblem(b) && <MoveVisit id={b.id} companion={b.companion ? firstName(b.companion.user.name) : null} />}<CancelVisit id={b.id} />{b.companion && lateBy >= NO_SHOW_AFTER_MIN * 60_000 && <CancelVisit id={b.id} reason="COMPANION_NO_SHOW" label={`${firstName(b.companion.user.name)} did not come`} title="Send someone else?" confirm="Send someone else" className="btn btn-sos" />}</div>}
           </section>
+          {needsRide(b.serviceType) && canMoveRide && <RideCard id={b.id} ride={b.ride} vehicle={b.vehicle} />}
           {b.expenses.length > 0 && <section className="card p-5"><h2 className="font-semibold text-muted">Spent on this visit</h2><SpendingList items={b.expenses} can="settle" /></section>}
           {live && <LocationConsent parentId={b.parentId} name={first} by={b.parent.liveLocationBy} at={b.parent.liveLocationAt ? fmtDay(b.parent.liveLocationAt) : null} />}
           <Link href={`/help?visit=${b.id}`} className="btn btn-quiet w-full">Something wrong with this visit?</Link>

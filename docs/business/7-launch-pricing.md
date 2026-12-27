@@ -61,7 +61,7 @@ The sums in the tier table are right. These points need care before using it:
 | Helper pay | ₹600 for a doctor visit, ₹300 to ₹420 for most others | ₹450, or a ₹12,000 retainer |
 | GST shown | No | Yes |
 | Prepay discounts | No | 10% quarterly, 15% annual |
-| Errand limit | None, and the receipt is optional | ₹2,000 a visit, with a receipt photo |
+| Errand limit | ₹2,000 a visit, with a receipt photo | The same |
 
 Prepaying for a year is also what Emoha's terms rely on. The [market research](3-name-and-market-research.md) suggested monthly billing with unused days refunded instead. Choosing between them is still open.
 

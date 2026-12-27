@@ -23,6 +23,9 @@ export default async function Page() {
             <HomePlace />
             <div><label className="label" htmlFor="languages">Languages they speak</label><input id="languages" name="languages" className="field" placeholder="Konkani, English" required /></div>
             <div><label className="label" htmlFor="preferredHospital">Preferred hospital</label><input id="preferredHospital" name="preferredHospital" className="field" /></div>
+            <div><label className="label" htmlFor="doctorName">Their doctor</label><input id="doctorName" name="doctorName" className="field" maxLength={80} /></div>
+            <div><label className="label" htmlFor="doctorClinic">Doctor&rsquo;s clinic</label><input id="doctorClinic" name="doctorClinic" className="field" maxLength={120} /></div>
+            <div><label className="label" htmlFor="insurer">Health insurance company</label><input id="insurer" name="insurer" className="field" maxLength={80} /></div>
             <div><label className="label" htmlFor="bloodGroup">Blood group</label><select id="bloodGroup" name="bloodGroup" className="field"><option value="">Not sure</option>{["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"].map((b) => <option key={b}>{b}</option>)}</select></div>
             <div><label className="label" htmlFor="allergies">Allergies</label><input id="allergies" name="allergies" className="field" placeholder="Penicillin, or none known" /></div>
             <div className="sm:col-span-2"><label className="label" htmlFor="chronicConditions">Health conditions</label><input id="chronicConditions" name="chronicConditions" className="field" /></div>

@@ -39,6 +39,7 @@ test("a companion adds spending, and the family pays it back", async ({ page, br
   await savio.getByRole("link", { name: /Maria/ }).first().click();
   await savio.getByLabel("What did you pay for?").fill("Coconut water");
   await savio.getByLabel("Rupees").fill("60");
+  await savio.locator("#ex-rec").setInputFiles({ name: "receipt.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") });
   await savio.getByRole("button", { name: "Add spending" }).click();
   await expect(savio.getByText("Coconut water")).toBeVisible();
   await as(page, "clara", "/dashboard/visits");

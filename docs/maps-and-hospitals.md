@@ -24,6 +24,7 @@ Half an hour before a Hyderabad visit, the family gets the helper's name and num
 ## Hospitals in an SOS
 - 108 and 112 always come first.
 - The list in `src/lib/hospital-list.ts` comes from each hospital's own pages. **No number on it has been rung.** The desk rings each one from Admin, Areas. Only then does its number appear in an SOS, and only for 90 days.
+- The family's own hospital is shown above the nearest ones, with a 15 minute guide for the desk. The app never picks a hospital. How to approach hospitals is in [Doctors, hospitals and rides](business/8-doctors-hospitals-rides.md).
 - STAR Nanakramguda, KIMS Gachibowli and Apollo Financial District have no map position yet, so an SOS leaves them out until the desk adds one.
 - Nobody but the hospital can say whether it has an ICU or a cath lab free. The app shows only what they told the desk.
 

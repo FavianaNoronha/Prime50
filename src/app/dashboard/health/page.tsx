@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { FileText } from "lucide-react";
+import { Doctors } from "@/components/Doctors";
+import { hospitalsNear } from "@/lib/hospitals";
 import { JsonForm } from "@/components/JsonForm";
 import { EasyBar } from "@/components/MemberShell";
 import { ParentSwitcher } from "@/components/ParentSwitcher";
 import { VitalsChart } from "@/components/VitalsChart";
 import { WellnessSwitch } from "@/components/Wellness";
 import { Empty, PageHead } from "@/components/bits";
-import { SLOTS, SLOT_LABEL } from "@/lib/catalog";
+import { REGIONS, SLOTS, SLOT_LABEL, regionOf } from "@/lib/catalog";
 import { docName } from "@/lib/doc-rules";
 import { db } from "@/lib/db";
 import { firstName, fmtDate } from "@/lib/format";
@@ -19,12 +21,14 @@ export const metadata: Metadata = { title: "Health vault" };
 
 export default async function Page() {
   const { user, parents, parent } = await withParent();
-  const [medRows, vitals, docs, visits, voice] = await Promise.all([
+  const [medRows, vitals, docs, visits, voice, doctors, listed] = await Promise.all([
     db.medication.findMany({ where: { parentId: parent.id, isActive: true }, orderBy: [{ name: "asc" }, { scheduleSlot: "asc" }] }),
     db.vitalLog.findMany({ where: { parentId: parent.id }, orderBy: { recordedAt: "desc" }, take: 24 }),
     db.emergencyVaultDoc.findMany({ where: { parentId: parent.id, inEmergency: true }, orderBy: { updatedAt: "desc" } }),
     db.booking.findMany({ where: { parentId: parent.id, report: { publishedToFamilyAt: { not: null } } }, include: { report: true }, orderBy: { scheduledAt: "desc" } }),
     db.voiceWellnessLog.findMany({ where: { parentId: parent.id, recordedAt: { gt: new Date(Date.now() - 104 * 86400_000) } }, orderBy: { recordedAt: "asc" } }),
+    db.memberDoctor.findMany({ where: { parentId: parent.id }, orderBy: { createdAt: "asc" } }),
+    hospitalsNear(parent.city),
   ]);
   const trend = voiceTrend(voice);
   vitals.reverse();
@@ -71,6 +75,8 @@ export default async function Page() {
             </JsonForm>
           </details>
         </section>
+
+        <Doctors key={parent.id} parent={parent} doctors={doctors} name={firstName(parent.fullName)} hospitals={[...new Set([...listed.map((h) => h.name), ...REGIONS[regionOf(parent.city)].hospitals])]} />
 
         <section className="card p-5" aria-label="Voice Wellness">
           <h2 className="display text-3xl">Voice Wellness</h2>

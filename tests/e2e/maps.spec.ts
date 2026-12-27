@@ -34,6 +34,7 @@ test("the desk sees the home, hospitals and helpers beside an SOS, and sends som
   const desk = await (await browser.newContext()).newPage(); await noTiles(desk);
   await as(desk, "admin", "/admin/alerts");
   await expect(desk.getByRole("link", { name: "Ambulance: 108" })).toHaveAttribute("href", "tel:108");
+  await expect(desk.getByRole("region", { name: "Their own hospital" })).toContainText(/Continental Hospitals[\s\S]*minute guide/);
   await expect(desk.getByRole("region", { name: "Nearest hospitals" }).getByRole("listitem")).toHaveCount(3);
   await expect(desk.locator(".leaflet-container path.leaflet-interactive")).toHaveCount(5); await shot(desk, "sos-desk-1280");
   desk.on("dialog", (d) => void d.accept());

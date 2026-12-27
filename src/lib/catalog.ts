@@ -31,8 +31,8 @@ const CARE_CHECKLIST = ["Introduced yourself and showed ID", "Talked through nee
 export const SERVICES: ServiceDef[] = [
   {
     type: "OPD_ESCORT", layer: 1, minutes: 180, tier: "CARE_COMPANION", name: "Accompanied doctor visit", inr: 999, usd: 15, payoutInr: 600,
-    blurb: "Door-to-door cab, hospital queue, notes from the doctor, and a same-day summary for the family.",
-    checklist: ["Collected member from home", "Carried ID, old reports and insurance card", "Registered at hospital desk", "Sat in on the consultation and took notes", "Bought prescribed medicines", "Dropped member home safely"],
+    blurb: "Company from door to door to your own doctor, the hospital queue, notes, and a same-day summary for the family. The cab or auto is paid separately, at the actual fare.",
+    checklist: ["Collected member from home", "Carried ID, old reports, the doctor summary and insurance card", "Registered at hospital desk", "Sat in on the consultation and took notes", "Bought prescribed medicines", "Dropped member home safely"],
   },
   {
     type: "DIAGNOSTICS_PHARMACY", layer: 1, minutes: 60, tier: "CARE_COMPANION", name: "Home tests and pharmacy run", inr: 499, usd: 8, payoutInr: 300,
@@ -56,7 +56,7 @@ export const SERVICES: ServiceDef[] = [
   },
   {
     type: "SOCIAL_MOBILITY", layer: 2, minutes: 120, tier: "CLUB_HOST", name: "Social outing", inr: 499, usd: 8, payoutInr: 300,
-    blurb: "Company and transport to a walk, club meetup, temple, church or family function.",
+    blurb: "Company to a walk, club meetup, temple, church or family function. The cab or auto is paid separately, at the actual fare.",
     checklist: ["Collected member from home", "Stayed with member at venue", "Dropped member home safely"],
   },
   {

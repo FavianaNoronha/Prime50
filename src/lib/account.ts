@@ -32,16 +32,16 @@ async function eraseMember(p: ParentProfile) {
     db.visitReport.deleteMany({ where: ids }), db.visitReview.deleteMany({ where: of }), db.companionPreference.deleteMany({ where: of }),
     db.scamCheckRequest.deleteMany({ where: of }), db.sosAlert.deleteMany({ where: of }), db.memoryPostcard.deleteMany({ where: of }),
     db.chaiCheckIn.deleteMany({ where: of }), db.chaiEscalation.deleteMany({ where: of }), db.voiceWellnessLog.deleteMany({ where: of }),
-    db.whatsappLink.deleteMany({ where: of }), db.familyLink.deleteMany({ where: of }), db.familyTask.deleteMany({ where: of }), db.careMessage.deleteMany({ where: of }),
+    db.whatsappLink.deleteMany({ where: of }), db.familyLink.deleteMany({ where: of }), db.familyTask.deleteMany({ where: of }), db.careMessage.deleteMany({ where: of }), db.memberDoctor.deleteMany({ where: of }),
     db.agentMessage.deleteMany({ where: { conversation: of } }), db.agentConversation.deleteMany({ where: of }),
     db.notificationLog.deleteMany({ where: { OR: [of, ids] } }),
     db.visitExpense.updateMany({ where: of, data: { receiptUrl: null, what: "Removed" } }),
     db.bookingEvent.updateMany({ where: ids, data: { note: null, photoUrl: null, lat: null, lng: null, byName: "Removed" } }),
-    db.booking.updateMany({ where: of, data: { hospitalOrLocation: "Removed", specialNotes: null, checklistJson: "[]", cancelledBy: null, checkInLat: null, checkInLng: null, liveLat: null, liveLng: null, liveAccuracy: null, liveAt: null } }),
+    db.booking.updateMany({ where: of, data: { hospitalOrLocation: "Removed", doctorName: null, specialNotes: null, checklistJson: "[]", cancelledBy: null, checkInLat: null, checkInLng: null, liveLat: null, liveLng: null, liveAccuracy: null, liveAt: null } }),
     db.hospitalReferral.updateMany({ where: { createdParentId: p.id }, data: { patientName: GONE, familyContact: "Removed", familyPhone: "Removed", diagnosis: "Removed", careNeeded: "Removed" } }),
     db.parentProfile.update({ where: { id: p.id }, data: {
       fullName: GONE, userId: null, loginPhone: null, memberCardNumber: `DELETED-${p.id}`, relation: "Parent", age: 0, dob: null, is50PlusVerified: false, phone: null, address: "Removed", lat: null, lng: null, pincode: null, pinnedAt: null, pinnedBy: null, languages: "", bloodGroup: null, chronicConditions: null, allergies: null,
-      preferredHospital: null, emergencyContactName: null, emergencyContactPhone: null, emergencyConsentSigned: false, emergencyConsentAt: null, emergencyConsentBy: null, voiceWellnessOptIn: false, voiceWellnessBy: null, voiceWellnessAt: null, liveLocationBy: null, liveLocationAt: null, medAlertsAt: null, careManagerId: null,
+      preferredHospital: null, insurer: null, tpa: null, emergencyContactName: null, emergencyContactPhone: null, emergencyConsentSigned: false, emergencyConsentAt: null, emergencyConsentBy: null, voiceWellnessOptIn: false, voiceWellnessBy: null, voiceWellnessAt: null, liveLocationBy: null, liveLocationAt: null, medAlertsAt: null, careManagerId: null,
     } }),
   ]);
   // Last, so a file is never lost while something still points at it.

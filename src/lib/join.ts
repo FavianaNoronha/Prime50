@@ -35,7 +35,7 @@ export const memberSchema = z.object({
   address: z.string().trim().min(5, "please enter an address the companion can find").max(300),
   ...pinFields,
   languages: z.string().trim().min(2).max(120),
-  phone: text(20), bloodGroup: text(5), chronicConditions: text(300), allergies: text(300), preferredHospital: text(120),
+  phone: text(20), bloodGroup: text(5), chronicConditions: text(300), allergies: text(300), preferredHospital: text(120), insurer: text(80), tpa: text(80), doctorName: text(80), doctorClinic: text(120),
   emergencyContactName: text(80), emergencyContactPhone: text(20),
 });
 
@@ -59,12 +59,12 @@ export async function createPayer(d: z.infer<typeof payerSchema>) {
   });
 }
 
-export async function createMember(user: User, d: z.infer<typeof memberSchema>) {
+export async function createMember(user: User, { doctorName, doctorClinic, ...d }: z.infer<typeof memberSchema>) {
   const age = assertEligible(d.dob);
   assertPlace(d);
   const pinned = d.lat !== undefined && d.lng !== undefined;
   let memberCardNumber = "";
   do memberCardNumber = cardNumber(d.city, randomInt(10000, 99999));
   while (await db.parentProfile.findUnique({ where: { memberCardNumber } }));
-  return db.parentProfile.create({ data: { ...d, dob: new Date(d.dob), age, is50PlusVerified: true, memberCardNumber, payerId: user.id, lat: pinned ? d.lat : null, lng: pinned ? d.lng : null, ...(pinned && { pinnedAt: new Date(), pinnedBy: user.name }) } });
+  return db.parentProfile.create({ data: { ...d, ...(doctorName && { doctors: { create: { name: doctorName, clinic: doctorClinic || d.preferredHospital || "Clinic not given" } } }), dob: new Date(d.dob), age, is50PlusVerified: true, memberCardNumber, payerId: user.id, lat: pinned ? d.lat : null, lng: pinned ? d.lng : null, ...(pinned && { pinnedAt: new Date(), pinnedBy: user.name }) } });
 }

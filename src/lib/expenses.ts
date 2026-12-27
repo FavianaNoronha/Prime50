@@ -6,6 +6,7 @@ import { HttpError } from "./api";
 import { db } from "./db";
 import { firstName, money } from "./format";
 import { notifyFamily } from "./notifications";
+import { SPEND_CAP_INR } from "./rides";
 import { removeUpload, saveUpload } from "./storage";
 
 const theirs = async (user: User, bookingId: string) => {
@@ -18,9 +19,12 @@ const theirs = async (user: User, bookingId: string) => {
 export async function addExpense(user: User, bookingId: string, d: { what: string; amountInr: number }, receipt: File | null) {
   const b = await theirs(user, bookingId);
   if (!["IN_PROGRESS", "COMPLETED"].includes(b.status)) throw new HttpError(400, "You can add spending from check-in until the report is sent.");
-  const receiptUrl = receipt ? await saveUpload(receipt) : null;
+  if (!receipt) throw new HttpError(400, "Please add a photo of the receipt. For a cab or auto, a screenshot of the finished trip is fine.");
+  const spent = (await db.visitExpense.aggregate({ where: { bookingId }, _sum: { amountInr: true } }))._sum.amountInr ?? 0;
+  if (spent + d.amountInr > SPEND_CAP_INR) throw new HttpError(400, `You can spend up to ${money(SPEND_CAP_INR, "INR")} on a visit, and ${money(spent, "INR")} is already on the list. Please ask the family to pay the shop or driver directly.`);
+  const receiptUrl = await saveUpload(receipt);
   const e = await db.visitExpense.create({ data: { ...d, bookingId, parentId: b.parentId, receiptUrl, addedBy: user.name } });
-  await notifyFamily(b.parent, `${user.name} paid ${money(d.amountInr, "INR")} for ${firstName(b.parent.fullName)}: ${d.what}. ${receiptUrl ? "The receipt is" : "There is no receipt. The details are"} in ${BRAND}.`, bookingId);
+  await notifyFamily(b.parent, `${user.name} paid ${money(d.amountInr, "INR")} for ${firstName(b.parent.fullName)}: ${d.what}. The receipt is in ${BRAND}.`, bookingId);
   return e;
 }
 

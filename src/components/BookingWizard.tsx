@@ -5,13 +5,14 @@ import type { PaymentMethod, ServiceType } from "@prisma/client";
 import { LAYERS, SERVICES, service } from "@/lib/catalog";
 import { call } from "@/lib/client";
 import { fmtDateTime, fromIst, istDate, money } from "@/lib/format";
+import { RIDES, RIDE_KEYS, VEHICLES, VEHICLE_KEYS, needsRide, rideFor, rideLine, type Ride, type Vehicle } from "@/lib/rides";
 import { URGENT } from "@/lib/booking-rules";
 import { MethodPicker, useCheckout } from "./Checkout";
 import { takeVisit } from "./FirstVisitForm";
 import { ErrorNote } from "./bits";
 
 interface Quote { amount: number; base: number; currency: string; goodwill?: number; company?: string; percent?: number }
-interface Props { parentId: string; parentName: string; hospitals: string[]; preferred: string | null; currency: string; credits: number; online: boolean; hasPlan: boolean; goodwill: number }
+interface Props { parentId: string; parentName: string; hospitals: string[]; doctors: { id: string; name: string; clinic: string; speciality: string | null }[]; preferred: string | null; currency: string; credits: number; online: boolean; hasPlan: boolean; goodwill: number }
 
 export function BookingWizard(p: Props) {
   const router = useRouter();
@@ -19,7 +20,10 @@ export function BookingWizard(p: Props) {
   const [type, setType] = useState<ServiceType>("OPD_ESCORT");
   const [date, setDate] = useState("");
   const [time, setTime] = useState("10:00");
-  const [place, setPlace] = useState(p.preferred ?? "");
+  const own = p.doctors[0], start = own?.clinic ?? p.preferred ?? "";
+  const [place, setPlace] = useState(start);
+  const [doctor, setDoctor] = useState(own?.name ?? ""), [picked, setPicked] = useState(own?.id ?? "");
+  const [ride, setRide] = useState<Ride>("FAMILY"), [vehicle, setVehicle] = useState<Vehicle>("CAB");
   const [notes, setNotes] = useState("");
   const [code, setCode] = useState("");
   const [quote, setQuote] = useState<Quote | null>(null);
@@ -43,13 +47,14 @@ export function BookingWizard(p: Props) {
     setType(t);
     setQuote(null);
     setPayWith(p.credits >= 1 ? "credit" : p.online ? "checkout" : "later");
-    setPlace(["OPD_ESCORT", "EMERGENCY_SUPPORT"].includes(t) ? p.preferred ?? "" : "Home");
+    setPlace(t === "OPD_ESCORT" ? start : t === "EMERGENCY_SUPPORT" ? p.preferred ?? "" : "Home");
+    setPicked(own?.id ?? ""); setDoctor(own?.name ?? "");
   };
   // A visit prepared in the guide on the front page arrives here ready to check.
   useEffect(() => {
     const v = takeVisit();
     if (!v) return;
-    setType(v.serviceType); setDate(v.date); setTime(v.time); setPlace(v.place); setNotes(v.notes ?? ""); setStep(3);
+    setType(v.serviceType); setDate(v.date); setTime(v.time); setPlace(v.place); setNotes(v.notes ?? ""); setDoctor(""); setPicked(""); setStep(3);
   }, []);
   const shown = useRef(step);
   useEffect(() => {
@@ -74,7 +79,7 @@ export function BookingWizard(p: Props) {
       let id = created;
       if (!id) {
         const { booking } = await call<{ booking: { id: string } }>("/api/bookings", "POST", {
-          parentId: p.parentId, serviceType: type, date, time, hospitalOrLocation: place, specialNotes: notes || undefined,
+          parentId: p.parentId, serviceType: type, date, time, hospitalOrLocation: place, doctorName: (type === "OPD_ESCORT" && doctor.trim()) || undefined, ...(needsRide(type) && { ride, vehicle }), specialNotes: notes || undefined,
           payWith: total > 0 ? payWith : "later", benefitCode: quote?.company ? code : undefined,
         });
         id = booking.id;
@@ -120,11 +125,29 @@ export function BookingWizard(p: Props) {
             <div><label className="label" htmlFor="b-date">Date</label><input id="b-date" type="date" className="field" min={istDate()} required value={date} onChange={(e) => setDate(e.target.value)} /></div>
             <div><label className="label" htmlFor="b-time">Time in India (IST)</label><input id="b-time" type="time" className="field" required value={time} onChange={(e) => setTime(e.target.value)} /></div>
           </div>
+          {type === "OPD_ESCORT" && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              {p.doctors.length > 0 && <div><label className="label" htmlFor="b-who">Which doctor?</label><select id="b-who" className="field" value={picked} onChange={(e) => { const d = p.doctors.find((x) => x.id === e.target.value); setPicked(e.target.value); setDoctor(d?.name ?? ""); setPlace(d?.clinic ?? ""); }}>{p.doctors.map((d) => <option key={d.id} value={d.id}>{d.name}{d.speciality ? ` (${d.speciality})` : ""}</option>)}<option value="">Another doctor</option></select></div>}
+              {!picked && <div><label className="label" htmlFor="b-doctor">Doctor&rsquo;s name (optional)</label><input id="b-doctor" className="field" maxLength={80} value={doctor} onChange={(e) => setDoctor(e.target.value)} /></div>}
+              {!p.doctors.length && <p className="self-end text-sm text-muted">{p.parentName} keeps their own doctor. <a className="link" href="/dashboard/health#doctors">Save their doctors once</a> and pick them here next time.</p>}
+            </div>
+          )}
           <div>
             <label className="label" htmlFor="b-place">{atHome ? "Place" : "Hospital or clinic"}</label>
             <input id="b-place" className="field" list="hospitals" required minLength={3} value={place} onChange={(e) => setPlace(e.target.value)} />
             <datalist id="hospitals">{p.hospitals.map((h) => <option key={h} value={h} />)}</datalist>
           </div>
+          {needsRide(type) && (
+            <div className="space-y-3 rounded-[14px] bg-sage p-4">
+              <fieldset className="space-y-1"><legend className="label">How will {p.parentName} travel?</legend>
+                {RIDE_KEYS.map((k) => <label key={k} className="flex min-h-[var(--tap)] cursor-pointer items-start gap-2 py-1"><input type="radio" name="ride" className="mt-1.5 size-4 shrink-0 accent-teal" checked={ride === k} onChange={() => setRide(k)} /><span><span className="font-semibold">{RIDES[k].label}</span><span className="block text-sm">{RIDES[k].help}</span></span></label>)}
+              </fieldset>
+              {rideFor(type, ride).vehicle && <fieldset className="space-y-1 border-t border-line pt-3"><legend className="sr-only">Cab or auto</legend>
+                {VEHICLE_KEYS.map((k) => <label key={k} className="flex min-h-[var(--tap)] cursor-pointer items-start gap-2 py-1"><input type="radio" name="vehicle" className="mt-1.5 size-4 shrink-0 accent-teal" checked={vehicle === k} onChange={() => setVehicle(k)} /><span><span className="font-semibold">{VEHICLES[k].label}</span><span className="block text-sm">{VEHICLES[k].help}</span></span></label>)}
+              </fieldset>}
+              <p className="text-sm">The fare is not part of the visit price. For safety, a companion never takes {p.parentName} on a two-wheeler and never drives your car.</p>
+            </div>
+          )}
           <div><label className="label" htmlFor="b-notes">Anything the companion should know? (optional)</label><textarea id="b-notes" className="field" rows={3} maxLength={500} placeholder="Wheelchair at the entrance, papers to carry, questions for the doctor" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
           <div className="flex gap-3"><button type="button" className="btn btn-quiet" onClick={() => setStep(1)}>Back</button><button className="btn btn-primary">Continue</button></div>
         </form>
@@ -132,7 +155,7 @@ export function BookingWizard(p: Props) {
 
       {step === 3 && (
         <div className="card space-y-5 p-5">
-          <div><p className="text-lg font-semibold">{s.name} for {p.parentName}</p><p>{date && fmtDateTime(fromIst(date, time))}</p><p>{place}</p>{notes && <p className="text-muted">{notes}</p>}</div>
+          <div><p className="text-lg font-semibold">{s.name} for {p.parentName}</p><p>{date && fmtDateTime(fromIst(date, time))}</p><p>{type === "OPD_ESCORT" && doctor.trim() ? `${doctor.trim()}, ` : ""}{place}</p>{needsRide(type) && <p className="mt-1">{rideLine(rideFor(type, ride, vehicle))}{["FAMILY", "HELPER"].includes(ride) && " The fare is not in the total below."}</p>}{notes && <p className="text-muted">{notes}</p>}</div>
           {s.quote && <p className="rounded-lg bg-sage p-3 text-sm">The assessment is free. Ongoing care is quoted after it: {s.quote}.</p>}
           {total > 0 && (
             <>

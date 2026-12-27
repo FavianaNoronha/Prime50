@@ -75,12 +75,14 @@ async function main() {
     },
   });
 
+  await db.memberDoctor.createMany({ data: [{ parentId: meera.id, name: "Dr. Kamat", clinic: "KMC Hospital Attavar" }, { parentId: joseph.id, name: "Dr. Prabhu", clinic: "Manipal Hospital Goa" }] });
+
   // The first area. The home is a made-up address near Gachibowli stadium.
   await db.parentProfile.create({
     data: {
       payerId: ananya.id, memberCardNumber: "P50-HYD-3016", fullName: "Padma Reddy", relation: "Mother", age: 69, dob: new Date("1957-08-21"),
       city: "HYD_GACHIBOWLI", address: "Sample Residency, near the stadium, Gachibowli, Hyderabad 500032", lat: 17.4462, lng: 78.3478, pincode: "500032", pinnedAt: day(-20), pinnedBy: "Ananya Reddy", languages: "Telugu, English", bloodGroup: "B+", phone: "+91 00000 30153",
-      chronicConditions: "High blood pressure", allergies: "None known", emergencyContactName: "Ananya Reddy", emergencyContactPhone: "+91 00000 30151", emergencyConsentBy: "Padma Reddy", ...consent,
+      chronicConditions: "High blood pressure", allergies: "None known", preferredHospital: "Continental Hospitals", insurer: "Sample Health Insurance", emergencyContactName: "Ananya Reddy", emergencyContactPhone: "+91 00000 30151", emergencyConsentBy: "Padma Reddy", ...consent,
     },
   });
 
@@ -123,7 +125,7 @@ async function main() {
   });
   const upcoming = await db.booking.create({
     data: {
-      parentId: meera.id, payerId: rohan.id, companionId: sharmila.id, serviceType: "OPD_ESCORT", status: "ASSIGNED", scheduledAt: day(1), hospitalOrLocation: "KMC Hospital Attavar",
+      parentId: meera.id, payerId: rohan.id, companionId: sharmila.id, serviceType: "OPD_ESCORT", status: "ASSIGNED", scheduledAt: day(1), hospitalOrLocation: "KMC Hospital Attavar", doctorName: "Dr. Kamat", ride: "FAMILY", vehicle: "CAB",
       specialNotes: "Diabetes review. Carry the sugar diary.", priceAmount: 999, currency: "INR", paymentStatus: "PLAN_CREDIT", createdAt: day(-2), assignedAt: day(-1), checklistJson: checklist("OPD_ESCORT", 0),
     },
   });

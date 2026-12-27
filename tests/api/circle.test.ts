@@ -137,7 +137,8 @@ describe("spending with receipts", () => {
     const live = await db.booking.findFirstOrThrow({ where: { status: "IN_PROGRESS", companion: { user: { name: "Savio D'Souza" } } }, include: { parent: true } }), url = `/api/bookings/${live.id}/expenses`;
     expect((await sharmila(url, "POST", { what: "Not my visit", amountInr: 10 })).status).toBe(403);
     expect((await clara(url, "POST", { what: "Not a companion", amountInr: 10 })).status).toBe(403);
-    for (const amountInr of [0, -5, 1.5, 50_001]) expect((await savio(url, "POST", { what: "Wrong amount", amountInr })).status, String(amountInr)).toBe(400);
+    for (const amountInr of [0, -5, 1.5, 2001]) expect((await savio(url, "POST", withFile({ what: "Wrong amount", amountInr }, "receipt"))).status, String(amountInr)).toBe(400);
+    expect((await savio(url, "POST", { what: "Cab fare", amountInr: 180 })).status, "no receipt").toBe(400);
     const { expense } = await savio.ok(url, "POST", withFile({ what: "Thyroid tablets", amountInr: 235 }, "receipt"));
     expect(await told(live.payerId, "₹235")).toBe(1);
     for (const who of [clara, savio]) expect((await who(expense.receiptUrl)).status).toBe(200);
@@ -147,7 +148,9 @@ describe("spending with receipts", () => {
     expect((await savio(`/api/expenses/${expense.id}`, "PATCH", { paidBack: true })).status).toBe(403);
     await clara.ok(`/api/expenses/${expense.id}`, "PATCH", { paidBack: true });
     expect((await savio(`/api/expenses/${expense.id}`, "DELETE")).status).toBe(409);
-    const slip = (await savio.ok(url, "POST", { what: "Typed twice", amountInr: 99 })).expense;
+    const slip = (await savio.ok(url, "POST", withFile({ what: "Typed twice", amountInr: 99 }, "receipt"))).expense;
+    const spent = (await db.visitExpense.aggregate({ where: { bookingId: live.id }, _sum: { amountInr: true } }))._sum.amountInr!;
+    expect((await savio(url, "POST", withFile({ what: "One rupee over", amountInr: 2001 - spent }, "receipt"))).status).toBe(400);
     expect((await sharmila(`/api/expenses/${slip.id}`, "DELETE")).status).toBe(403);
     await savio.ok(`/api/expenses/${slip.id}`, "DELETE");
     expect(await db.visitExpense.findUnique({ where: { id: slip.id } })).toBeNull();
@@ -155,7 +158,7 @@ describe("spending with receipts", () => {
   it("cannot be added before check-in or after the report", async () => {
     const past = await db.booking.findFirstOrThrow({ where: { parentId: mum.id, status: "REPORT_SENT" }, include: { companion: { include: { user: true } } } });
     const who = await as(past.companion!.user.email!.split("@")[0]);
-    expect((await who(`/api/bookings/${past.id}/expenses`, "POST", { what: "Too late", amountInr: 10 })).status).toBe(400);
+    expect((await who(`/api/bookings/${past.id}/expenses`, "POST", withFile({ what: "Too late", amountInr: 10 }, "receipt"))).status).toBe(400);
   });
 });
 

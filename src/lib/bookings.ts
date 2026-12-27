@@ -12,6 +12,8 @@ import { firstName, fmtDateTime, fmtTime, money } from "./format";
 import { offerNext } from "./offers";
 import { notifyFamily, notifyOps, notifyOther } from "./notifications";
 import { contactOf } from "./phone";
+import { doctorAt } from "./doctors";
+import { needsRide, rideFor, rideTask, type Ride, type Vehicle } from "./rides";
 import { startCode } from "./start-code";
 
 export const activePlan = (payerId: string) =>
@@ -35,6 +37,9 @@ export interface NewBooking {
   serviceType: ServiceType;
   scheduledAt: Date;
   hospitalOrLocation: string;
+  doctorName?: string;
+  ride?: Ride;
+  vehicle?: Vehicle;
   specialNotes?: string;
   payWith: "credit" | "checkout" | "later";
   benefitCode?: string;
@@ -62,6 +67,7 @@ export async function createBooking(user: User, input: NewBooking) {
 
   const key = slotKey(parent.id, input.serviceType, input.scheduledAt), already = "This visit is already booked. You can see it under Visits.";
   if (await db.booking.findUnique({ where: { slotKey: key } })) throw new HttpError(409, already);
+  const doctorName = input.serviceType === "OPD_ESCORT" ? input.doctorName || (await doctorAt(parent.id, input.hospitalOrLocation)) : null;
   const booking = await db.$transaction(async (tx) => {
     if (useCredit) {
       const used = await tx.subscription.updateMany({
@@ -94,6 +100,8 @@ export async function createBooking(user: User, input: NewBooking) {
         serviceType: input.serviceType,
         scheduledAt: input.scheduledAt,
         hospitalOrLocation: input.hospitalOrLocation,
+        doctorName,
+        ...rideFor(input.serviceType, input.ride, input.vehicle),
         specialNotes: input.specialNotes || null,
         bookedViaAgent: !!input.viaAgent,
         priceAmount: price,
@@ -112,7 +120,7 @@ export async function createBooking(user: User, input: NewBooking) {
   });
   await notifyFamily(
     parent,
-    `Booked: ${service(input.serviceType).name} for ${parent.fullName} on ${fmtDateTime(booking.scheduledAt)} at ${booking.hospitalOrLocation}. We will tell you as soon as a companion is assigned.`,
+    `Booked: ${service(input.serviceType).name} for ${parent.fullName} on ${fmtDateTime(booking.scheduledAt)} at ${booking.hospitalOrLocation}${doctorName ? `, with ${doctorName}` : ""}. We will tell you as soon as a companion is assigned.`,
     booking.id,
   );
   await offerNext(booking.id);
@@ -310,4 +318,17 @@ export async function setArrival(user: User, id: string, minutes: number) {
   await db.booking.update({ where: { id }, data: { etaAt } });
   if (!b.etaAt || Math.abs(b.etaAt.getTime() - etaAt.getTime()) >= 600_000) await notifyFamily(b.parent, `${b.companion.user.name} expects to be with ${firstName(b.parent.fullName)} by ${fmtTime(etaAt)}.`, b.id);
   return { etaAt };
+}
+
+/** The family changes who books the ride. The companion hears about it, because it changes what they must do. */
+export async function changeRide(user: User, id: string, d: { ride: Ride; vehicle?: Vehicle }) {
+  const b = await db.booking.findUnique({ where: { id }, include: { companion: { include: { user: true } } } });
+  if (!b) throw new HttpError(404, "Booking not found.");
+  const parent = await assertParent(user, b.parentId);
+  if (!needsRide(b.serviceType)) throw new HttpError(400, "This visit has no ride.");
+  if (!["PENDING", "ASSIGNED", "EN_ROUTE", "IN_PROGRESS"].includes(b.status)) throw new HttpError(400, "This visit is over.");
+  const next = rideFor(b.serviceType, d.ride, d.vehicle);
+  if (next.ride === b.ride && next.vehicle === b.vehicle) return;
+  await db.booking.update({ where: { id }, data: next });
+  if (b.companion) await notifyOther(contactOf(b.companion.user), `The ride for ${firstName(parent.fullName)} has changed. ${rideTask(next, firstName(parent.fullName))}`, { bookingId: id });
 }

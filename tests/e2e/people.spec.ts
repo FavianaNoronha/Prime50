@@ -50,7 +50,7 @@ test("a helper applies on a phone, and our desk checks and approves", async ({ p
     await row.locator("input[type=file]").setInputFiles(PNG);
     await expect(row.getByText("Received. Waiting for our desk.")).toBeVisible();
   }
-  const right: Record<string, number[]> = { "Arriving at the door": [1, 2], "In an emergency": [0, 1], "Money and phones": [1, 0], "What stays private": [1, 2], "Notes, not advice": [1, 0] };
+  const right: Record<string, number[]> = { "Arriving at the door": [1, 2], "In an emergency": [0, 1], "Money and phones": [1, 0], "What stays private": [1, 2], "Notes, not advice": [1, 0], "Getting there together": [1, 2] };
   for (const [title, answers] of Object.entries(right)) {
     const card = page.locator("details").filter({ hasText: title });
     await card.locator("summary").click();

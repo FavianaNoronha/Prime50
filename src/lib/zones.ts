@@ -19,7 +19,7 @@ export const PODS: Pod[] = [
   },
   {
     key: "MNG", name: "Mangalore core", wave: 2, open: false, cities: ["MNG_CENTRAL"], pincodes: ["575001", "575002"], centres: [{ name: "Hampankatta", at: { lat: 12.8698, lng: 74.843 } }],
-    note: "Inner roads are narrow and parking is hard near State Bank and Hampankatta, so a helper on a two-wheeler is often quicker.",
+    note: "Inner roads are narrow and parking is hard near State Bank and Hampankatta, so a helper often reaches the home quicker on their own two-wheeler. Members never ride on it.",
   },
   {
     key: "GOA", name: "North Goa", wave: 3, open: false, cities: ["NORTH_GOA_MAPUSA"], pincodes: ["403507", "403516", "403509"],

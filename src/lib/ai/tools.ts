@@ -4,6 +4,7 @@ import { ServiceType, type ParentProfile, type User } from "@prisma/client";
 import { db } from "../db";
 import { HttpError } from "../api";
 import { assertParent, parentsFor } from "../access";
+import { needsRide } from "../rides";
 import { graceApplies } from "../booking-rules";
 import { activePlan } from "../bookings";
 import { CITIES, CITY_KEYS, MIN_AGE, STATUS_LABEL, regionOf, service, servicePrice } from "../catalog";
@@ -140,8 +141,9 @@ export const TOOLS = {
       const s = service(a.serviceType);
       const price = s.quote ? "Free assessment" : amount === 0 ? "Included in your plan"
         : sub && sub.creditsRemaining >= 1 ? `1 plan visit (${sub.creditsRemaining} left)` : `${money(amount, payer.currency)}, pay ${graceApplies(a.serviceType, !!sub) ? "after" : "before"} the visit`;
+      const fare = needsRide(a.serviceType) ? ". The cab or auto fare is separate" : "";
       await ctx.propose({ type: "booking", parentId: parent.id, serviceType: a.serviceType, scheduledAt: at.toISOString(), hospitalOrLocation: a.hospitalOrLocation, specialNotes: a.specialNotes });
-      const card: Card = { kind: "booking_draft", parentName: parent.fullName, service: s.name, when: fmtDateTime(at), where: a.hospitalOrLocation, notes: a.specialNotes, price };
+      const card: Card = { kind: "booking_draft", parentName: parent.fullName, service: s.name, when: fmtDateTime(at), where: a.hospitalOrLocation, notes: a.specialNotes, price: price + fare };
       return { data: { status: "DRAFT_WAITING_FOR_CONFIRMATION", ...card }, card };
     },
   ),

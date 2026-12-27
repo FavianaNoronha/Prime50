@@ -4,7 +4,7 @@ import { agent, as, day, db, type Go, type Json } from "./http";
 
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 const paper = (kind: string) => { const f = new FormData(); f.set("data", JSON.stringify({ kind })); f.set("file", new File([PNG], "paper.png", { type: "image/png" })); return f; };
-const RIGHT = { door: [1, 2], emergency: [0, 1], money: [1, 0], private: [1, 2], advice: [1, 0] };
+const RIGHT = { door: [1, 2], emergency: [0, 1], money: [1, 0], private: [1, 2], advice: [1, 0], rides: [1, 2] };
 const byPhone = async (phone: string, go = agent()) => {
   const { demoCode } = await go.ok("/api/auth/phone", "POST", { phone });
   return { go, home: (await go.ok("/api/auth/phone", "PUT", { phone, code: demoCode })).home as string };

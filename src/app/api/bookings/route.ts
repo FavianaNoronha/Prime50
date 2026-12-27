@@ -4,6 +4,7 @@ import { HttpError, body, requireUser, route } from "@/lib/api";
 import { assertParent, parentScope } from "@/lib/access";
 import { createBooking } from "@/lib/bookings";
 import { db } from "@/lib/db";
+import { RIDE_KEYS, VEHICLE_KEYS } from "@/lib/rides";
 import { fromIst } from "@/lib/format";
 
 const schema = z.object({
@@ -12,6 +13,9 @@ const schema = z.object({
   date: z.iso.date("please choose a date"),
   time: z.string().regex(/^\d{2}:\d{2}$/, "please choose a time"),
   hospitalOrLocation: z.string().trim().min(3, "please say where").max(160),
+  doctorName: z.string().trim().max(80).optional(),
+  ride: z.enum(RIDE_KEYS).optional(),
+  vehicle: z.enum(VEHICLE_KEYS).optional(),
   specialNotes: z.string().trim().max(500).optional(),
   payWith: z.enum(["credit", "checkout", "later"]),
   benefitCode: z.string().trim().max(40).optional(),

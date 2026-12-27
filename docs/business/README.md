@@ -11,10 +11,11 @@ Saved on 27 December 2026.
 | [Safety, legal and security](5-safety-legal-security.md) | Safeguards needed before the first real family |
 | [Roadmap](6-roadmap.md) | Three gates from test version to paid pilot |
 | [Launch pricing](7-launch-pricing.md) | Three proposed tiers, cost per family and breakeven for one small area |
+| [Doctors, hospitals and rides](8-doctors-hospitals-rides.md) | The rules on doctors and rides, and how to approach hospitals |
 
 > **Unverified research.** Market figures, prices, targets and legal points here have not been checked by an accountant, a lawyer or an auditor. Check them before relying on them.
 
-Files 2, 4, 5, 6 and 7 each hold the owner's analysis word for word, followed by a short comparison with the code. The comparison was made by reading the code on 27 December 2026.
+Files 2, 4, 5, 6, 7 and 8 each hold the owner's analysis word for word, followed by a short comparison with the code. The comparison was made by reading the code on 27 December 2026.
 
 ## Decisions still open
 
