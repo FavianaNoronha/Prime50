@@ -5,9 +5,12 @@ import { BRAND, CITIES, service } from "./catalog";
 import { db } from "./db";
 import { announce, findClash, place } from "./dispatch-engine";
 import { fmtDateTime, fmtDay, fmtTime, money } from "./format";
+import { comingLeave, worksAt } from "./helper";
 import { rankCompanions } from "./match";
+import { visitsWith } from "./usual";
 import { notifyOps, notifyOther } from "./notifications";
 import { answerBy } from "./offer-rules";
+import { contactOf } from "./phone";
 
 const waiting = (now: Date) => ({ status: "PENDING" as const, scheduledAt: { gt: now } });
 
@@ -16,12 +19,13 @@ export async function offerNext(bookingId: string, now = new Date()) {
   const b = await db.booking.findFirst({ where: { id: bookingId, ...waiting(now) }, include: { parent: true, offers: true, events: { where: { kind: { in: ["NO_SHOW", "NO_HELPER"] } } } } });
   if (!b || b.offers.some((o) => o.status === "OPEN")) return null;
   const asked = new Set([...b.offers.filter((o) => o.forTime.getTime() === b.scheduledAt.getTime()).map((o) => o.companionId), ...b.events.filter((e) => e.kind === "NO_SHOW").map((e) => e.companionId)]);
-  const [all, prefs] = await Promise.all([
-    db.companionProfile.findMany({ where: { isActive: true, aadhaarVerified: true, policeVerified: true, takingJobs: true }, include: { user: true } }),
+  const [all, prefs, seen] = await Promise.all([
+    db.companionProfile.findMany({ where: { isActive: true, aadhaarVerified: true, policeVerified: true, takingJobs: true }, include: { user: true, ...comingLeave() } }),
     db.companionPreference.findMany({ where: { parentId: b.parentId } }),
+    visitsWith(b.parentId),
   ]);
-  for (const { c } of rankCompanions(b.parent, all, prefs, b.serviceType)) {
-    if (asked.has(c.id) || (await findClash(db, c.id, b))) continue;
+  for (const { c } of rankCompanions(b.parent, all, prefs, b.serviceType, seen)) {
+    if (asked.has(c.id) || !worksAt(c, c.leave, b) || (await findClash(db, c.id, b))) continue;
     const expiresAt = answerBy(now, b.scheduledAt), s = service(b.serviceType);
     const offer = await db.$transaction(async (tx) => {
       // Touching the visit first makes two timers wait for each other, so only one request goes out.
@@ -31,7 +35,7 @@ export async function offerNext(bookingId: string, now = new Date()) {
     });
     if (!offer) return null;
     // Nothing about the member goes out before the companion accepts.
-    await notifyOther(c.user.phone ?? c.user.email, `New job request: ${s.name}, ${fmtDateTime(b.scheduledAt)}, ${CITIES[b.parent.city].label}. You earn ${money(s.payoutInr, "INR")}. Please answer by ${fmtDay(expiresAt)}, ${fmtTime(expiresAt)}, in ${BRAND}.`, { bookingId: b.id });
+    await notifyOther(contactOf(c.user), `New job request: ${s.name}, ${fmtDateTime(b.scheduledAt)}, ${CITIES[b.parent.city].label}. You earn ${money(s.payoutInr, "INR")}. Please answer by ${fmtDay(expiresAt)}, ${fmtTime(expiresAt)}, in ${BRAND}.`, { bookingId: b.id });
     return offer;
   }
   // Ops hears once for each visit time. The visit stays open, so someone who switches on later is still asked.

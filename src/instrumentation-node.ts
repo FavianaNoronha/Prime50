@@ -1,3 +1,4 @@
+import { runCases } from "./lib/cases";
 import { remindExpiring } from "./lib/documents";
 import { runChaiLadder } from "./lib/escalation-engine";
 import { runMedAlerts } from "./lib/med-alerts";
@@ -15,7 +16,7 @@ export function startTimers() {
     if (busy) return;
     busy = true;
     // Each on its own, so a fault in one never stops the others. An unanswered SOS always comes first.
-    for (const job of [runSos, runOffers, runChaiLadder, runMedAlerts, remindExpiring, remindRenewals]) try { await job(); } catch (e) { console.error("Timer", job.name, e); }
+    for (const job of [runSos, runOffers, runCases, runChaiLadder, runMedAlerts, remindExpiring, remindRenewals]) try { await job(); } catch (e) { console.error("Timer", job.name, e); }
     holder.__p50tick = Date.now();
     busy = false;
   }, 60_000);

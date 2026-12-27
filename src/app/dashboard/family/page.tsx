@@ -11,6 +11,8 @@ import { db } from "@/lib/db";
 import { firstName, fmtDate, istDate } from "@/lib/format";
 import { withParent } from "@/lib/member";
 import { taskViews } from "@/lib/tasks";
+import { LoginPhone } from "@/components/LoginPhone";
+import { phoneReady } from "@/lib/phone-code";
 
 export const metadata: Metadata = { title: "Family circle" };
 
@@ -40,6 +42,7 @@ export default async function Page() {
             })}
           </ul>
           <details className="mt-4"><summary className="link cursor-pointer">Invite someone</summary><div className="mt-4"><InviteForm parentId={parent.id} member={name} /></div></details>
+          {user.id === parent.payerId && parent.relation !== "Self" && phoneReady() && <details className="mt-4"><summary className="link cursor-pointer">Let {name} sign in on their own phone</summary><div className="mt-4"><LoginPhone parentId={parent.id} name={name} phone={parent.loginPhone ?? ""} joined={!!parent.userId} /></div></details>}
           <p className="mt-4 text-sm text-muted">Please ask {name} before you share their health or papers.</p>
         </section>
       </div>

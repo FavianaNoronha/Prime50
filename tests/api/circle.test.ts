@@ -154,7 +154,7 @@ describe("spending with receipts", () => {
   });
   it("cannot be added before check-in or after the report", async () => {
     const past = await db.booking.findFirstOrThrow({ where: { parentId: mum.id, status: "REPORT_SENT" }, include: { companion: { include: { user: true } } } });
-    const who = await as(past.companion!.user.email.split("@")[0]);
+    const who = await as(past.companion!.user.email!.split("@")[0]);
     expect((await who(`/api/bookings/${past.id}/expenses`, "POST", { what: "Too late", amountInr: 10 })).status).toBe(400);
   });
 });

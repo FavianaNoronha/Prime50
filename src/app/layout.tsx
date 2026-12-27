@@ -32,7 +32,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <body className="flex min-h-dvh flex-col">
         <a href="#main" className="btn btn-primary fixed -top-24 left-3 z-[60] focus:top-3">Skip to content</a>
         {DEMO_MODE && <DemoBar currentEmail={user?.email ?? null} />}
-        <TopBar user={user && { name: user.name, role: user.role }} initialMode={mode} />
+        <TopBar user={user && { name: user.name, role: user.role, staffAreas: user.staffAreas }} initialMode={mode} />
         <Outbox />
         <main id="main" className="flex-1">{children}</main>
         <SiteFooter />

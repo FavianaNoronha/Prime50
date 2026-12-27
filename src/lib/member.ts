@@ -14,6 +14,7 @@ import { todaysChai } from "./chai";
 import { toMedView } from "./meds";
 import { weatherLine } from "./weather";
 import { promptFor } from "./yaadein";
+import { startCode } from "./start-code";
 import type { SeniorProps } from "@/components/SeniorHome";
 
 /** For every dashboard page: the signed-in person, their members and the one selected. */
@@ -65,7 +66,8 @@ export async function seniorProps(user: User, parent: ParentProfile): Promise<Se
     parentId: parent.id, name: firstName(parent.fullName), meds, contactName: parent.emergencyContactName, contactPhone: parent.emergencyContactPhone,
     visit: b && {
       id: b.id, when: b.scheduledAt.toISOString(), where: b.hospitalOrLocation, service: service(b.serviceType).name, status: b.status,
-      companion: b.companion && { name: b.companion.user.name, phone: b.companion.user.phone, qualification: b.companion.qualification },
+      companion: b.companion && { name: b.companion.user.name, phone: b.companion.user.phone, qualification: b.companion.qualification, photo: b.companion.photoUrl },
+      code: b.companion && ["ASSIGNED", "EN_ROUTE"].includes(b.status) && isToday ? startCode(b) : null, eta: b.etaAt && fmtTime(b.etaAt), note: b.helperNote,
     },
   };
 }

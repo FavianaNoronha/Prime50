@@ -5,6 +5,7 @@ import { db } from "./db";
 import { findClash } from "./dispatch-engine";
 import { fmtDateTime } from "./format";
 import { notifyMember, notifyOther } from "./notifications";
+import { contactOf } from "./phone";
 
 type Tx = Prisma.TransactionClient;
 
@@ -15,7 +16,7 @@ const takeSeat = async (tx: Tx, eventId: string) =>
 async function tell(userId: string, text: string) {
   const u = await db.user.findUniqueOrThrow({ where: { id: userId }, include: { parentProfile: true } });
   if (u.parentProfile) await notifyMember(u.parentProfile, text);
-  else await notifyOther(u.phone ?? u.email, text);
+  else await notifyOther(contactOf(u), text);
 }
 
 /** Moves people up from the waiting list, longest wait first, while there are seats. */
@@ -60,7 +61,7 @@ async function everyone(eventId: string, text: string) {
   const all = await db.eventRsvp.findMany({ where: { eventId } });
   for (const r of all) await tell(r.userId, text);
   const e = await db.communityEvent.findUniqueOrThrow({ where: { id: eventId }, include: { host: { include: { user: true } } } });
-  if (e.host) await notifyOther(e.host.user.phone ?? e.host.user.email, text);
+  if (e.host) await notifyOther(contactOf(e.host.user), text);
   return all.length;
 }
 

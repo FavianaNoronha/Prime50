@@ -1,12 +1,13 @@
 import { z } from "zod";
-import { HttpError, body, requireUser, route } from "@/lib/api";
+import { HttpError, body, route } from "@/lib/api";
 import { db } from "@/lib/db";
 import { firstName, istDate } from "@/lib/format";
 import { notifyFamily } from "@/lib/notifications";
+import { requireStaff } from "@/lib/staff";
 
 /** Ops phoned someone whose chai button was untouched, and writes down how they are. */
 export const POST = route(async (req) => {
-  await requireUser("ADMIN");
+  await requireStaff("CUSTOMERS");
   const d = await body(req, z.object({ parentId: z.string(), note: z.string().trim().min(3, "write how they are").max(300) }));
   const parent = await db.parentProfile.findUnique({ where: { id: d.parentId } });
   if (!parent) throw new HttpError(404, "Member not found.");

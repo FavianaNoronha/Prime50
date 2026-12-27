@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { HttpError, requireUser, route } from "@/lib/api";
+import { runCases } from "@/lib/cases";
 import { remindExpiring } from "@/lib/documents";
 import { runChaiLadder } from "@/lib/escalation-engine";
 import { fromIst, istDate } from "@/lib/format";
@@ -24,7 +25,8 @@ export const POST = route(async (req) => {
   const sos = at ? [] : await runSos();
   const steps = await runChaiLadder(now), medicines = await runMedAlerts(now);
   if (cron) { await remindExpiring(); await remindRenewals(); }
+  const cases = at ? 0 : await runCases();
   const offers = at ? [] : await runOffers();
-  return { sos, steps, medicines, offers };
+  return { sos, steps, medicines, offers, cases };
 });
 export const GET = POST; // Vercel Cron sends a GET

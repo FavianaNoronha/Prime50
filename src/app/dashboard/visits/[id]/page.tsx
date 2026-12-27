@@ -1,7 +1,8 @@
 import type { VisitReview } from "@prisma/client";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BadgeCheck, Check, MapPin } from "lucide-react";
+import { Check, MapPin } from "lucide-react";
 import { PayButton } from "@/components/Checkout";
 import { Feed } from "@/components/Feed";
 import { LiveMap } from "@/components/LiveMap";
@@ -12,16 +13,17 @@ import { ReportView } from "@/components/ReportView";
 import { FamilyReview, StampReview, type SavedReview } from "@/components/Reviews";
 import { SpendingList } from "@/components/Spending";
 import { CallLink, CancelVisit, MoveVisit, OvertimeAsk } from "@/components/VisitChange";
-import { Avatar, PageHead } from "@/components/bits";
+import { HelperCard, Replacement } from "@/components/HelperCard";
+import { PageHead } from "@/components/bits";
 import { parentScope } from "@/lib/access";
 import { NO_SHOW_AFTER_MIN, amountDue, baseDue, overtimePrice, rescheduleProblem } from "@/lib/booking-rules";
 import { activePlan } from "@/lib/bookings";
 import { canReview } from "@/lib/booking-state";
-import { ratingText } from "@/lib/review-rules";
 import { PAYMENT_LABEL, STATUS_FLOW, STATUS_LABEL, service } from "@/lib/catalog";
 import { db } from "@/lib/db";
 import { firstName, fmtDateTime, fmtDay, fmtTime, money, parseJson } from "@/lib/format";
 import { memberContext } from "@/lib/member";
+import { startCode } from "@/lib/start-code";
 
 export const metadata: Metadata = { title: "Visit" };
 
@@ -37,6 +39,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const pref = b.companionId ? await db.companionPreference.findUnique({ where: { parentId_companionId: { parentId: b.parentId, companionId: b.companionId } } }) : null;
   const mine = b.reviews.find((r) => r.reviewerRole === user.role), theirs = b.reviews.find((r) => r.reviewerRole !== user.role);
   const feed = await db.notificationLog.findMany({ where: { bookingId: b.id, userId: b.payerId }, orderBy: { createdAt: "desc" } });
+  const missed = await db.bookingEvent.findFirst({ where: { bookingId: b.id, kind: "NO_SHOW" }, orderBy: { createdAt: "desc" }, include: { companion: { include: { user: true } } } });
+  const before = b.companionId ? await db.booking.count({ where: { parentId: b.parentId, companionId: b.companionId, id: { not: b.id }, status: { in: ["COMPLETED", "REPORT_SENT"] } } }) : 0;
   const s = service(b.serviceType);
   const at = (STATUS_FLOW as readonly string[]).indexOf(b.status);
   const times = [b.createdAt, b.assignedAt, b.enRouteAt, b.checkInAt, b.checkOutAt, b.report?.publishedToFamilyAt];
@@ -58,7 +62,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       {b.overtimeStatus === "REQUESTED" && b.status === "IN_PROGRESS" && b.companion && <OvertimeAsk id={b.id} companion={firstName(b.companion.user.name)} member={first} price={overtimePrice(b.currency, sub?.planTier)} currency={b.currency} />}
       {refusal && b.companion && <section role="alert" className="mb-6 space-y-3 rounded-[14px] bg-clay-soft p-4"><p className="text-lg font-semibold">{firstName(b.companion.user.name)} is at the door, but {first} would rather not go</p><p>{refusal.note ? <>&ldquo;{refusal.note}&rdquo; </> : null}A word from you often helps. Arrived at {fmtTime(refusal.createdAt)}. {refusal.lat !== null && <a className="link" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${refusal.lat},${refusal.lng}`}>Where they are</a>}{refusal.photoUrl && <> <a className="link" target="_blank" rel="noreferrer" href={refusal.photoUrl}>Photo</a></>}</p><div className="flex flex-wrap gap-3"><CallLink phone={b.parent.phone} className="btn btn-primary">Call {first}</CallLink><CallLink phone={b.companion.user.phone}>Call {firstName(b.companion.user.name)}</CallLink><CancelVisit id={b.id} reason="PARENT_REFUSED_AT_DOOR" label="Let them stay home" title="Let them stay home?" confirm="End this visit" /></div></section>}
       {b.escalatedAt && live && <p role="alert" className="mb-6 rounded-[14px] bg-sos p-4 font-semibold text-white">A medical emergency was raised at {fmtTime(b.escalatedAt)}. Our emergency desk is on it, and {b.companion?.user.name ?? "your companion"} is with {first}.</p>}
-      {b.backupDueAt && b.status === "PENDING" && <p className="mb-6 rounded-[14px] bg-clay-soft p-4"><strong>We are finding someone else.</strong> You will have a name by {fmtTime(b.backupDueAt)}.</p>}
+      {missed?.companion && ["PENDING", "ASSIGNED", "EN_ROUTE"].includes(b.status) && <Replacement missed={firstName(missed.companion.user.name)} now={b.companion && { name: b.companion.user.name, photo: b.companion.photoUrl, phone: b.companion.user.phone }} eta={b.etaAt && fmtTime(b.etaAt)} visitAt={fmtTime(b.scheduledAt)} nameBy={b.backupDueAt && fmtTime(b.backupDueAt)} />}
+      {b.companion && ["ASSIGNED", "EN_ROUTE"].includes(b.status) && <section className="mb-6 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-[14px] bg-sage p-4"><p><span className="block text-sm">Start code</span><strong className="font-mono text-3xl tracking-[0.2em]">{startCode(b)}</strong></p><p className="min-w-0 flex-1 basis-60">Check the face against the photo, then give this to {firstName(b.companion.user.name)} at the door. Never give it over the phone.</p></section>}
       {due > 0 && <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-[14px] bg-clay-soft p-4"><p><strong>{money(due, b.currency)} to pay</strong>{b.status === "CANCELLED" ? " for the late cancellation." : !baseDue(b) ? " for the extra time." : b.paymentStatus === "PAY_LATER_INVOICE" ? ". The visit goes ahead, and you can pay after." : " before the visit."}</p><PayButton what={{ kind: "booking", bookingId: b.id }} currency={b.currency}>Pay now</PayButton></div>}
 
       <div className="grid items-start gap-6 lg:grid-cols-[1.6fr_1fr]">
@@ -74,6 +79,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
                       {i < STATUS_FLOW.length - 1 && <span aria-hidden className={`absolute left-[13px] top-7 h-[calc(100%-1.75rem)] w-0.5 ${i < at ? "bg-teal" : "bg-[#cfd9d4]"}`} />}
                       <span aria-hidden className={`flex size-7 shrink-0 items-center justify-center rounded-full ${done ? "bg-teal text-white" : "border-2 border-[#8a9a93] bg-white"}`}>{done && <Check size={16} strokeWidth={3} />}</span>
                       <div className={now ? "font-bold" : done ? "" : "text-muted"}><p>{label}</p>{done && times[i] && <p className="font-mono text-sm font-normal text-muted">{fmtTime(times[i])}</p>}
+                        {st === "EN_ROUTE" && now && b.etaAt && !b.arrivedAt && <p className="font-normal">Expected by {fmtTime(b.etaAt)}</p>}
+                        {st === "IN_PROGRESS" && done && b.startProof && <p className="text-sm font-normal">{b.startProof === "CODE" ? "Started with your code" : "Started without the code"}</p>}
                         {st === "EN_ROUTE" && b.arrivedAt && <p className="font-normal">Arrived at {fmtTime(b.arrivedAt)}</p>}
                         {st === "PENDING" && now && <p className="text-sm font-normal">{b.offers.length ? "We have asked a companion and are waiting for their answer." : "We are looking for the right companion."}</p>}
                         {st === "IN_PROGRESS" && done && b.checkInLat != null && <a className="link inline-flex items-center gap-1 text-sm" target="_blank" rel="noreferrer" href={`https://www.openstreetmap.org/?mlat=${b.checkInLat}&mlon=${b.checkInLng}#map=16/${b.checkInLat}/${b.checkInLng}`}><MapPin size={15} aria-hidden /> Check-in location</a>}
@@ -98,8 +105,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             <h2 className="mb-3 font-semibold text-muted">Companion</h2>
             {b.companion ? (
               <>
-                <div className="flex items-center gap-3"><Avatar name={b.companion.user.name} big /><div><p className="text-lg font-semibold">{b.companion.user.name}</p><p className="text-sm">{b.companion.qualification}</p><p className="text-sm">{ratingText(b.companion)}. {b.companion.completedVisits} visits</p></div></div>
-                <p className="mt-3 flex items-center gap-1.5 text-sm"><BadgeCheck size={18} className="text-teal" aria-hidden /> Aadhaar KYC and police check done</p>
+                {b.helperNote && live && !missed && <p className="mb-3 rounded-lg bg-clay-soft p-3">{b.helperNote}{!rescheduleProblem(b) && " You can also move the visit to another day."}</p>}
+                <HelperCard c={b.companion} before={before} member={first} />
                 {b.companion.user.phone && live && <a href={`tel:${b.companion.user.phone.replace(/\s/g, "")}`} className="btn btn-primary mt-4 w-full">Call {firstName(b.companion.user.name)}</a>}
               </>
             ) : <p>We are matching someone who speaks {b.parent.languages.split(",")[0]}. You will see their name and checks here.</p>}
@@ -109,6 +116,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           </section>
           {b.expenses.length > 0 && <section className="card p-5"><h2 className="font-semibold text-muted">Spent on this visit</h2><SpendingList items={b.expenses} can="settle" /></section>}
           {live && <LocationConsent parentId={b.parentId} name={first} by={b.parent.liveLocationBy} at={b.parent.liveLocationAt ? fmtDay(b.parent.liveLocationAt) : null} />}
+          <Link href={`/help?visit=${b.id}`} className="btn btn-quiet w-full">Something wrong with this visit?</Link>
           <section className="card p-5"><h2 className="mb-3 font-semibold text-muted">WhatsApp updates</h2><Feed items={feed} /></section>
         </div>
       </div>

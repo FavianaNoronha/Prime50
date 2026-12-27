@@ -8,12 +8,17 @@ import { companionContext } from "@/lib/companion";
 import { openOffers, runOffers } from "@/lib/offers";
 import { db } from "@/lib/db";
 import { firstName, fmtDateTime, istDayStart } from "@/lib/format";
+import { redirect } from "next/navigation";
+import { stillApplying } from "@/lib/helper";
+import { contactOf } from "@/lib/phone";
 
 export const metadata: Metadata = { title: "My visits" };
 
 export default async function Page() {
   const { user, profile } = await companionContext();
+  if (stillApplying(profile)) redirect("/companion/start");
   if (profile.isActive) await runOffers();
+  const news = await db.notificationLog.findMany({ where: { recipient: contactOf(user), createdAt: { gt: new Date(Date.now() - 7 * 86400_000) } }, orderBy: { createdAt: "desc" }, take: 5 });
   const offers = await openOffers(profile.id);
   const all = await db.booking.findMany({ where: { companionId: profile.id, status: { in: ["ASSIGNED", "EN_ROUTE", "IN_PROGRESS", "COMPLETED"] } }, include: { parent: true }, orderBy: { scheduledAt: "asc" } });
   const tomorrow = istDayStart(1);
@@ -34,6 +39,7 @@ export default async function Page() {
           ))}</ul> : <Empty>{title === "Today" ? "No visits today." : "Nothing else is booked yet."}</Empty>}
         </section>
       ))}
+      {news.length > 0 && <section><h2 className="mb-3 font-semibold text-muted">Messages from our desk</h2><ul className="card divide-y divide-line px-4">{news.map((n) => <li key={n.id} className="py-3"><p>{n.body}</p><p className="text-sm text-muted">{fmtDateTime(n.createdAt)}</p></li>)}</ul></section>}
     </div>
   );
 }

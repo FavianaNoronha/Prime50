@@ -6,7 +6,7 @@ import { RegionFilter } from "@/components/RegionFilter";
 import { CancelVisit } from "@/components/VisitChange";
 import { Empty, PageHead, StatusTag } from "@/components/bits";
 import { amountDue } from "@/lib/booking-rules";
-import { requirePage } from "@/lib/auth";
+import { staffPage } from "@/lib/staff";
 import { CITIES, PAYMENT_LABEL, service } from "@/lib/catalog";
 import { db } from "@/lib/db";
 import { TIERS } from "@/lib/dispatch-rules";
@@ -18,7 +18,7 @@ import { readRegion, regionCities } from "@/lib/region";
 export const metadata: Metadata = { title: "Dispatch" };
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ region?: string }> }) {
-  await requirePage("ADMIN");
+  await staffPage("CUSTOMERS");
   const region = readRegion((await searchParams).region);
   const [refunds, bookings, companions, prefs] = await Promise.all([
     db.booking.findMany({ where: { paymentStatus: "REFUND_DUE", refundAmount: { gt: 0 }, parent: { city: { in: regionCities(region) } } }, include: { parent: true, payer: true }, orderBy: { createdAt: "asc" } }),

@@ -6,7 +6,7 @@ import { endSession } from "@/lib/auth";
 export const DELETE = route(async (req) => {
   const user = await requireUser();
   rateLimit(`delete:${user.id}`, 6, 60_000);
-  await deleteAccount(user, (await body(req, z.object({ password: z.string().min(1).max(200) }))).password);
+  await deleteAccount(user, (await body(req, z.object({ password: z.string().max(200).default("") }))).password);
   await endSession();
   return { ok: true };
 });

@@ -148,13 +148,17 @@ enum CompanionMatchPref {
 
 model User {
   id                 String            @id @default(cuid())
-  email              String            @unique
+  email              String?           @unique // empty for people who joined with their mobile number
   phone              String?
+  phoneLogin         String?           @unique // +91..., only after a code sent to it was typed, or set by the family or our desk for that person
+  googleId           String?           @unique
+  hasPassword        Boolean           @default(true)
+  staffAreas         String? // for admins: which records they may open, comma separated. Empty means all
   name               String
   role               Role              @default(PAYER)
   uiMode             UiMode            @default(FAMILY)
   passwordHash       String
-  codeSeed         String? // sealed. What the authenticator app makes its codes from
+  codeSeed           String? // sealed. What the authenticator app makes its codes from
   codeSetAt          DateTime? // empty until the first right code
   codeStep           Int               @default(0) // the last 30 seconds a code was used for, so none works twice
   codeFails          Int               @default(0)
@@ -179,6 +183,8 @@ model User {
   whatsappLinks WhatsappLink[]
   familyLinks   FamilyLink[]
   caresFor      ParentProfile[]     @relation("CareManager")
+  cases         SupportCase[]       @relation("CaseBy")
+  casesOwned    SupportCase[]       @relation("CaseOwner")
 }
 
 model ParentProfile {
@@ -194,6 +200,7 @@ model ParentProfile {
   dob                    DateTime?
   is50PlusVerified       Boolean   @default(false)
   phone                  String?
+  loginPhone             String? // the family says this person may sign in with this number. They still have to say yes themselves
   city                   City
   address                String
   languages              String // comma separated
@@ -255,6 +262,13 @@ model CompanionProfile {
   completedVisits   Int                   @default(0)
   tier              CompanionTier         @default(CARE_COMPANION)
   penaltyFlags      Int                   @default(0) // missed visits that ops has not cleared
+  photoUrl          String? // shown to families once our desk has approved it
+  appliedAt         DateTime? // they applied by themselves
+  approvedAt        DateTime? // our desk let them start
+  submittedAt       DateTime? // everything is in and waiting for our desk
+  workDays          String                @default("0,1,2,3,4,5,6") // Sunday is 0
+  workFrom          Int                   @default(0) // minutes after midnight IST
+  workTo            Int                   @default(1440)
   takingJobs        Boolean               @default(true) // their own switch for new job requests
   scheduleVersion   Int                   @default(0) // raised inside each assignment, so two cannot happen at once
   createdAt         DateTime              @default(now())
@@ -264,6 +278,144 @@ model CompanionProfile {
   hosting           CommunityEvent[]
   bookingEvents     BookingEvent[]
   offers            JobOffer[]
+  papers            HelperPaper[]
+  lessons           HelperLesson[]
+  leave             HelperLeave[]
+  bank              HelperBank?
+  payouts           Payout[]
+}
+
+// Helper records. Families never see any of these.
+model HelperPaper {
+  id          String           @id @default(cuid())
+  companionId String
+  companion   CompanionProfile @relation(fields: [companionId], references: [id], onDelete: Cascade)
+  kind        String // PHOTO, IDENTITY, POLICE or TRAINING
+  fileUrl     String
+  status      String           @default("WAITING") // WAITING, APPROVED or REFUSED
+  note        String? // why it was refused
+  checkedBy   String?
+  checkedAt   DateTime?
+  createdAt   DateTime         @default(now())
+
+  @@index([companionId, kind])
+}
+
+model HelperLesson {
+  id          String           @id @default(cuid())
+  companionId String
+  companion   CompanionProfile @relation(fields: [companionId], references: [id], onDelete: Cascade)
+  lesson      String
+  passedAt    DateTime         @default(now())
+
+  @@unique([companionId, lesson])
+}
+
+model HelperLeave {
+  id          String           @id @default(cuid())
+  companionId String
+  companion   CompanionProfile @relation(fields: [companionId], references: [id], onDelete: Cascade)
+  fromDay     String // YYYY-MM-DD in India
+  toDay       String
+  createdAt   DateTime         @default(now())
+
+  @@index([companionId, toDay])
+}
+
+model HelperBank {
+  id          String           @id @default(cuid())
+  companionId String           @unique
+  companion   CompanionProfile @relation(fields: [companionId], references: [id], onDelete: Cascade)
+  sealed      String // encrypted account number and IFSC, or UPI ID
+  hint        String // the last four characters, which is all that is normally shown
+  holder      String
+  updatedAt   DateTime         @updatedAt
+}
+
+model Payout {
+  id          String           @id @default(cuid())
+  companionId String
+  companion   CompanionProfile @relation(fields: [companionId], references: [id])
+  amount      Int // rupees
+  status      String           @default("READY") // READY or SENT
+  upTo        String // the last day it covers
+  reference   String? // from the bank or UPI app
+  madeBy      String
+  sentBy      String?
+  sentAt      DateTime?
+  createdAt   DateTime         @default(now())
+  items       PayoutItem[]
+
+  @@index([status, createdAt])
+}
+
+model PayoutItem {
+  id       String @id @default(cuid())
+  payoutId String
+  payout   Payout @relation(fields: [payoutId], references: [id], onDelete: Cascade)
+  earnedId String @unique // the visit or extra it pays for, so nothing is ever paid twice
+  amount   Int
+}
+
+model SupportCase {
+  id        String        @id @default(cuid())
+  number    String        @unique
+  userId    String
+  user      User          @relation("CaseBy", fields: [userId], references: [id])
+  parentId  String?
+  bookingId String?
+  topic     String
+  status    String        @default("OPEN") // OPEN, ANSWERED or CLOSED
+  ownerId   String?
+  owner     User?         @relation("CaseOwner", fields: [ownerId], references: [id])
+  dueAt     DateTime
+  lateAt    DateTime? // when the desk was reminded that it is late
+  repliedAt DateTime?
+  closedAt  DateTime?
+  createdAt DateTime      @default(now())
+  messages  CaseMessage[]
+
+  @@index([userId, createdAt])
+  @@index([status, dueAt])
+}
+
+model CaseMessage {
+  id        String      @id @default(cuid())
+  caseId    String
+  case      SupportCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  byName    String
+  fromDesk  Boolean
+  text      String
+  createdAt DateTime    @default(now())
+}
+
+/// Codes sent to mobile numbers. Only a hash is kept, and old rows are cleared.
+model PhoneCode {
+  id        String    @id @default(cuid())
+  phone     String
+  codeHash  String
+  fails     Int       @default(0)
+  usedAt    DateTime?
+  expiresAt DateTime
+  from      String // a hash of where the request came from, for limits
+  createdAt DateTime  @default(now())
+
+  @@index([phone, createdAt])
+  @@index([createdAt])
+}
+
+/// Which member of our staff opened whose records, and when.
+model StaffLook {
+  id        String   @id @default(cuid())
+  staffId   String
+  staffName String
+  area      String // CUSTOMERS, HELPERS or MONEY
+  what      String
+  aboutId   String
+  createdAt DateTime @default(now())
+
+  @@index([aboutId, createdAt])
+  @@index([createdAt])
 }
 
 model Subscription {
@@ -302,6 +454,9 @@ model Booking {
   benefitCode        String?
   assignedAt         DateTime?
   enRouteAt          DateTime?
+  etaAt              DateTime? // when the helper on the way expects to arrive
+  startProof         String? // CODE when the member gave the start code, NO_CODE when they could not
+  helperNote         String? // why it is not the usual helper, in words for the family
   arrivedAt          DateTime?
   checkInAt          DateTime?
   checkInLat         Float?

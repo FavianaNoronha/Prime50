@@ -2,17 +2,18 @@ import type { Metadata } from "next";
 import { JsonForm } from "@/components/JsonForm";
 import { LiveRefresh } from "@/components/LiveRefresh";
 import { Empty, PageHead } from "@/components/bits";
-import { requirePage } from "@/lib/auth";
+import { staffPage } from "@/lib/staff";
 import { service } from "@/lib/catalog";
 import { db } from "@/lib/db";
 import { fmtDateTime, fmtDay } from "@/lib/format";
 import { AXES, ratingText, stampLabel } from "@/lib/review-rules";
+import { contactOf } from "@/lib/phone";
 
 export const metadata: Metadata = { title: "Quality" };
 const include = { parent: { include: { payer: true } }, booking: true, companion: { include: { user: true } } } as const;
 
 export default async function Page() {
-  await requirePage("ADMIN");
+  await staffPage("CUSTOMERS");
   const [queue, notes, recent, avoid] = await Promise.all([
     db.visitReview.findMany({ where: { requiresOpsFollowUp: true, opsResolvedAt: null }, include, orderBy: { createdAt: "asc" } }),
     db.visitReview.findMany({ where: { companionSafetyNote: { not: null }, opsResolvedAt: null }, include, orderBy: { createdAt: "asc" } }),
@@ -30,7 +31,7 @@ export default async function Page() {
           <div><p className="flex flex-wrap items-center gap-2 font-semibold">{r.parent.fullName} <span className="tag tag-red">{stampLabel(r.parentSentiment) ?? `${r.overallRating} out of 5`}</span></p><p>{service(r.booking.serviceType).name} with {r.companion.user.name}, {fmtDay(r.booking.scheduledAt)}</p>
             {r.commentText && <p className="mt-2">&ldquo;{r.commentText}&rdquo;</p>}{r.voiceNoteUrl && <audio controls preload="none" src={r.voiceNoteUrl} className="mt-2 w-full" aria-label="Voice review" />}
             {r.punctuality && <p className="mt-2 text-sm text-muted">{AXES.map(([k, l]) => `${l} ${r[k]}`).join(", ")}</p>}
-            <p className="mt-2 text-sm">Call {r.reviewerRole === "PARENT" ? r.parent.phone ?? "number not recorded" : `${r.parent.payer.name}, ${r.parent.payer.phone ?? r.parent.payer.email}`}</p></div>
+            <p className="mt-2 text-sm">Call {r.reviewerRole === "PARENT" ? r.parent.phone ?? "number not recorded" : `${r.parent.payer.name}, ${contactOf(r.parent.payer)}`}</p></div>
           {resolve(r.id, "What was agreed? The family sees this.")}
         </li>
       ))}</ul> : <Empty>No visit needs a follow-up.</Empty>}

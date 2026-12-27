@@ -46,7 +46,7 @@ export const facts = () => [
   `Services: ${SERVICES.map((s) => `${s.name} (${s.type}): ${s.blurb} ${priceOf(s.type)}.`).join(" ")}`,
   `Plans: ${PLANS.map((p) => `${p.name}, ${money(p.inr, "INR")} or ${money(p.usd, "USD")} ${p.period}: ${p.points.join(", ")}.`).join(" ")} Plans can be cancelled any month.`,
   `Places served: ${cities}. Kochi is next. Nowhere else yet.`,
-  `Companions: Aadhaar KYC and police verification are done before the first visit. They are trained in nursing, physiotherapy or, for club hosts, First Aid. Languages between them: ${LANGUAGES.join(", ")}. They do not diagnose or prescribe.`,
+  `Companions: A photo ID check and a police check are done before the first visit. They are trained in nursing, physiotherapy or, for club hosts, First Aid. Languages between them: ${LANGUAGES.join(", ")}. They do not diagnose or prescribe.`,
   "Changing plans: free to cancel more than 4 hours before the visit, half price from 4 hours to 1 hour before, most or all of it in the last hour. Nothing is charged in a medical emergency. A visit can be moved once, up to 2 hours before.",
   "Families: they see updates during the visit, a report the same day, medicines and documents, from any country. The parent can use a large-text screen, or nothing at all.",
   `Emergencies: ${BRAND} is not an ambulance. Call ${NATIONAL_EMERGENCY}. For money lost to a scam call ${CYBER_HELPLINE}.`,

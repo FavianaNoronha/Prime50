@@ -34,7 +34,7 @@ export function ResetForm({ token }: { token: string }) {
   );
 }
 
-export function DeleteForm({ role, demo }: { role: string; demo: boolean }) {
+export function DeleteForm({ role, demo, hasPassword }: { role: string; demo: boolean; hasPassword: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   return (
@@ -42,10 +42,10 @@ export function DeleteForm({ role, demo }: { role: string; demo: boolean }) {
       e.preventDefault();
       if (!window.confirm("Delete this account for good? This cannot be undone.")) return;
       setBusy(true); setError("");
-      try { await call("/api/account", "DELETE", { password: new FormData(e.currentTarget).get("password") }); location.replace("/delete-account?done=1"); } catch (err) { setError((err as Error).message); setBusy(false); }
+      try { await call("/api/account", "DELETE", { password: new FormData(e.currentTarget).get("password") ?? "" }); location.replace("/delete-account?done=1"); } catch (err) { setError((err as Error).message); setBusy(false); }
     }}>
       {demo && <p className="text-sm">Demo people cannot be deleted. Create your own account to try this.</p>}
-      <div><label className="label" htmlFor="del-pw">Your password</label><input className="field" id="del-pw" name="password" type="password" autoComplete="current-password" required /></div>
+      {hasPassword ? <div><label className="label" htmlFor="del-pw">Your password</label><input className="field" id="del-pw" name="password" type="password" autoComplete="current-password" required /></div> : <p>To be sure it is you, sign in again just before you do this.</p>}
       <ErrorNote>{error}</ErrorNote>
       <button className="btn btn-sos" disabled={busy}>{busy ? "Deleting" : role === "PAYER" ? "Delete my account and my family's records" : "Delete my account"}</button>
     </form>

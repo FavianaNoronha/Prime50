@@ -1,13 +1,16 @@
 import "server-only";
 import type { ParentProfile, User } from "@prisma/client";
 import { HttpError } from "./api";
+import { justSignedIn } from "./auth";
 import { cancelBooking } from "./bookings";
 import { DEMO_MODE } from "./catalog";
 import { setRsvp } from "./clubs";
 import { db } from "./db";
 import { notifyOps } from "./notifications";
 import { verifyPassword } from "./password";
+import { isDemo } from "./phone";
 import { removeUpload } from "./storage";
+import { earnings, total } from "./earnings";
 
 const GONE = "Deleted member";
 
@@ -37,7 +40,7 @@ async function eraseMember(p: ParentProfile) {
     db.booking.updateMany({ where: of, data: { hospitalOrLocation: "Removed", specialNotes: null, checklistJson: "[]", cancelledBy: null, checkInLat: null, checkInLng: null, liveLat: null, liveLng: null, liveAccuracy: null, liveAt: null } }),
     db.hospitalReferral.updateMany({ where: { createdParentId: p.id }, data: { patientName: GONE, familyContact: "Removed", familyPhone: "Removed", diagnosis: "Removed", careNeeded: "Removed" } }),
     db.parentProfile.update({ where: { id: p.id }, data: {
-      fullName: GONE, userId: null, memberCardNumber: `DELETED-${p.id}`, relation: "Parent", age: 0, dob: null, is50PlusVerified: false, phone: null, address: "Removed", languages: "", bloodGroup: null, chronicConditions: null, allergies: null,
+      fullName: GONE, userId: null, loginPhone: null, memberCardNumber: `DELETED-${p.id}`, relation: "Parent", age: 0, dob: null, is50PlusVerified: false, phone: null, address: "Removed", languages: "", bloodGroup: null, chronicConditions: null, allergies: null,
       preferredHospital: null, emergencyContactName: null, emergencyContactPhone: null, emergencyConsentSigned: false, emergencyConsentAt: null, emergencyConsentBy: null, voiceWellnessOptIn: false, voiceWellnessBy: null, voiceWellnessAt: null, liveLocationBy: null, liveLocationAt: null, medAlertsAt: null, careManagerId: null,
     } }),
   ]);
@@ -54,14 +57,15 @@ async function eraseUser(id: string) {
   await db.$transaction([
     db.whatsappLink.deleteMany({ where: { userId: id } }), db.familyLink.deleteMany({ where: { userId: id } }),
     db.agentMessage.deleteMany({ where: { conversation: { userId: id } } }), db.agentConversation.deleteMany({ where: { userId: id } }), db.notificationLog.deleteMany({ where: { userId: id } }),
+    db.supportCase.deleteMany({ where: { userId: id } }),
     db.subscription.updateMany({ where: { payerId: id, status: "ACTIVE" }, data: { status: "CANCELLED", creditsRemaining: 0 } }),
-    db.user.update({ where: { id }, data: { name: "Deleted account", email: `deleted-${id}@deleted.invalid`, phone: null, passwordHash: `deleted-${id}`, corporateAccountId: null, goodwillCredit: 0 } }),
+    db.user.update({ where: { id }, data: { name: "Deleted account", email: `deleted-${id}@deleted.invalid`, phone: null, phoneLogin: null, googleId: null, passwordHash: `deleted-${id}`, corporateAccountId: null, goodwillCredit: 0 } }),
   ]);
 }
 
 export async function deleteAccount(user: User, password: string) {
-  if (DEMO_MODE && user.email.endsWith("@demo.prime50.in")) throw new HttpError(400, "Demo people cannot be deleted. Create your own account to try this.");
-  if (!verifyPassword(password, user.passwordHash)) throw new HttpError(403, "That password is not right.");
+  if (DEMO_MODE && isDemo(user)) throw new HttpError(400, "Demo people cannot be deleted. Create your own account to try this.");
+  if (user.hasPassword ? !verifyPassword(password, user.passwordHash) : !(await justSignedIn())) throw new HttpError(403, user.hasPassword ? "That password is not right." : "To be sure it is you, please sign out, sign in again, and delete the account within ten minutes.");
 
   if (user.role === "COMPANION") {
     const c = await db.companionProfile.findUniqueOrThrow({ where: { userId: user.id } });
@@ -69,9 +73,17 @@ export async function deleteAccount(user: User, password: string) {
       await notifyOps(`${user.name} wants to close their account but still has visits. Please move them to someone else.`);
       throw new HttpError(409, "You still have visits or a report to finish. We have asked the ops desk to move them, and then you can close your account.");
     }
+    // Bank details go with the account, so money still owed must be sent first.
+    if (total((await earnings(c.id)).filter((e) => !e.paid)) || (await db.payout.count({ where: { companionId: c.id, status: "READY" } }))) throw new HttpError(409, "We still owe you money for your visits. Please wait for that payout, and then close your account.");
     await db.jobOffer.updateMany({ where: { companionId: c.id, status: "OPEN" }, data: { status: "DECLINED", answeredAt: new Date() } });
     await db.communityEvent.updateMany({ where: { hostId: c.id, eventDate: { gt: new Date() } }, data: { hostId: null } });
     await db.companionProfile.update({ where: { id: c.id }, data: { isActive: false, takingJobs: false, aadhaarVerified: false, policeVerified: false, policeVerifiedAt: null, credentialChecked: false, languages: "", qualification: "Removed" } });
+    const papers = await db.helperPaper.findMany({ where: { companionId: c.id } });
+    await db.$transaction([
+      db.helperPaper.deleteMany({ where: { companionId: c.id } }), db.helperLesson.deleteMany({ where: { companionId: c.id } }), db.helperLeave.deleteMany({ where: { companionId: c.id } }), db.helperBank.deleteMany({ where: { companionId: c.id } }),
+      db.companionProfile.update({ where: { id: c.id }, data: { photoUrl: null } }),
+    ]);
+    for (const p of papers) await removeUpload(p.fileUrl);
     await eraseUser(user.id);
     return;
   }

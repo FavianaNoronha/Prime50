@@ -10,7 +10,7 @@ import { DebriefForm } from "@/components/DebriefForm";
 import { JsonForm } from "@/components/JsonForm";
 import { MedProposals } from "@/components/MedProposals";
 import { ReportView } from "@/components/ReportView";
-import { Checklist, VisitActions } from "@/components/VisitActions";
+import { ArrivalTime, Checklist, VisitActions } from "@/components/VisitActions";
 import { CallLink, CancelVisit } from "@/components/VisitChange";
 import { PageHead, StatusTag } from "@/components/bits";
 import { canReview } from "@/lib/booking-state";
@@ -46,6 +46,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       </section>}
       {b.refusedAt ? <section className="space-y-3 rounded-[14px] bg-clay-soft p-4"><p className="font-semibold">The family knows you are at the door. Please wait a few minutes while they talk to {firstName(p.fullName)}.</p><div className="flex flex-wrap gap-2"><CallLink phone={p.payer.phone} className="btn btn-primary">Call {firstName(p.payer.name)}</CallLink><ActionButton url={`/api/bookings/${b.id}/refused`} method="DELETE">They will go after all</ActionButton><CancelVisit id={b.id} reason="PARENT_REFUSED_AT_DOOR" label="End this visit" title="End this visit?" confirm="End this visit" /></div></section>
         : <VisitActions id={b.id} status={b.status} arrived={!!b.arrivedAt} />}
+      {!b.arrivedAt && !b.refusedAt && (b.status === "EN_ROUTE" || (b.status === "ASSIGNED" && b.backupDueAt)) && <ArrivalTime id={b.id} eta={b.etaAt && fmtTime(b.etaAt)} />}
       <ShareLocation id={b.id} status={b.status} memberAgreed={!!p.liveLocationAt} member={firstName(p.fullName)} />
       {b.status === "IN_PROGRESS" && <div className="grid gap-3 sm:grid-cols-2"><AskOvertime id={b.id} state={b.overtimeStatus} />{!b.escalatedAt && <Escalate id={b.id} member={firstName(p.fullName)} />}</div>}
       {b.status === "EN_ROUTE" && !b.refusedAt && <RefusedAtDoor id={b.id} member={firstName(p.fullName)} />}

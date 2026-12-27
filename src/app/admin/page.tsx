@@ -4,7 +4,7 @@ import type { PayerSegment } from "@prisma/client";
 import { LiveRefresh } from "@/components/LiveRefresh";
 import { RegionFilter } from "@/components/RegionFilter";
 import { PageHead } from "@/components/bits";
-import { requirePage } from "@/lib/auth";
+import { staffPage } from "@/lib/staff";
 import { SEGMENTS } from "@/lib/catalog";
 import { missedChai } from "@/lib/chai";
 import { db } from "@/lib/db";
@@ -14,10 +14,10 @@ import { readRegion, regionCities } from "@/lib/region";
 export const metadata: Metadata = { title: "Overview" };
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ region?: string }> }) {
-  await requirePage("ADMIN");
+  await staffPage();
   const region = readRegion((await searchParams).region);
   const inCity = { city: { in: regionCities(region) } };
-  const [members, subs, today, pending, sos, scams, inquiries, chai, quality, care, messages] = await Promise.all([
+  const [members, subs, today, pending, sos, scams, inquiries, chai, quality, care, messages, cases, lateCases, papers] = await Promise.all([
     db.parentProfile.findMany({ where: inCity, include: { payer: { select: { payerSegment: true, corporateAccountId: true } } } }),
     db.subscription.findMany({ where: { status: "ACTIVE", renewsAt: { gt: new Date() }, planTier: { not: "RECOVERY_30" }, payer: { paidParents: { some: inCity } } } }),
     db.booking.count({ where: { parent: inCity, status: { in: ["ASSIGNED", "EN_ROUTE", "IN_PROGRESS"] }, scheduledAt: { gte: istDayStart(), lt: istDayStart(1) } } }),
@@ -29,6 +29,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
     db.visitReview.count({ where: { parent: inCity, requiresOpsFollowUp: true, opsResolvedAt: null } }),
     db.careMessage.count({ where: { parent: inCity, fromTeam: false, readAt: null } }),
     db.enquiry.count({ where: { answeredAt: null } }),
+    db.supportCase.count({ where: { status: "OPEN" } }), db.supportCase.count({ where: { status: "OPEN", dueAt: { lt: new Date() } } }), db.helperPaper.count({ where: { status: "WAITING" } }),
   ]);
   const mrr = (c: string) => subs.filter((s) => s.currency === c).reduce((n, s) => n + s.amount, 0);
   const seg = (Object.keys(SEGMENTS) as PayerSegment[]).map((k) => ({ k, n: members.filter((m) => (m.payer.corporateAccountId ? "CORPORATE_B2B" : m.payer.payerSegment) === k).length }));
@@ -37,6 +38,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
     ["Open SOS", String(sos), "/admin/alerts", sos > 0],
     ["Scam call-backs", String(scams), "/admin/alerts"],
     ["Missed chai check-ins", String(chai.length), "/admin/alerts#chai"],
+    ["Cases to answer", String(cases), "/admin/cases", lateCases > 0],
+    ["New helper papers", String(papers), "/admin/companions"],
     ["Reviews to follow up", String(quality), "/admin/quality"],
     ["Care messages to answer", String(care), "/admin/care"],
     ["Website messages to answer", String(messages), "/admin/messages"],

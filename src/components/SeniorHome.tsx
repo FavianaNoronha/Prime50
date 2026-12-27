@@ -26,7 +26,7 @@ export interface SeniorProps {
   yaadein: { prompt: string; canTranslate: boolean };
   contactName: string | null;
   contactPhone: string | null;
-  visit: { id: string; when: string; where: string; service: string; companion: { name: string; phone: string | null; qualification: string } | null; status: string } | null;
+  visit: { id: string; when: string; where: string; service: string; companion: { name: string; phone: string | null; qualification: string; photo: string | null } | null; status: string; code: string | null; eta: string | null; note: string | null } | null;
 }
 type View = "home" | "visit" | "medicines" | "scam" | "yaadein";
 
@@ -58,8 +58,10 @@ export function SeniorHome(p: SeniorProps) {
                 <p>{p.visit.service}<br />{p.visit.where}</p>
                 {p.visit.companion ? (
                   <>
-                    {p.visit.status === "EN_ROUTE" && <p className="rounded-lg bg-sage p-4 font-bold">On the way to you now.</p>}
-                    <div className="flex items-center gap-4"><Avatar name={p.visit.companion.name} big /><p><strong className="text-[26px]">{p.visit.companion.name}</strong><br />{p.visit.companion.qualification}</p></div>
+                    {p.visit.status === "EN_ROUTE" && <p className="rounded-lg bg-sage p-4 font-bold">On the way to you now.{p.visit.eta && ` Expected by ${p.visit.eta}.`}</p>}
+                    {p.visit.note && <p className="rounded-lg bg-clay-soft p-4">{p.visit.note}</p>}
+                    <div className="flex items-center gap-4"><Avatar name={p.visit.companion.name} photo={p.visit.companion.photo} big /><p><strong className="text-[26px]">{p.visit.companion.name}</strong><br />{p.visit.companion.qualification}</p></div>
+                    {p.visit.code && <p className="rounded-lg bg-sage p-4">When they are at your door, tell them this number: <strong className="block font-mono text-[40px] tracking-[0.2em]">{p.visit.code}</strong></p>}
                     {p.visit.companion.phone && <a href={`tel:${p.visit.companion.phone.replace(/\s/g, "")}`} className="btn btn-primary min-h-[76px] w-full text-[24px]"><PhoneCall size={30} aria-hidden /> Call {p.visit.companion.name.split(" ")[0]}</a>}
                   </>
                 ) : <p className="rounded-lg bg-sage p-4">We are choosing your companion. We will tell you their name soon.</p>}
@@ -89,7 +91,7 @@ export function SeniorHome(p: SeniorProps) {
       <a href="#yaadein" className="tile"><span aria-hidden className="tile-icon bg-clay"><CassetteTape size={38} /></span><span><strong className="block text-[24px] leading-tight">Yaadein</strong><span>Record a memory for the family</span></span></a>
       <a href="#scam" className="tile"><span aria-hidden className="tile-icon bg-clay"><ShieldAlert size={38} /></span><span><strong className="block text-[24px] leading-tight">Check a suspicious call</strong><span>Or a message that feels wrong</span></span></a>
       <Link href="/dashboard/benefits" className="tile"><span aria-hidden className="tile-icon bg-teal"><Landmark size={38} /></span><span><strong className="block text-[24px] leading-tight">Government help</strong><span>Health card, pension and helpline</span></span></Link>
-      <div className="flex flex-wrap items-center justify-center gap-x-6"><ClickToggle /><Link href="/account" className="link inline-flex min-h-[60px] items-center">My account</Link></div>
+      <div className="flex flex-wrap items-center justify-center gap-x-6"><ClickToggle /><Link href="/help" className="link inline-flex min-h-[60px] items-center">Help and complaints</Link><Link href="/account" className="link inline-flex min-h-[60px] items-center">My account</Link></div>
       <SosButton parentId={p.parentId} contactName={p.contactName} contactPhone={p.contactPhone} className="tile sticky bottom-3 z-10 !gap-5 !bg-sos text-white shadow-lg hover:!bg-[#7f1d1d] sm:!min-h-[110px]">
         <Siren size={44} className="shrink-0" aria-hidden /><span><strong className="block text-[28px] leading-tight">Emergency SOS</strong><span className="hidden sm:inline">Alerts our team and {p.contactName?.split(" ")[0] ?? "your family"}</span></span>
       </SosButton>

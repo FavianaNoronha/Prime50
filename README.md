@@ -40,13 +40,18 @@ Use the **Demo: view as** list at the top of the page to become any of these peo
 - **Sunday Fridge Gazette**: the week on one printed A4 sheet.
 - **Voice Wellness**: off until the member switches it on. It compares pace and pauses with that person's own last 90 days. It is not a medical test.
 - **Changing a visit**: the family sees the cost before cancelling. More than 4 hours ahead is free, 1 to 4 hours costs half, and later than that costs 75 to 100%. A medical emergency is always free. A visit can move once, free, until 2 hours before.
-- **If a companion does not come**: ops finds another, the visit is refunded and the family gets ₹250 credit.
+- **If a companion does not come**: another is found, the visit is refunded and the family gets ₹250 credit. The visit page shows each step, then the new person's photo, name and arrival time.
 - **Live map**: the family sees the companion on the way. During the visit it needs the member's own consent. Only the latest position is kept, and it is wiped when the visit ends.
 - **Documents**: every paper in one place, encrypted on disk, with search, renewal reminders and a history. Ops sees only papers marked for emergencies.
 - **Two-way WhatsApp**: families and members send in papers and worrying messages. Medicines read from a paper wait for someone to approve them.
 - **Clubs**: limited places, a waiting list that fills itself, and one tap to move or cancel for rain.
 - **Reviews**: only after a finished visit. Low ratings go to ops for a call. "Do not match again" is never shown to the companion.
-- **Job requests**: each booking goes to one suitable companion at a time, the family's favourite first. They see the area, time, service and pay, and accept or decline. They have 15 minutes, or 3 when the visit is within 6 hours. A request that arrives at night waits until 7:45 AM. On a no or no answer the next person is asked, and ops is told when nobody is left. Names, addresses and health details open only after a yes. Companions can switch new requests off, and saying no is never counted against them.
+- **Job requests**: each booking goes to one suitable companion at a time, the family's favourite first, then whoever has been with this member most often. When it is not the usual person, the family is told in plain words. They see the area, time, service and pay, and accept or decline. They have 15 minutes, or 3 when the visit is within 6 hours. A request that arrives at night waits until 7:45 AM. On a no or no answer the next person is asked, and ops is told when nobody is left. Names, addresses and health details open only after a yes. Companions can switch new requests off, and saying no is never counted against them.
+- **Joining**: by mobile number and a six-digit code, by Google, or by email and password. Then a few details. A payer can add a member's own number, so a parent signs in on their own phone without a password.
+- **Helper applications**: a photo, photo ID, police certificate and training certificate, five short lessons, working days and hours. The desk checks each paper and approves. Nobody can take a job before that.
+- **At the door**: the family sees the helper's photo, checks and past visits, and a four-digit start code. The helper types it to begin. If they cannot get it the visit still starts, and the family and the desk are told.
+- **Helper pay**: helpers see what is earned, paid and unpaid. The desk prepares payouts up to the last Sunday, sends the money from its own bank and types the reference in. The app moves no money.
+- **Help and complaints**: every case gets a number, a named person and a deadline: 8 pm the same day when raised before 5 pm, 11 the next morning when later, one hour when someone feels unsafe. A missed deadline is said out loud to the desk and to the person.
 - **Family circle**: invite a brother or sister with a link that works once. They see only what is switched on: visits, health, documents, spending or safety alerts. Everyone shares one to-do list and calendar.
 - **Missed medicines**: off until switched on. The member is reminded at 10:30, 15:00 and 21:00 if something is not ticked, and the family is told an hour later.
 - **Summary for the doctor**: medicines, blood pressure, sugar and recent visits on one printed page.
@@ -61,6 +66,9 @@ Use the **Demo: view as** list at the top of the page to become any of these peo
 | --- | --- | --- |
 | WhatsApp | Saved and shown in the app, never sent. A practice chat stands in for a phone | See "Connect WhatsApp" |
 | Voice calls and SMS | Recorded, **never placed** | Add a provider in `src/lib/notifications.ts` |
+| Sign-in codes by text message | Shown on the screen in demo mode. Left out of a live site without keys | See "Connect sign-in by mobile number" |
+| Sign in with Google | A pretend Google page in demo mode. Left out of a live site without keys | See "Connect Google sign-in" |
+| Helper payouts | Listed for the desk, who send them from the bank | Connect a payout service |
 | Reading photos of papers | Offline, only PDFs with real text can be read. Photos are filed for someone to check | Add `ANTHROPIC_API_KEY` |
 | Map | OpenStreetMap pictures | See "Connect Google Maps" |
 | Refunds | Listed for ops, who send them by hand | Send them from the payment provider's own dashboard |
@@ -70,11 +78,27 @@ Use the **Demo: view as** list at the top of the page to become any of these peo
 | English version of postcards told in other languages | Needs an AI key. Without one, the person can type a line in English | Same key as the AI helper |
 | Aadhaar and police checks | Ops staff tick them by hand | Connect a verification service |
 
-The live WhatsApp, Google Maps, payment and AI connections are written but have not been tried with real keys.
+The live WhatsApp, text message, Google sign-in, Google Maps, payment and AI connections are written but have not been tried with real keys.
 
 ## Connect the outside services
 
 All keys go in the `.env` file in this folder, which git ignores. Restart the app after changing it. Never put them in the code or in a chat.
+
+### Connect sign-in by mobile number
+
+1. Open an account with MSG91. In India the business must first be registered for text messages (DLT) with a phone company, and the message wording approved there.
+2. Make an approved template with one variable named `otp`, and put the key and template id in `MSG91_AUTH_KEY` and `MSG91_TEMPLATE_ID`.
+3. Send one code to your own phone before you tell anyone. The request follows MSG91's v5 flow address and has not been tried with a real account.
+
+Only Indian numbers get a code, and no more than 500 go out in a day. Change that with `SMS_COUNTRIES` and `SMS_PER_DAY`.
+
+### Connect Google sign-in
+
+1. In Google Cloud, make an OAuth client of the type "Web application". It is free.
+2. Add `https://YOUR-ADDRESS/api/auth/google/callback` as an allowed return address.
+3. Put the two values in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+
+Google does not allow its sign-in page inside phone apps, so the button is hidden there.
 
 ### Connect WhatsApp
 
@@ -116,7 +140,10 @@ While the app runs, it checks unanswered SOS alerts, job requests, missed chai, 
 - The AI helper only drafts a booking or an alert. Nothing happens until the person confirms.
 - A visit report changes medicines only after the companion checks the draft against the prescription.
 - One family cannot open another family's records or files.
-- A companion cannot be assigned before all three checks are done and ops approves them.
+- A companion cannot be assigned before all three checks are done and ops approves them. Someone who applied in the app also needs an approved photo and all five lessons.
+- Google or a mobile number never opens an account just because the email or phone number was typed there once.
+- Desk staff have three areas: customers, helpers, and money and business. Each person gets only what their work needs, under Team access. Opening a member file, a helper's ID paper or bank details is written in a log.
+- Bank details and all papers are encrypted. A visit can be in only one payout.
 - A companion cannot have two visits within 60 minutes of each other, travel time included.
 - A paper sent by WhatsApp never changes the medicine list until someone approves it.
 - Messages that claim to come from Meta or Razorpay are ignored unless their signature is right.

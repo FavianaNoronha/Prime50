@@ -9,6 +9,7 @@ import { db } from "./db";
 import { firstName, fmtDay } from "./format";
 import { notifyFamily, notifyOther } from "./notifications";
 import { STAMPS, meanRating, needsFollowUp, overallFromAxes } from "./review-rules";
+import { contactOf } from "./phone";
 
 const stars = z.number().int().min(1).max(5);
 export const reviewSchema = z.object({
@@ -84,7 +85,7 @@ export async function setPreference(user: User, parentId: string, companionId: s
   if (freed) {
     await notifyFamily(parent, `We are choosing a different companion for ${firstName(parent.fullName)}'s next visit.`);
     // The companion is told only that the schedule changed.
-    await notifyOther(c.user.phone ?? c.user.email, `Your schedule changed: ${freed} upcoming ${freed === 1 ? "visit has" : "visits have"} been moved to someone else.`);
+    await notifyOther(contactOf(c.user), `Your schedule changed: ${freed} upcoming ${freed === 1 ? "visit has" : "visits have"} been moved to someone else.`);
   }
   return { preference, movedVisits: freed };
 }

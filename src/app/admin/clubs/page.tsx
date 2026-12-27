@@ -4,7 +4,7 @@ import { ActionButton } from "@/components/ActionButton";
 import { EventForm } from "@/components/ClubAdmin";
 import { RegionFilter } from "@/components/RegionFilter";
 import { Empty, PageHead } from "@/components/bits";
-import { requirePage } from "@/lib/auth";
+import { staffPage } from "@/lib/staff";
 import { CITIES } from "@/lib/catalog";
 import { db } from "@/lib/db";
 import { TIERS } from "@/lib/dispatch-rules";
@@ -14,7 +14,7 @@ import { readRegion, regionCities } from "@/lib/region";
 export const metadata: Metadata = { title: "Clubs" };
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ region?: string }> }) {
-  await requirePage("ADMIN");
+  await staffPage("CUSTOMERS");
   const region = readRegion((await searchParams).region);
   const [events, companions] = await Promise.all([
     db.communityEvent.findMany({ where: { city: { in: regionCities(region) }, eventDate: { gt: new Date() } }, orderBy: { eventDate: "asc" }, include: { host: { include: { user: true } }, rsvps: { include: { user: true }, orderBy: { createdAt: "asc" } } } }),

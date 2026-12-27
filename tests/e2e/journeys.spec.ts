@@ -37,8 +37,12 @@ test("14. from booking to review", async ({ page }) => {
   await row.getByRole("button", { name: "Assign" }).click();
   await expect(row.getByRole("button", { name: "Change" })).toBeVisible();
 
+  await as(page, "rohan", visit);
+  const code = await page.getByText("Start code").locator("xpath=..").locator("strong").innerText();
   await as(page, "sharmila", visit.replace("/dashboard/visits/", "/companion/visit/"));
+  await page.getByLabel("I will be there in about").selectOption("20");
   await page.getByRole("button", { name: "I am on my way" }).click();
+  await page.getByLabel(/Start code/).fill(code);
   await page.getByRole("button", { name: "Check in here" }).click();
   await expect(page.getByText(/Checked in at/)).toBeVisible({ timeout: 15_000 });
   await page.getByRole("button", { name: /Finish: member is safe/ }).click();

@@ -3,18 +3,19 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionButton } from "@/components/ActionButton";
 import { Empty, PageHead } from "@/components/bits";
-import { requirePage } from "@/lib/auth";
+import { staffPage } from "@/lib/staff";
 import { db } from "@/lib/db";
 import { fmtDate } from "@/lib/format";
+import { mayOpen } from "@/lib/staff-rules";
 
 export const metadata: Metadata = { title: "Messages" };
 const TABS = [["", "All"], ["CONTACT", "Contact"], ["CAREER", "Job applications"]] as const;
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ kind?: string }> }) {
-  await requirePage("ADMIN");
+  const me = await staffPage("CUSTOMERS", "HELPERS"), may = [...(mayOpen(me, "CUSTOMERS") ? ["CONTACT"] : []), ...(mayOpen(me, "HELPERS") ? ["CAREER"] : [])];
   const asked = (await searchParams).kind, kind = TABS.find(([k]) => k === asked)?.[0] ?? "";
   // Not answered yet comes first.
-  const list = (await db.enquiry.findMany({ where: kind ? { kind } : {}, orderBy: { createdAt: "desc" }, take: 200 })).sort((a, b) => Number(!!a.answeredAt) - Number(!!b.answeredAt));
+  const list = (await db.enquiry.findMany({ where: { kind: { in: kind ? may.filter((m) => m === kind) : may } }, orderBy: { createdAt: "desc" }, take: 200 })).sort((a, b) => Number(!!a.answeredAt) - Number(!!b.answeredAt));
   return (
     <>
       <PageHead title="Messages" sub="From the Contact and Careers pages. Reply by email or phone, then mark it answered." />

@@ -5,7 +5,7 @@ import { BRAND, DEMO_MODE } from "@/lib/catalog";
 import { HASHTAG, SITE } from "@/lib/site";
 
 const LINKS = [["/contact", "Contact us"], ["/careers", "Careers"], ["/privacy", "Privacy"], ["/terms", "Terms"], ["/delete-account", "Delete my account"]] as const;
-const INSIDE = ["/dashboard", "/parent", "/companion", "/admin"];
+const INSIDE = ["/dashboard", "/parent", "/companion", "/admin", "/help"];
 
 /** On the public pages only. Inside the app these links live on the My account page. */
 export function SiteFooter() {

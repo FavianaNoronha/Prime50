@@ -5,6 +5,9 @@ import type { Can } from "@/lib/circle-rules";
 import { db } from "@/lib/db";
 import { linkIsGood, signedFileUrl } from "@/lib/signed-link";
 import { readUpload } from "@/lib/storage";
+import type { User } from "@prisma/client";
+import { noteLook } from "@/lib/staff";
+import { mayOpen } from "@/lib/staff-rules";
 
 /** Serves a health document only to the family it belongs to, a companion on that visit, ops, or someone holding a fresh signed link. */
 export const GET = route(async (req, { name }) => {
@@ -26,13 +29,25 @@ export const GET = route(async (req, { name }) => {
     (await db.memoryPostcard.findFirst({ where: { OR: [{ audioUrl: url }, { photoUrl: url }], parent: scope } })) ??
     (await db.voiceReply.findFirst({ where: { audioUrl: url, postcard: { parent: scope } } })) ??
     (await db.visitReview.findFirst({ where: { voiceNoteUrl: url, parent: scope } }));
-  const cv = !allowed && user.role === "ADMIN" && (await db.enquiry.findFirst({ where: { cvUrl: url } }));
+  if (allowed) await noteLook(user, "CUSTOMERS", "Member paper or recording", ("parentId" in allowed && allowed.parentId) || allowed.id);
+  const cv = !allowed && mayOpen(user, "HELPERS") && (await db.enquiry.findFirst({ where: { cvUrl: url } }));
+  const helper = !allowed && !cv && (await helperFile(user, url));
   const shared = !allowed && user.role === "PAYER" && (await sharedFile(user.id, url));
-  if (!allowed && !shared && !cv) throw new HttpError(404, "File not found.");
+  if (!allowed && !shared && !cv && !helper) throw new HttpError(404, "File not found.");
   // The phone app opens papers in the phone's own viewer, which is not signed in, so it asks for a short-lived link.
   if (q.has("link")) return { url: signedFileUrl(url) };
   return send(req, url);
 });
+
+/** A helper's face is for the families they visit. Their papers are for themselves and the staff who check them. */
+async function helperFile(user: User, url: string) {
+  if (user.role === "COMPANION" || mayOpen(user, "HELPERS")) {
+    const p = await db.helperPaper.findFirst({ where: { fileUrl: url, ...(user.role === "COMPANION" && { companion: { userId: user.id } }) } });
+    if (p) { if (p.kind !== "PHOTO") await noteLook(user, "HELPERS", `Paper: ${p.kind.toLowerCase()}`, p.companionId); return p; }
+  }
+  const scope = parentScope(user);
+  return db.companionProfile.findFirst({ where: { photoUrl: url, ...(user.role === "COMPANION" ? { userId: user.id } : { bookings: { some: { parent: scope } } }) } });
+}
 
 /** An invited relative opens a file only while the matching permission is on. */
 async function sharedFile(userId: string, url: string) {

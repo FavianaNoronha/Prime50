@@ -7,6 +7,8 @@ import { requirePage } from "@/lib/auth";
 import { CITIES, CITY_KEYS, REGIONS } from "@/lib/catalog";
 import { db } from "@/lib/db";
 import { fmtDate, istDate } from "@/lib/format";
+import { mayOpen } from "@/lib/staff-rules";
+import { redirect } from "next/navigation";
 
 export const metadata: Metadata = { title: "Hospital intake" };
 const LABEL = { NEW: "New", CONTACTED: "Family contacted", ACTIVATED: "Active", DECLINED: "Declined" } as const;
@@ -14,6 +16,7 @@ const LABEL = { NEW: "New", CONTACTED: "Family contacted", ACTIVATED: "Active", 
 export default async function Page() {
   const user = await requirePage("ADMIN", "HOSPITAL_DESK");
   // A hospital desk can send patients in, but only our team sees the list.
+  if (user.role === "ADMIN" && !mayOpen(user, "CUSTOMERS")) redirect("/admin");
   const rows = user.role === "ADMIN" ? await db.hospitalReferral.findMany({ orderBy: { createdAt: "desc" } }) : [];
   const F = ({ n, l, t = "text", wide, ...x }: { n: string; l: string; t?: string; wide?: boolean } & React.InputHTMLAttributes<HTMLInputElement>) => <div className={wide ? "sm:col-span-2" : ""}><label className="label" htmlFor={`h-${n}`}>{l}</label><input id={`h-${n}`} name={n} type={t} className="field" required {...x} /></div>;
   return (

@@ -4,6 +4,7 @@ import { after } from "next/server";
 import type { ParentProfile, WhatsappLink } from "@prisma/client";
 import { db } from "./db";
 import { deliver, whatsappLive } from "./whatsapp";
+import { contactOf } from "./phone";
 
 // Every message is written to NotificationLog and shown in the app. With a WhatsApp account connected it is
 // also sent to phones, but only to phones their owner has linked. See "Connect WhatsApp" in the README.
@@ -27,19 +28,19 @@ async function send(data: { recipient: string; body: string; userId?: string } &
 /** To the person who pays. It also appears in the family's feed. */
 export async function notifyFamily(parent: Pick<ParentProfile, "id" | "payerId">, body: string, bookingId?: string, channel?: Extra["channel"]) {
   const payer = await db.user.findUniqueOrThrow({ where: { id: parent.payerId }, include: { whatsappLinks: { where: { ...linked, parentId: null }, take: 1 } } });
-  return send({ userId: payer.id, parentId: parent.id, bookingId, recipient: payer.phone ?? payer.email, body, channel }, payer.whatsappLinks[0]);
+  return send({ userId: payer.id, parentId: parent.id, bookingId, recipient: contactOf(payer), body, channel }, payer.whatsappLinks[0]);
 }
 
 /** To the person who pays, about their account and not one member. */
 export async function notifyPayer(userId: string, body: string) {
   const payer = await db.user.findUniqueOrThrow({ where: { id: userId }, include: { whatsappLinks: { where: { ...linked, parentId: null }, take: 1 } } });
-  return send({ userId, recipient: payer.phone ?? payer.email, body }, payer.whatsappLinks[0]);
+  return send({ userId, recipient: contactOf(payer), body }, payer.whatsappLinks[0]);
 }
 
 /** Safety alerts to relatives in the family circle who are allowed them. `also` asks for a second permission when the words need it. */
 export async function notifyCircle(parent: Pick<ParentProfile, "id">, body: string, also?: "seeHealth") {
   const links = await db.familyLink.findMany({ where: { parentId: parent.id, joinedAt: { not: null }, getAlerts: true, ...(also && { [also]: true }) }, include: { user: { include: { whatsappLinks: { where: { ...linked, parentId: null }, take: 1 } } } } });
-  for (const { user } of links) if (user) await send({ userId: user.id, parentId: parent.id, recipient: user.phone ?? user.email, body }, user.whatsappLinks[0]);
+  for (const { user } of links) if (user) await send({ userId: user.id, parentId: parent.id, recipient: contactOf(user), body }, user.whatsappLinks[0]);
 }
 
 /** To the member themself. */

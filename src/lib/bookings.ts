@@ -1,16 +1,18 @@
 import "server-only";
 import type { BookingStatus, Prisma, ServiceType, User } from "@prisma/client";
 import { db } from "./db";
-import { HttpError } from "./api";
+import { HttpError, rateLimit } from "./api";
 import { assertParent } from "./access";
 import { benefitProblem } from "./benefits";
 import { canMove } from "./booking-state";
 import { discounted, service, servicePrice } from "./catalog";
 import { BACKUP_SLA_HOURS, GOODWILL, MAX_OVERTIME_HOURS, NO_SHOW_AFTER_MIN, OVERTIME_PAYOUT_INR, cancelOutcome, explainCancel, graceApplies, inCurrency, overtimePrice, visitTimeProblem, type CancelInput, type UserReason } from "./booking-rules";
 import { dispatchBackup, findClash } from "./dispatch-engine";
-import { firstName, fmtDateTime, money } from "./format";
+import { firstName, fmtDateTime, fmtTime, money } from "./format";
 import { offerNext } from "./offers";
 import { notifyFamily, notifyOps, notifyOther } from "./notifications";
+import { contactOf } from "./phone";
+import { startCode } from "./start-code";
 
 export const activePlan = (payerId: string) =>
   db.subscription.findFirst({ where: { payerId, status: "ACTIVE", renewsAt: { gt: new Date() } }, orderBy: { createdAt: "desc" } });
@@ -132,7 +134,7 @@ async function checkCancel(user: User, b: Full, reason?: UserReason) {
   if (user.role === "COMPANION") {
     if (b.companion?.userId !== user.id) throw new HttpError(403, "That visit is not yours.");
     if (reason !== "COMPANION_NO_SHOW" && reason !== "PARENT_REFUSED_AT_DOOR") throw new HttpError(403, "Only the family or our ops desk can cancel this visit.");
-  } else if (user.role !== "ADMIN") await assertParent(user, b.parentId);
+  } else await assertParent(user, b.parentId);
   if (!["PENDING", "ASSIGNED", "EN_ROUTE"].includes(b.status)) throw new HttpError(400, "This visit has already started, so it cannot be cancelled here. Please call us.");
   if (reason === "COMPANION_NO_SHOW") {
     if (!b.companionId) throw new HttpError(400, "No companion was assigned to this visit yet.");
@@ -175,7 +177,7 @@ export async function cancelBooking(user: User, id: string, { reason, expectFee,
   });
   const cost = o.fee ? ` Charge: ${money(o.fee, b.currency)}.` : "", back = o.refund ? ` Refund: ${money(o.refund, b.currency)}.` : o.creditBack ? ` ${o.creditBack === 1 ? "Your plan visit is" : "Half a plan visit is"} back on your plan.` : "";
   await notifyFamily(b.parent, `Cancelled: the visit on ${fmtDateTime(b.scheduledAt)}.${cost}${back}${o.reason === "MEDICAL_EMERGENCY_WAIVER" ? ` Nothing is charged. We hope ${firstName(b.parent.fullName)} is better soon.` : ""}`, b.id);
-  if (b.companion) await notifyOther(b.companion.user.phone ?? b.companion.user.email, `Cancelled: ${b.parent.fullName}, ${fmtDateTime(b.scheduledAt)}. That time is free again.${o.payoutInr + o.travelInr ? ` You will be paid ${money(o.payoutInr + o.travelInr, "INR")} for it.` : ""}`, { bookingId: b.id });
+  if (b.companion) await notifyOther(contactOf(b.companion.user), `Cancelled: ${b.parent.fullName}, ${fmtDateTime(b.scheduledAt)}. That time is free again.${o.payoutInr + o.travelInr ? ` You will be paid ${money(o.payoutInr + o.travelInr, "INR")} for it.` : ""}`, { bookingId: b.id });
   if (o.reason === "MEDICAL_EMERGENCY_WAIVER") await notifyOps(`Medical waiver used by ${user.name} for ${b.parent.fullName}, ${fmtDateTime(b.scheduledAt)}.${note ? ` ${note}` : ""} Please check on them.`, { parentId: b.parentId, bookingId: b.id });
   return { ...o, reassigned: null };
 }
@@ -190,7 +192,7 @@ async function reportNoShow(user: User, b: Full, note?: string) {
   await db.$transaction(async (tx) => {
     const done = await tx.booking.updateMany({
       where: { id: b.id, status: b.status, companionId: b.companionId, paymentStatus: b.paymentStatus },
-      data: { slotKey: null, status: "PENDING", companionId: null, assignedAt: null, enRouteAt: null, arrivedAt: null, refusedAt: null, scheduledAt: at, backupDueAt: new Date(Date.now() + BACKUP_SLA_HOURS * 3600_000), refundAmount: { increment: o.refund }, paymentStatus: o.paymentStatus, goodwillUsed: 0, ...NO_LOCATION },
+      data: { slotKey: null, status: "PENDING", companionId: null, assignedAt: null, enRouteAt: null, arrivedAt: null, refusedAt: null, etaAt: null, startProof: null, helperNote: null, scheduledAt: at, backupDueAt: new Date(Date.now() + BACKUP_SLA_HOURS * 3600_000), refundAmount: { increment: o.refund }, paymentStatus: o.paymentStatus, goodwillUsed: 0, ...NO_LOCATION },
     });
     if (!done.count) throw new HttpError(409, "This visit just changed. Please refresh.");
     await returnCredits(tx, b.payerId, o.creditBack);
@@ -200,7 +202,7 @@ async function reportNoShow(user: User, b: Full, note?: string) {
   });
   const free = o.refund ? ` You will get ${money(o.refund, b.currency)} back in full` : o.creditBack ? " Your plan visit is back on your plan" : " You will not be charged for this visit";
   await notifyFamily(b.parent, `We are sorry. ${who.user.name} cannot be with ${firstName(b.parent.fullName)}. We are sending someone else.${free}, and we have added ${money(gift, b.currency)} for next time.`, b.id);
-  await notifyOther(who.user.phone ?? who.user.email, `The visit with ${b.parent.fullName} has moved to someone else, and a missed visit is noted on your profile. If that is wrong, please call our ops desk.`, { bookingId: b.id });
+  await notifyOther(contactOf(who.user), `The visit with ${b.parent.fullName} has moved to someone else, and a missed visit is noted on your profile. If that is wrong, please call our ops desk.`, { bookingId: b.id });
   await notifyOps(`P1: ${who.user.name} did not come for ${b.parent.fullName}. Finding a replacement.`, { parentId: b.parentId, bookingId: b.id });
   const backup = await dispatchBackup(b.id);
   return { ...o, goodwill: gift, scheduledAt: at, reassigned: backup && { companionId: backup.id, name: backup.user.name } };
@@ -225,11 +227,11 @@ export async function requestOvertime(user: User, id: string) {
 
 export async function answerOvertime(user: User, id: string, approve: boolean) {
   const b = await load(id);
-  if (user.role !== "ADMIN") await assertParent(user, b.parentId);
+  await assertParent(user, b.parentId);
   if (b.overtimeStatus !== "REQUESTED" || b.status !== "IN_PROGRESS") throw new HttpError(400, "Nobody is asking for more time on this visit.");
   if (approve) return approveOvertime(b, user.name, overtimePrice(b.currency, (await activePlan(b.payerId))?.planTier));
   await db.booking.update({ where: { id: b.id }, data: { overtimeStatus: "DECLINED" } });
-  if (b.companion) await notifyOther(b.companion.user.phone ?? b.companion.user.email, `The family cannot add an hour. Please see ${firstName(b.parent.fullName)} home, or call our ops desk if that is not possible.`, { bookingId: b.id });
+  if (b.companion) await notifyOther(contactOf(b.companion.user), `The family cannot add an hour. Please see ${firstName(b.parent.fullName)} home, or call our ops desk if that is not possible.`, { bookingId: b.id });
   await notifyOps(`Extra hour declined for ${b.parent.fullName}. Please check they can get home.`, { parentId: b.parentId, bookingId: b.id });
   return { status: "DECLINED", price: 0 };
 }
@@ -243,7 +245,7 @@ async function approveOvertime(b: Full, by: string, price: number) {
   });
   if (clash) await notifyOps(`${b.companion!.user.name} is staying an hour longer with ${b.parent.fullName}, which runs into their ${clash.what} at ${fmtDateTime(clash.scheduledAt)}. Please move one of them.`, { parentId: b.parentId, bookingId: b.id });
   await notifyFamily(b.parent, `One more hour is added to ${firstName(b.parent.fullName)}'s visit${price ? ` for ${money(price, b.currency)}` : ", included in your plan"}.`, b.id);
-  if (b.companion && price) await notifyOther(b.companion.user.phone ?? b.companion.user.email, `The family said yes to one more hour with ${firstName(b.parent.fullName)}.`, { bookingId: b.id });
+  if (b.companion && price) await notifyOther(contactOf(b.companion.user), `The family said yes to one more hour with ${firstName(b.parent.fullName)}.`, { bookingId: b.id });
   return { status: "APPROVED", price };
 }
 
@@ -256,7 +258,7 @@ export async function markArrived(user: User, id: string) {
   await notifyFamily(b.parent, `${b.companion.user.name} has arrived for ${firstName(b.parent.fullName)}'s visit.`, b.id);
 }
 
-export async function moveBooking(user: User, bookingId: string, to: BookingStatus, gps?: { lat: number; lng: number }) {
+export async function moveBooking(user: User, bookingId: string, to: BookingStatus, gps?: { lat: number; lng: number }, more: { etaMin?: number; code?: string } = {}) {
   const b = await db.booking.findUnique({ where: { id: bookingId }, include: { parent: true, companion: { include: { user: true } } } });
   if (!b) throw new HttpError(404, "Booking not found.");
 
@@ -266,17 +268,23 @@ export async function moveBooking(user: User, bookingId: string, to: BookingStat
   }
 
   const isTheirs = b.companion?.userId === user.id;
-  if (!isTheirs && user.role !== "ADMIN") throw new HttpError(403, "That visit is not yours.");
+  if (!isTheirs) {
+    if (user.role !== "ADMIN") throw new HttpError(403, "That visit is not yours.");
+    await assertParent(user, b.parentId); // staff need access to customers
+  }
   if (to === "IN_PROGRESS" && b.refusedAt) throw new HttpError(400, "You recorded that they did not want to go. If that has changed, tap “They will go after all” first.");
   if (!["EN_ROUTE", "IN_PROGRESS", "COMPLETED"].includes(to) || !canMove(b.status, to)) throw new HttpError(400, "That step is not next for this visit.");
-  const now = new Date();
+  // A wrong code never starts a visit. No code at all does, because not every member can read one out, but the family and our desk are told.
+  if (to === "IN_PROGRESS" && more.code !== undefined) rateLimit(`start-code:${b.id}`, 6, 10 * 60_000);
+  if (to === "IN_PROGRESS" && more.code !== undefined && more.code !== startCode(b)) throw new HttpError(400, "That is not the start code for this visit. Please check it with the member or the family.");
+  const now = new Date(), etaAt = more.etaMin ? new Date(now.getTime() + more.etaMin * 60_000) : null;
   await db.booking.update({
     where: { id: b.id },
     data: {
       status: to,
-      ...(to === "EN_ROUTE" && { enRouteAt: now }),
+      ...(to === "EN_ROUTE" && { enRouteAt: now, ...(etaAt && { etaAt }) }),
       // Sharing on the way ends at the door unless the member has agreed to be on the map.
-      ...(to === "IN_PROGRESS" && { checkInAt: now, checkInLat: gps?.lat, checkInLng: gps?.lng, ...(!b.parent.liveLocationAt && NO_LOCATION) }),
+      ...(to === "IN_PROGRESS" && { checkInAt: now, startProof: more.code ? "CODE" : "NO_CODE", checkInLat: gps?.lat, checkInLng: gps?.lng, ...(!b.parent.liveLocationAt && NO_LOCATION) }),
       ...(to === "COMPLETED" && { checkOutAt: now, overtimeStatus: null, ...NO_LOCATION }),
     },
   });
@@ -286,9 +294,20 @@ export async function moveBooking(user: User, bookingId: string, to: BookingStat
   const parent = firstName(b.parent.fullName);
   await notifyFamily(
     b.parent,
-    to === "EN_ROUTE" ? `${who} is on the way to ${parent}.`
-      : to === "IN_PROGRESS" ? `${who} has checked in with ${parent} at ${b.hospitalOrLocation}${gps ? " (location recorded)" : ""}.`
+    to === "EN_ROUTE" ? `${who} is on the way to ${parent}${etaAt ? `, and expects to arrive by ${fmtTime(etaAt)}` : ""}. Start code: ${startCode(b)}. Give it only to ${firstName(who)}, at the door.`
+      : to === "IN_PROGRESS" ? `${who} has checked in with ${parent} at ${b.hospitalOrLocation}${gps ? " (location recorded)" : ""}.${more.code ? "" : " The start code was not used. If that surprises you, please call."}`
       : `${parent} is back home safely. The visit report is being written.`,
     b.id,
   );
+}
+
+/** The helper says when they will be there. The family is told when it is new, or has moved by ten minutes or more. */
+export async function setArrival(user: User, id: string, minutes: number) {
+  const b = await load(id);
+  if (b.companion?.userId !== user.id) throw new HttpError(403, "That visit is not yours.");
+  if (!["ASSIGNED", "EN_ROUTE"].includes(b.status) || b.arrivedAt) throw new HttpError(400, "You can change this until you arrive.");
+  const etaAt = new Date(Date.now() + minutes * 60_000);
+  await db.booking.update({ where: { id }, data: { etaAt } });
+  if (!b.etaAt || Math.abs(b.etaAt.getTime() - etaAt.getTime()) >= 600_000) await notifyFamily(b.parent, `${b.companion.user.name} expects to be with ${firstName(b.parent.fullName)} by ${fmtTime(etaAt)}.`, b.id);
+  return { etaAt };
 }

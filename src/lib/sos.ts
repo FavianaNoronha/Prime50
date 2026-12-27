@@ -5,6 +5,7 @@ import { db } from "./db";
 import { firstName } from "./format";
 import { notifyCircle, notifyFamily, notifyOps, notifyOther } from "./notifications";
 import { SAME_PRESS_MS, familyHears, sosNudge, waited } from "./sos-rules";
+import { contactOf } from "./phone";
 
 /** Tells the desk and waits for the answer from WhatsApp, so nobody is told the desk was reached when it was not. */
 async function tellDesk(alertId: string, text: string, parentId: string) {
@@ -31,7 +32,7 @@ export async function raiseSos(user: User, parent: ParentProfile, reason?: strin
     where: { parentId: parent.id, status: { in: ["ASSIGNED", "EN_ROUTE", "IN_PROGRESS"] } },
     include: { companion: { include: { user: true } } }, orderBy: { scheduledAt: "asc" },
   });
-  if (next?.companion) await notifyOther(next.companion.user.phone ?? next.companion.user.email, text, { parentId: parent.id, bookingId: next.id });
+  if (next?.companion) await notifyOther(contactOf(next.companion.user), text, { parentId: parent.id, bookingId: next.id });
   return { alert, repeated: false, reached: await tellDesk(alert.id, text, parent.id) };
 }
 

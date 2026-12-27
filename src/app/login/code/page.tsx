@@ -14,7 +14,7 @@ export default async function Page() {
   const half = await getHalfway();
   if (!half) { const user = await getUser(); redirect(user ? homeFor(user.role) : "/login"); }
   const secret = half.codeSetAt ? null : await setupSecret(half);
-  const link = secret && setupLink(secret, half.email, BRAND);
+  const link = secret && setupLink(secret, half.email ?? half.name, BRAND);
   return (
     <div className="mx-auto max-w-md px-4 py-12">
       <h1 className="display text-4xl">{secret ? "Set up your sign-in code" : "Enter your sign-in code"}</h1>

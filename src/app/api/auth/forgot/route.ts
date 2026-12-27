@@ -14,7 +14,7 @@ export const POST = route(async (req) => {
   // Sent after the answer, and the answer is always the same, so nobody can find out who has an account.
   after(async () => {
     const user = await db.user.findUnique({ where: { email } });
-    if (user) await sendEmail(user.email, `Choose a new ${BRAND} password`, `Hello ${user.name},\n\nOpen this link to choose a new password:\n${process.env.APP_URL}/reset?token=${await makeResetToken(user)}\n\nIt works once, for ${RESET_MINUTES} minutes. If you did not ask for it, you can ignore this email. ${BRAND} will never ask you for your password.`);
+    if (user?.email) await sendEmail(user.email, `Choose a new ${BRAND} password`, `Hello ${user.name},\n\nOpen this link to choose a new password:\n${process.env.APP_URL}/reset?token=${await makeResetToken(user)}\n\nIt works once, for ${RESET_MINUTES} minutes. If you did not ask for it, you can ignore this email. ${BRAND} will never ask you for your password.`);
   });
   return { ok: true };
 });

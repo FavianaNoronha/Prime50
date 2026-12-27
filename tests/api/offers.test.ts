@@ -6,7 +6,7 @@ import { as, day, db, type Go } from "./http";
 let rohan: Go, clara: Go, admin: Go, sharmila: Go, nithin: Go, savio: Go;
 let mum: ParentProfile, sharmilaId: string, nithinId: string, n = 0;
 const id = async (name: string) => (await db.companionProfile.findFirstOrThrow({ where: { user: { name: { startsWith: name } } } })).id;
-const book = async () => (await rohan.ok("/api/bookings", "POST", { parentId: mum.id, serviceType: "OPD_ESCORT", date: day(60 + n++), time: "11:00", hospitalOrLocation: "Secret Hospital, Ward 9", specialNotes: "Bring the insulin", payWith: "later" })).booking as { id: string };
+const book = async () => (await rohan.ok("/api/bookings", "POST", { parentId: mum.id, serviceType: "OPD_ESCORT", date: day(120 + n++), time: "11:00", hospitalOrLocation: "Secret Hospital, Ward 9", specialNotes: "Bring the insulin", payWith: "later" })).booking as { id: string };
 const open = (bookingId: string) => db.jobOffer.findFirst({ where: { bookingId, status: "OPEN" } });
 const tick = () => admin.ok("/api/cron/chai-check", "POST");
 
@@ -71,7 +71,7 @@ describe("job requests", () => {
     await db.companionPreference.upsert({ where: { parentId_companionId: { parentId: mum.id, companionId: sharmilaId } }, create: { parentId: mum.id, companionId: sharmilaId, preference: "DO_NOT_MATCH" }, update: { preference: "DO_NOT_MATCH" } });
     expect((await open((await book()).id))!.companionId).toBe(nithinId);
     await db.companionPreference.update({ where: { parentId_companionId: { parentId: mum.id, companionId: sharmilaId } }, data: { preference: was?.preference ?? "NEUTRAL" } });
-    const busy = day(60 + n);
+    const busy = day(120 + n);
     await db.booking.create({ data: { parentId: mum.id, payerId: mum.payerId, companionId: sharmilaId, status: "ASSIGNED", serviceType: "OPD_ESCORT", scheduledAt: new Date(`${busy}T12:00:00+05:30`), hospitalOrLocation: "Elsewhere", priceAmount: 0, currency: "INR" } });
     expect((await open((await book()).id))!.companionId).toBe(nithinId);
   });

@@ -84,7 +84,7 @@ test("scam shield and SOS reach the ops desk and can be closed", async () => {
   await admin.ok(`/api/sos/${s.id}/resolve`, "PATCH", { note: "Called, all well" });
 });
 test("a companion needs all three checks", async () => {
-  const c = (await admin.ok("/api/admin/companions")).companions.find((x: Row) => !x.isActive);
+  const c = (await admin.ok("/api/admin/companions")).companions.find((x: Row) => !x.isActive && !x.appliedAt);
   const url = `/api/admin/companions/${c.id}`;
   await admin.ok(url, "PATCH", { aadhaarVerified: false });
   assert.equal((await admin(url, "PATCH", { isActive: true })).status, 400);

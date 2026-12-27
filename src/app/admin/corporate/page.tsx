@@ -4,11 +4,14 @@ import { JsonForm } from "@/components/JsonForm";
 import { Empty, PageHead } from "@/components/bits";
 import { requirePage } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { mayOpen } from "@/lib/staff-rules";
+import { redirect } from "next/navigation";
 
 export const metadata: Metadata = { title: "Corporate" };
 
 export default async function Page() {
   const user = await requirePage("ADMIN", "HR_ADMIN");
+  if (user.role === "ADMIN" && !mayOpen(user, "MONEY")) redirect("/admin");
   const admin = user.role === "ADMIN";
   const rows = await db.corporateAccount.findMany({ where: admin ? {} : { id: user.corporateAccountId ?? "none" }, orderBy: { createdAt: "desc" } });
   return (

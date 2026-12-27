@@ -3,30 +3,31 @@ import { ActionButton } from "@/components/ActionButton";
 import { SecretForm, TierPick } from "@/components/AdminBits";
 import { RegionFilter } from "@/components/RegionFilter";
 import { PageHead } from "@/components/bits";
-import { requirePage } from "@/lib/auth";
+import { staffPage } from "@/lib/staff";
 import { CITIES, CITY_KEYS } from "@/lib/catalog";
 import { db } from "@/lib/db";
 import { TIERS, TIER_KEYS } from "@/lib/dispatch-rules";
 import { ratingText } from "@/lib/review-rules";
 import { fmtDate } from "@/lib/format";
 import { readRegion, regionCities } from "@/lib/region";
+import Link from "next/link";
 
 export const metadata: Metadata = { title: "Companions" };
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ region?: string }> }) {
-  await requirePage("ADMIN");
+  await staffPage("HELPERS");
   const region = readRegion((await searchParams).region);
-  const all = await db.companionProfile.findMany({ where: { city: { in: regionCities(region) } }, include: { user: true }, orderBy: [{ isActive: "asc" }, { createdAt: "desc" }] });
+  const all = await db.companionProfile.findMany({ where: { city: { in: regionCities(region) } }, include: { user: true, papers: { where: { status: "WAITING" } } }, orderBy: [{ isActive: "asc" }, { createdAt: "desc" }] });
   return (
     <>
       <PageHead title="Companions" sub="No one can be assigned until all three checks are done and you approve them."><RegionFilter base="/admin/companions" current={region} /></PageHead>
       <ul className="space-y-3">
         {all.map((c) => {
           const url = `/api/admin/companions/${c.id}`;
-          const checks = [["aadhaarVerified", "Aadhaar KYC", c.aadhaarVerified], ["policeVerified", "Police check", c.policeVerified], ["credentialChecked", "Qualification", c.credentialChecked]] as const;
+          const checks = [["aadhaarVerified", "Photo ID", c.aadhaarVerified], ["policeVerified", "Police check", c.policeVerified], ["credentialChecked", "Qualification", c.credentialChecked]] as const;
           return (
             <li key={c.id} className="card flex flex-wrap items-center justify-between gap-4 p-4">
-              <div><p className="flex flex-wrap items-center gap-2 font-semibold">{c.user.name} <span className={`tag ${c.isActive ? "tag-teal" : "tag-clay"}`}>{c.isActive ? "Active" : "Not approved"}</span></p><p className="text-sm">{TIERS[c.tier].name}. {c.qualification}. {CITIES[c.city].label}. Speaks {c.languages}</p><p className="text-sm text-muted">{c.completedVisits} visits{c.reviewCount > 0 && `, ${ratingText(c)}`}{c.policeVerifiedAt && `, police check ${fmtDate(c.policeVerifiedAt)}`}</p></div>
+              <div><p className="flex flex-wrap items-center gap-2 font-semibold"><Link className="link" href={`/admin/companions/${c.id}`}>{c.user.name}</Link> <span className={`tag ${c.isActive ? "tag-teal" : "tag-clay"}`}>{c.isActive ? "Active" : "Not approved"}</span>{c.papers.length > 0 && <span className="tag tag-red">{c.papers.length} {c.papers.length === 1 ? "paper" : "papers"} to check</span>}{c.submittedAt && !c.approvedAt && <span className="tag tag-clay">New application</span>}</p><p className="text-sm">{TIERS[c.tier].name}. {c.qualification}. {CITIES[c.city].label}. Speaks {c.languages}</p><p className="text-sm text-muted">{c.completedVisits} visits{c.reviewCount > 0 && `, ${ratingText(c)}`}{c.policeVerifiedAt && `, police check ${fmtDate(c.policeVerifiedAt)}`}</p></div>
               <div className="flex min-w-0 max-w-full flex-wrap items-start gap-2">
                 <TierPick id={c.id} tier={c.tier} name={c.user.name} />
                 {c.penaltyFlags > 0 && <ActionButton url={url} data={{ penaltyFlags: 0 }} confirm={`Clear the missed visits for ${c.user.name}?`} className="btn bg-clay-soft">{c.penaltyFlags} missed: clear</ActionButton>}

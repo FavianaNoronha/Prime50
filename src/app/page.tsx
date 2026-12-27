@@ -116,7 +116,7 @@ export default async function Page() {
         <h2 className="display text-4xl sm:text-5xl">Who we send to the door</h2>
         <div className="mt-8 grid gap-x-10 gap-y-8 sm:grid-cols-2">
           {([
-            [BadgeCheck, "Checked before the first visit", "Aadhaar KYC and police verification are both complete before a companion can be assigned. The app blocks it otherwise."],
+            [BadgeCheck, "Checked before the first visit", "A photo ID check and a police check are both complete before a companion can be assigned. The app blocks it otherwise."],
             [Stethoscope, "Trained in nursing and physiotherapy", "We hire nursing and physiotherapy graduates from colleges in Mangalore, Manipal, Goa and Hyderabad."],
             [RefreshCw, "A backup within 4 hours", "If a home attendant cannot come, we send a replacement within four hours."],
             [FileCheck2, "Clear about what we are not", "Companions help, note and accompany. They do not diagnose, prescribe or decide on treatment. Nursing and physio come from licensed partners."],

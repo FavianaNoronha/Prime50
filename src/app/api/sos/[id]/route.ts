@@ -2,6 +2,7 @@ import { HttpError, requireUser, route } from "@/lib/api";
 import { assertParent } from "@/lib/access";
 import { db } from "@/lib/db";
 import { answerSos, sosState } from "@/lib/sos";
+import { requireStaff } from "@/lib/staff";
 
 /** The screen that sent the alert asks whether anyone has answered. */
 export const GET = route(async (_req, { id }) => {
@@ -12,6 +13,6 @@ export const GET = route(async (_req, { id }) => {
   return sosState(a);
 });
 export const PATCH = route(async (_req, { id }) => {
-  await answerSos(await requireUser("ADMIN"), id);
+  await answerSos(await requireStaff("CUSTOMERS"), id);
   return { ok: true };
 });

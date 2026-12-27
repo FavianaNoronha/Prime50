@@ -2,12 +2,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
-import { CalendarHeart, CalendarPlus, CreditCard, FileText, HandHeart, HeartPulse, House, IndianRupee, Landmark, LayoutGrid, MessageCircle, Newspaper, PartyPopper, Mic, ReceiptText, ShieldAlert, UserRound, Users, X, type LucideIcon } from "lucide-react";
+import { CalendarHeart, CalendarPlus, CreditCard, FileText, HandHeart, HeartPulse, House, IndianRupee, Landmark, LayoutGrid, LifeBuoy, MessageCircle, Newspaper, PartyPopper, Mic, ReceiptText, ShieldAlert, UserRound, Users, X, type LucideIcon } from "lucide-react";
 import type { Role } from "@prisma/client";
 
 const ICON: Record<string, LucideIcon> = {
   "/dashboard": House, "/dashboard/book": CalendarPlus, "/dashboard/visits": CalendarHeart, "/dashboard/health": HeartPulse, "/dashboard/documents": FileText, "/dashboard/family": Users, "/dashboard/care": HandHeart, "/dashboard/whatsapp": MessageCircle, "/dashboard/yaadein": Mic, "/dashboard/gazette": Newspaper, "/dashboard/community": PartyPopper, "/dashboard/scam-shield": ShieldAlert, "/dashboard/spending": ReceiptText, "/dashboard/benefits": Landmark, "/dashboard/plan": CreditCard,
-  "/companion": CalendarHeart, "/companion/earnings": IndianRupee, "/companion/profile": UserRound,
+  "/companion": CalendarHeart, "/companion/earnings": IndianRupee, "/companion/profile": UserRound, "/help": LifeBuoy,
 };
 const SHORT: Record<string, string> = { "/dashboard/health": "Health", "/companion/profile": "Profile" };
 const MAIN = ["/dashboard", "/dashboard/visits", "/dashboard/book", "/dashboard/health"];

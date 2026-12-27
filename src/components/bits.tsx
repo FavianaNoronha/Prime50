@@ -3,8 +3,10 @@ import type { ReactNode } from "react";
 import { STATUS_LABEL } from "@/lib/catalog";
 import { initials } from "@/lib/format";
 
-/** Monogram until companions upload a verified photo. */
-export function Avatar({ name, big }: { name: string; big?: boolean }) {
+/** The photo our desk has approved, or a monogram until there is one. */
+export function Avatar({ name, big, photo }: { name: string; big?: boolean; photo?: string | null }) {
+  // eslint-disable-next-line @next/next/no-img-element -- private files are served by our own route, after an access check
+  if (photo) return <img src={photo} alt={`Photo of ${name}`} className={`shrink-0 rounded-full bg-sage object-cover ${big ? "size-20" : "size-11"}`} />;
   return <span aria-hidden className={`display inline-flex shrink-0 items-center justify-center rounded-full bg-marigold text-ink ${big ? "size-20 text-4xl" : "size-11 text-xl"}`}>{initials(name)}</span>;
 }
 

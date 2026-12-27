@@ -93,9 +93,9 @@ async function main() {
 
   await db.subscription.createMany({
     data: [
-      { payerId: rohan.id, planTier: "ESSENTIAL", currency: "INR", amount: 3499, creditsRemaining: 2, provider: "RAZORPAY", renewsAt: day(18) },
-      { payerId: clara.id, planTier: "COMPLETE", currency: "USD", amount: 89, creditsRemaining: 6, provider: "STRIPE", renewsAt: day(21) },
-      { payerId: suresh.id, planTier: "ESSENTIAL", currency: "INR", amount: 3499, creditsRemaining: 3, provider: "RAZORPAY", renewsAt: day(25) },
+      { payerId: rohan.id, planTier: "ESSENTIAL", currency: "INR", amount: 3499, creditsRemaining: 2, provider: "RAZORPAY", createdAt: day(-12), renewsAt: day(18) },
+      { payerId: clara.id, planTier: "COMPLETE", currency: "USD", amount: 89, creditsRemaining: 6, provider: "STRIPE", createdAt: day(-13), renewsAt: day(17) },
+      { payerId: suresh.id, planTier: "ESSENTIAL", currency: "INR", amount: 3499, creditsRemaining: 2, provider: "RAZORPAY", createdAt: day(-5), renewsAt: day(25) },
     ],
   });
 

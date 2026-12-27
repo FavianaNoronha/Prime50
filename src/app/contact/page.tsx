@@ -21,7 +21,7 @@ export default async function Page() {
           <div className="flex gap-3"><MapPin className="mt-1 shrink-0 text-teal" size={21} aria-hidden /><div><h2 className="font-semibold">{SITE.address ? "Office" : "Where we work"}</h2><p>{SITE.address || "Goa, Mangalore, Udupi and Hyderabad"}</p></div></div>
           <p className="border-t border-line pt-4 text-sm">Would you like to work with us? See <Link className="link" href="/careers">Careers</Link>. Hospitals and employers can write from the <Link className="link" href="/#partners">home page</Link>.</p>
         </section>
-        <section className="card p-5"><h2 className="display mb-4 text-3xl">Send a message</h2><EnquiryForm kind="CONTACT" name={user?.name} email={user?.email} /></section>
+        <section className="card p-5"><h2 className="display mb-4 text-3xl">Send a message</h2><EnquiryForm kind="CONTACT" name={user?.name} email={user?.email ?? undefined} /></section>
       </div>
     </div>
   );

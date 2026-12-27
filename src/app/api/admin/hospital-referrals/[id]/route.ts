@@ -1,10 +1,11 @@
 import { randomBytes, randomInt } from "node:crypto";
 import { z } from "zod";
-import { HttpError, body, requireUser, route } from "@/lib/api";
+import { HttpError, body, route } from "@/lib/api";
 import { MIN_AGE, plan } from "@/lib/catalog";
 import { db } from "@/lib/db";
 import { notifyFamily } from "@/lib/notifications";
 import { hashPassword } from "@/lib/password";
+import { requireStaff } from "@/lib/staff";
 
 const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("status"), status: z.enum(["CONTACTED", "DECLINED"]) }),
@@ -12,7 +13,7 @@ const schema = z.discriminatedUnion("action", [
 ]);
 
 export const PATCH = route(async (req, { id }) => {
-  await requireUser("ADMIN");
+  await requireStaff("CUSTOMERS");
   const d = await body(req, schema);
   const r = await db.hospitalReferral.findUnique({ where: { id } });
   if (!r) throw new HttpError(404, "Referral not found.");

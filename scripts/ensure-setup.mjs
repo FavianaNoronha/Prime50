@@ -36,6 +36,14 @@ if (url.startsWith("file:")) {
       for (const { name } of await db.$queryRawUnsafe(`SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'`))
         if ((await columns(name)).includes("city")) for (const [from, to] of Object.entries(names)) await db.$executeRawUnsafe(`UPDATE "${name}" SET city = ? WHERE city = ?`, to, from);
     }
+    // New columns that must be different for everyone are added here first. They start empty, so there is nothing to lose, and Prisma does not have to ask.
+    let copied = older;
+    for (const [table, column] of [["Booking", "slotKey"], ["User", "phoneLogin"], ["User", "googleId"]]) {
+      if ((await columns(table)).includes(column)) continue;
+      if (!copied) { copyFileSync(file, `${file}.${new Date().toISOString().slice(0, 10)}.before-update`); copied = true; }
+      await db.$executeRawUnsafe(`ALTER TABLE "${table}" ADD COLUMN "${column}" TEXT`);
+      await db.$executeRawUnsafe(`CREATE UNIQUE INDEX "${table}_${column}_key" ON "${table}"("${column}")`);
+    }
     // Adds any new tables and columns after an update. Prisma stops rather than drop data, so nothing is lost.
     try {
       // The one-time change turns whole visits into halves (2 to 2.0), which Prisma asks to have confirmed. The copy above is the safety net.

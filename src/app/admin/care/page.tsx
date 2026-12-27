@@ -4,7 +4,7 @@ import { SecretForm } from "@/components/AdminBits";
 import { CarePick } from "@/components/CarePick";
 import { LiveRefresh } from "@/components/LiveRefresh";
 import { PageHead } from "@/components/bits";
-import { requirePage } from "@/lib/auth";
+import { staffPage } from "@/lib/staff";
 import { CITIES } from "@/lib/catalog";
 import { db } from "@/lib/db";
 import { fmtDay, fmtTime } from "@/lib/format";
@@ -12,7 +12,7 @@ import { fmtDay, fmtTime } from "@/lib/format";
 export const metadata: Metadata = { title: "Care managers" };
 
 export default async function Page() {
-  await requirePage("ADMIN");
+  await staffPage("CUSTOMERS");
   const [members, team, unread] = await Promise.all([
     db.parentProfile.findMany({ include: { payer: true, careMessages: { orderBy: { createdAt: "desc" }, take: 1 } }, orderBy: { fullName: "asc" } }),
     db.user.findMany({ where: { role: "ADMIN" }, select: { id: true, name: true }, orderBy: { name: "asc" } }),

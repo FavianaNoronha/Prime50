@@ -14,15 +14,15 @@ test("a tap made without signal is kept and sent later", async ({ page, context 
 });
 
 const PAGES: Record<string, string[]> = {
-  VISITOR: ["/", "/contact", "/careers", "/privacy", "/terms", "/delete-account", "/login", "/register", "/forgot"],
+  VISITOR: ["/", "/contact", "/careers", "/privacy", "/terms", "/delete-account", "/login", "/register", "/register?as=helper", "/forgot"],
   rohan: ["/dashboard", "/dashboard/book", "/dashboard/health", "/dashboard/yaadein", "/dashboard/gazette", "/dashboard/documents", "/dashboard/whatsapp", "/dashboard/community", "/dashboard/plan", "/dashboard/visits", "/dashboard/family", "/dashboard/care", "/dashboard/spending", "/dashboard/benefits", "/dashboard/doctor"],
   neha: ["SHARED"],
-  ananya: ["/account"],
+  ananya: ["/account", "/help"],
   clara: ["/dashboard", "VISIT"],
-  meera: ["/parent", "/parent#yaadein", "/parent#medicines", "/parent#scam", "/dashboard/health", "/dashboard/yaadein", "/dashboard/documents", "/dashboard/whatsapp", "/dashboard/family", "/dashboard/care", "/dashboard/benefits", "/dashboard/doctor"],
-  savio: ["/companion", "COMPANION_VISIT", "/companion/profile", "/companion/earnings"],
+  meera: ["/parent", "/parent#yaadein", "/parent#medicines", "/parent#scam", "/dashboard/health", "/dashboard/yaadein", "/dashboard/documents", "/dashboard/whatsapp", "/dashboard/family", "/dashboard/care", "/dashboard/benefits", "/dashboard/doctor", "/help"],
+  savio: ["/companion", "COMPANION_VISIT", "/companion/profile", "/companion/earnings", "/help"],
   nithin: ["/companion", "/companion/earnings"],
-  admin: ["/admin", "/admin/dispatch", "/admin/alerts", "/admin/quality", "/admin/clubs", "/admin/companions", "/admin/care", "ADMIN_CARE", "/admin/messages", "/account"],
+  admin: ["/admin", "/admin/dispatch", "/admin/alerts", "/admin/quality", "/admin/clubs", "/admin/companions", "/admin/care", "ADMIN_CARE", "/admin/messages", "/admin/cases", "/admin/payouts", "/admin/team", "ADMIN_HELPER", "/account"],
 };
 for (const [who, list] of Object.entries(PAGES))
   test(`every ${who} screen fits a phone and a laptop in both styles`, async ({ page }) => {
@@ -40,6 +40,7 @@ for (const [who, list] of Object.entries(PAGES))
     }
     if (list[0] === "SHARED") list[0] = new URL(page.url()).pathname;
     if (list.includes("ADMIN_CARE")) { await page.goto("/admin/care"); list[list.indexOf("ADMIN_CARE")] = (await page.locator("a[href^='/admin/care/']").first().getAttribute("href"))!; }
+    if (list.includes("ADMIN_HELPER")) { await page.goto("/admin/companions"); list[list.indexOf("ADMIN_HELPER")] = (await page.locator("a[href^='/admin/companions/']").first().getAttribute("href"))!; }
     for (const style of ["Family", "50+ Easy"] as const) {
       await page.goto(list[0]);
       await mode(page, style);

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { body, requireUser, route } from "@/lib/api";
 import { CITY_KEYS } from "@/lib/catalog";
 import { db } from "@/lib/db";
+import { requireStaff } from "@/lib/staff";
 
 const schema = z.object({
   hospitalName: z.string().trim().min(2).max(120), city: z.enum(CITY_KEYS), patientName: z.string().trim().min(2).max(80), patientAge: z.number().int().min(1).max(115),
@@ -10,7 +11,7 @@ const schema = z.object({
 });
 
 export const GET = route(async () => {
-  await requireUser("ADMIN");
+  await requireStaff("CUSTOMERS");
   return { referrals: await db.hospitalReferral.findMany({ orderBy: { createdAt: "desc" } }) };
 });
 

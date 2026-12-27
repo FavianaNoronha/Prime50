@@ -3,7 +3,7 @@ import { ActionButton } from "@/components/ActionButton";
 import { JsonForm } from "@/components/JsonForm";
 import { LiveRefresh } from "@/components/LiveRefresh";
 import { Empty, PageHead } from "@/components/bits";
-import { requirePage } from "@/lib/auth";
+import { staffPage } from "@/lib/staff";
 import { CITIES, CITY_KEYS } from "@/lib/catalog";
 import { CHAI_CUTOFF_HOUR, missedChai } from "@/lib/chai";
 import { CHAI_LADDER } from "@/lib/chai-ladder";
@@ -13,7 +13,7 @@ import { fmtDateTime, fmtTime, firstName, istClock, istDate } from "@/lib/format
 export const metadata: Metadata = { title: "Alerts" };
 
 export default async function Page() {
-  await requirePage("ADMIN");
+  await staffPage("CUSTOMERS");
   const [steps, sos, scams, closed, unsent, chai] = await Promise.all([
     db.chaiEscalation.findMany({ where: { dateKey: istDate() }, orderBy: { createdAt: "asc" } }),
     db.sosAlert.findMany({ where: { status: "OPEN" }, include: { parent: true }, orderBy: { createdAt: "asc" } }),
