@@ -235,6 +235,7 @@ npm run test:e2e
 - `src/lib/ai`: the helper, its tools, scam checks and visit reports
 - `src/components`: screens and shared parts
 - `prisma`: database schema and demo data
+- [`docs/business`](docs/business/README.md): what is built, business model, market research, launch safeguards, pricing and roadmap
 
 ## Guide for first-time visitors
 
