@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { as } from "./helpers";
+import { expect } from "@playwright/test";
+import { as, test } from "./helpers";
 
 test("a voice postcard can be recorded, sent and played by the family", async ({ page }) => {
   // A generated tone stands in for the microphone, so the test never asks this computer for the real one.

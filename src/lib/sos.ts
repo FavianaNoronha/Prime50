@@ -2,10 +2,12 @@ import "server-only";
 import type { ParentProfile, SosAlert, User } from "@prisma/client";
 import { HttpError } from "./api";
 import { db } from "./db";
-import { firstName } from "./format";
+import { firstName, fmtTime } from "./format";
+import { policeOk } from "./work-rules";
 import { notifyCircle, notifyFamily, notifyOps, notifyOther } from "./notifications";
 import { SAME_PRESS_MS, familyHears, sosNudge, waited } from "./sos-rules";
 import { contactOf } from "./phone";
+import { mapLink, pointOf, wayLink, type Point } from "./zones";
 
 /** Tells the desk and waits for the answer from WhatsApp, so nobody is told the desk was reached when it was not. */
 async function tellDesk(alertId: string, text: string, parentId: string) {
@@ -14,16 +16,26 @@ async function tellDesk(alertId: string, text: string, parentId: string) {
   return log.status === "SENT";
 }
 
-export async function raiseSos(user: User, parent: ParentProfile, reason?: string) {
+export interface Spot { lat: number; lng: number; accuracy?: number }
+/** Only a phone in the member's own hands says where they are. A daughter pressing in another city must not send help to herself. */
+const spotOf = (user: User, parent: ParentProfile, at?: Spot) => (at && (user.role === "PARENT" || parent.relation === "Self") ? { lat: at.lat, lng: at.lng, accuracy: at.accuracy ?? null, locatedAt: new Date() } : null);
+
+export async function raiseSos(user: User, parent: ParentProfile, reason?: string, at?: Spot) {
+  const spot = spotOf(user, parent, at);
   const open = await db.sosAlert.findFirst({ where: { parentId: parent.id, status: "OPEN" }, orderBy: { createdAt: "desc" } });
   // The same press, sent twice because the signal was weak.
-  if (open && Date.now() - open.pressedAt.getTime() < SAME_PRESS_MS) return { alert: open, repeated: true, reached: !!open.deskToldAt };
+  if (open && Date.now() - open.pressedAt.getTime() < SAME_PRESS_MS) {
+    // The phone often finds its position a few seconds after the alert has gone, and sends it here.
+    if (spot) await db.sosAlert.updateMany({ where: { id: open.id, status: "OPEN" }, data: spot });
+    return { alert: open, repeated: true, reached: !!open.deskToldAt };
+  }
   // An alert someone forgot to close must never swallow a new call for help, so pressing again starts it over.
   const alert = open
-    ? await db.sosAlert.update({ where: { id: open.id }, data: { pressedAt: new Date(), ackAt: null, ackBy: null, deskToldAt: null, nudges: 0, triggeredBy: user.name, notes: [open.notes, reason].filter(Boolean).join(". ") || null } })
-    : await db.sosAlert.create({ data: { parentId: parent.id, triggeredBy: user.name, notes: reason || null } });
+    ? await db.sosAlert.update({ where: { id: open.id }, data: { pressedAt: new Date(), ackAt: null, ackBy: null, deskToldAt: null, nudges: 0, triggeredBy: user.name, ...(spot ?? { lat: null, lng: null, accuracy: null, locatedAt: null }), notes: [open.notes, reason].filter(Boolean).join(". ") || null } })
+    : await db.sosAlert.create({ data: { parentId: parent.id, triggeredBy: user.name, notes: reason || null, ...spot } });
+  const place = spot && (spot.accuracy ?? 0) <= 500 ? { at: spot, what: "Where the phone is" } : pointOf(parent) ? { at: pointOf(parent)!, what: "Home on the map" } : null;
   const pressed = `pressed SOS${open ? " again" : ""}`;
-  const text = `EMERGENCY: ${parent.fullName} ${pressed}${reason ? ` (${reason})` : ""}. Address: ${parent.address}. Blood group ${parent.bloodGroup ?? "not recorded"}. Allergies: ${parent.allergies ?? "none recorded"}.`;
+  const text = `EMERGENCY: ${parent.fullName} ${pressed}${reason ? ` (${reason})` : ""}. Address: ${parent.address}.${place ? ` ${place.what}: ${mapLink(place.at)} .` : ""} Blood group ${parent.bloodGroup ?? "not recorded"}. Allergies: ${parent.allergies ?? "none recorded"}.`;
   await notifyFamily(parent, text);
   // Relatives may not have been given health details, so theirs has none.
   await notifyCircle(parent, `EMERGENCY: ${parent.fullName} ${pressed}. Please call the family now.`);
@@ -46,6 +58,20 @@ export async function answerSos(user: User, id: string) {
   await notifyFamily(a.parent, text);
   await notifyCircle(a.parent, text);
   return a;
+}
+
+/** The desk asks a helper nearby to go. Medicines and conditions go with it only when the emergency consent is signed. */
+export async function sendHelper(user: User, id: string, companionId: string, at: Point | null) {
+  const [a, c] = await Promise.all([db.sosAlert.findUnique({ where: { id }, include: { parent: true } }), db.companionProfile.findUnique({ where: { id: companionId }, include: { user: true } })]);
+  if (!a || a.status !== "OPEN") throw new HttpError(409, "This alert is already closed.");
+  if (!c || !c.isActive || !c.aadhaarVerified || !policeOk(c)) throw new HttpError(400, "Only active helpers with current checks can be sent.");
+  const p = a.parent, to = at ?? pointOf(p);
+  if (await db.companionPreference.findFirst({ where: { parentId: p.id, companionId, preference: "DO_NOT_MATCH" } })) throw new HttpError(400, "This family has asked for someone else.");
+  const meds = p.emergencyConsentSigned ? await db.medication.findMany({ where: { parentId: p.id, isActive: true }, orderBy: { name: "asc" } }) : [];
+  const health = p.emergencyConsentSigned ? ` Conditions: ${p.chronicConditions ?? "none recorded"}. Medicines: ${[...new Set(meds.map((m) => `${m.name} ${m.dosage}`))].join(", ") || "none recorded"}.` : "";
+  await notifyOther(contactOf(c.user), `EMERGENCY: please go to ${p.fullName} now, and call our desk when you arrive. Address: ${p.address}.${to ? ` Way there: ${wayLink(to)} .` : ""} Phone ${p.phone ?? "not saved"}. Blood group ${p.bloodGroup ?? "not recorded"}. Allergies: ${p.allergies ?? "none recorded"}.${health}`, { parentId: p.id });
+  await db.sosAlert.update({ where: { id }, data: { notes: [a.notes, `${user.name} asked ${c.user.name} to go at ${fmtTime(new Date())}`].filter(Boolean).join(". ") } });
+  await notifyFamily(p, `We have asked ${c.user.name} to go to ${firstName(p.fullName)} now. The one-page summary for the doctor is on your Health page. Please have it ready for the hospital.`);
 }
 
 /** What the person who pressed sees on their screen. */

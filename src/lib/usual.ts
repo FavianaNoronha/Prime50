@@ -10,11 +10,12 @@ export async function visitsWith(parentId: string, tx: Tx = db) {
   return new Map(rows.map((r) => [r.companionId!, r._count]));
 }
 
-/** Who the family expects: their favourite, or else whoever has come most often. */
+/** Who the family expects: their favourite, their backup, or else whoever has come most often. */
 export async function usualHelper(parentId: string, tx: Tx = db) {
   const [prefs, seen] = await Promise.all([tx.companionPreference.findMany({ where: { parentId } }), visitsWith(parentId, tx)]);
   const fav = prefs.find((p) => p.preference === "FAVORITE"), never = new Set(prefs.filter((p) => p.preference === "DO_NOT_MATCH").map((p) => p.companionId));
-  const id = fav?.companionId ?? [...seen].filter(([k]) => !never.has(k)).sort((a, b) => b[1] - a[1])[0]?.[0];
+  const second = prefs.find((p) => p.preference === "BACKUP");
+  const id = fav?.companionId ?? second?.companionId ?? [...seen].filter(([k]) => !never.has(k)).sort((a, b) => b[1] - a[1])[0]?.[0];
   return id ? tx.companionProfile.findUnique({ where: { id }, include: { user: true } }) : null;
 }
 

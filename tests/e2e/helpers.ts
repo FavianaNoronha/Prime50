@@ -1,4 +1,16 @@
-import { expect, type Page } from "@playwright/test";
+import { test as base, expect, type BrowserContext, type Page } from "@playwright/test";
+
+/** The browser's voice speaks through the real loudspeaker, even in a hidden browser, so an SOS in a test sounded real. Here it stays silent. */
+const silence = (c: BrowserContext) => c.addInitScript(() => {
+  const voices = ["en-IN", "hi-IN", "en-US"].map((lang) => ({ lang, name: lang }));
+  Object.defineProperty(window, "SpeechSynthesisUtterance", { configurable: true, value: class { lang = ""; constructor(public text: string) {} } });
+  Object.defineProperty(window, "speechSynthesis", { configurable: true, value: { getVoices: () => voices, cancel() {}, speak(u: SpeechSynthesisUtterance) { setTimeout(() => u.onend?.(new Event("end") as SpeechSynthesisEvent), 0); } } });
+});
+export const test = base.extend<object, { quiet: void }>({
+  context: async ({ context }, use) => { await silence(context); await use(context); },
+  // Tests open a second person's browser with browser.newContext, which must be silent as well.
+  quiet: [async ({ browser }, use) => { const make = browser.newContext.bind(browser); browser.newContext = async (o) => { const c = await make(o); await silence(c); return c; }; await use(); }, { scope: "worker", auto: true }],
+});
 
 /** Signs in as a demo person and opens their first page. */
 export async function as(page: Page, who: string, path?: string) {
@@ -6,6 +18,7 @@ export async function as(page: Page, who: string, path?: string) {
   expect(r.ok()).toBe(true);
   await page.goto(path ?? (await r.json()).home);
   await page.waitForLoadState("networkidle");
+  expect(await page.evaluate(() => String(window.speechSynthesis.speak)), "tests must never speak aloud").not.toContain("native code");
 }
 export const mode = async (page: Page, name: "Family" | "50+ Easy") => { await page.getByRole("group", { name: "Screen style" }).getByRole("button", { name }).click(); };
 

@@ -1,10 +1,11 @@
 import "server-only";
 import { randomInt } from "node:crypto";
 import { z } from "zod";
-import type { User } from "@prisma/client";
+import type { City, User } from "@prisma/client";
 import { HttpError } from "./api";
 import { CITY_KEYS, MIN_AGE } from "./catalog";
 import { db } from "./db";
+import { placeProblem, pointOf } from "./zones";
 import { cardNumber, checkEligibility } from "./membership";
 import { hashPassword } from "./password";
 
@@ -17,12 +18,22 @@ export const payerSchema = z.object({
   payerSegment: z.enum(["INTER_STATE", "NRI", "SAME_CITY", "SELF_PAYING"]),
 });
 const text = (max: number) => z.string().trim().max(max).optional();
+export const pinFields = {
+  lat: z.number().min(-90).max(90).optional(), lng: z.number().min(-180).max(180).optional(),
+  pincode: z.string().trim().regex(/^[1-9]\d{5}$/, "a pincode has six numbers").optional(),
+};
+/** Checked before anything is saved, so nobody ends up with half an account. */
+export function assertPlace(d: { city: City; lat?: number; lng?: number }) {
+  const problem = placeProblem(d.city, pointOf({ lat: d.lat ?? null, lng: d.lng ?? null }));
+  if (problem) throw new HttpError(problem.kind === "outside" ? 409 : 400, problem.text);
+}
 export const memberSchema = z.object({
   fullName: z.string().trim().min(2, "please enter their full name").max(80),
   relation: z.enum(["Mother", "Father", "Self", "Parent"]),
   dob: z.iso.date("please enter a date of birth"),
   city: z.enum(CITY_KEYS),
   address: z.string().trim().min(5, "please enter an address the companion can find").max(300),
+  ...pinFields,
   languages: z.string().trim().min(2).max(120),
   phone: text(20), bloodGroup: text(5), chronicConditions: text(300), allergies: text(300), preferredHospital: text(120),
   emergencyContactName: text(80), emergencyContactPhone: text(20),
@@ -50,8 +61,10 @@ export async function createPayer(d: z.infer<typeof payerSchema>) {
 
 export async function createMember(user: User, d: z.infer<typeof memberSchema>) {
   const age = assertEligible(d.dob);
+  assertPlace(d);
+  const pinned = d.lat !== undefined && d.lng !== undefined;
   let memberCardNumber = "";
   do memberCardNumber = cardNumber(d.city, randomInt(10000, 99999));
   while (await db.parentProfile.findUnique({ where: { memberCardNumber } }));
-  return db.parentProfile.create({ data: { ...d, dob: new Date(d.dob), age, is50PlusVerified: true, memberCardNumber, payerId: user.id } });
+  return db.parentProfile.create({ data: { ...d, dob: new Date(d.dob), age, is50PlusVerified: true, memberCardNumber, payerId: user.id, lat: pinned ? d.lat : null, lng: pinned ? d.lng : null, ...(pinned && { pinnedAt: new Date(), pinnedBy: user.name }) } });
 }

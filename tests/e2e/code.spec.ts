@@ -1,12 +1,12 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import path from "node:path";
 import { hashPassword } from "../../src/lib/password";
 import { codeFor, stepAt } from "../../src/lib/totp";
-import { mode } from "./helpers";
+import { mode, test } from "./helpers";
 
 test("an admin sets up the phone code, saves backup codes and reaches the desk", async ({ page }) => {
-  const db = new PrismaClient({ datasourceUrl: `file:${path.resolve("tests/.tmp/e2e/test.db")}` }), email = "desk.e2e@example.com";
+  const db = new PrismaClient({ datasourceUrl: `file:${path.resolve(`tests/.tmp/e2e${process.env.E2E_PORT ?? "3200"}/test.db`)}` }), email = "desk.e2e@example.com";
   await db.user.create({ data: { email, name: "Desk Person", role: "ADMIN", passwordHash: hashPassword("a-long-password") } });
   try {
     await page.goto("/login");

@@ -3,6 +3,8 @@ import type { User } from "@prisma/client";
 import { assertParent } from "./access";
 import { HttpError } from "./api";
 import { db } from "./db";
+import { trips } from "./travel";
+import { pointOf } from "./zones";
 
 // Only the newest position is kept, never a trail, and it is wiped when the visit ends.
 const STALE_MIN = 10;
@@ -29,6 +31,8 @@ export async function readLocation(user: User, id: string) {
   if (!b) throw new HttpError(404, "Booking not found.");
   await assertParent(user, b.parentId);
   const allowed = b.status === "EN_ROUTE" || (b.status === "IN_PROGRESS" && !!b.parent.liveLocationAt);
-  if (!allowed || b.liveLat === null || b.liveLng === null || !b.liveAt) return { status: b.status, position: null };
-  return { status: b.status, position: { lat: b.liveLat, lng: b.liveLng, accuracy: b.liveAccuracy, at: b.liveAt, stale: Date.now() - b.liveAt.getTime() > STALE_MIN * 60_000 } };
+  if (!allowed || b.liveLat === null || b.liveLng === null || !b.liveAt) return { status: b.status, toHome: null, position: null };
+  const at = { lat: b.liveLat, lng: b.liveLng }, home = pointOf(b.parent);
+  const [[toHome]] = b.status === "EN_ROUTE" && home ? await trips([at], [home]) : [[null]];
+  return { status: b.status, toHome, position: { lat: b.liveLat, lng: b.liveLng, accuracy: b.liveAccuracy, at: b.liveAt, stale: Date.now() - b.liveAt.getTime() > STALE_MIN * 60_000 } };
 }

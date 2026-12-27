@@ -1,6 +1,6 @@
 import path from "node:path";
-import { expect, test } from "@playwright/test";
-import { as, mode, noTiles } from "./helpers";
+import { expect } from "@playwright/test";
+import { as, mode, noTiles, test } from "./helpers";
 
 test("a tap made without signal is kept and sent later", async ({ page, context }) => {
   await as(page, "clara", "/dashboard");
@@ -17,18 +17,18 @@ const PAGES: Record<string, string[]> = {
   VISITOR: ["/", "/contact", "/careers", "/privacy", "/terms", "/delete-account", "/login", "/register", "/register?as=helper", "/forgot"],
   rohan: ["/dashboard", "/dashboard/book", "/dashboard/health", "/dashboard/yaadein", "/dashboard/gazette", "/dashboard/documents", "/dashboard/whatsapp", "/dashboard/community", "/dashboard/plan", "/dashboard/visits", "/dashboard/family", "/dashboard/care", "/dashboard/spending", "/dashboard/benefits", "/dashboard/doctor"],
   neha: ["SHARED"],
-  ananya: ["/account", "/help"],
+  ananya: ["/account", "/help", "/dashboard", "/dashboard/members/new"],
   clara: ["/dashboard", "VISIT"],
   meera: ["/parent", "/parent#yaadein", "/parent#medicines", "/parent#scam", "/dashboard/health", "/dashboard/yaadein", "/dashboard/documents", "/dashboard/whatsapp", "/dashboard/family", "/dashboard/care", "/dashboard/benefits", "/dashboard/doctor", "/help"],
   savio: ["/companion", "COMPANION_VISIT", "/companion/profile", "/companion/earnings", "/help"],
   nithin: ["/companion", "/companion/earnings"],
-  admin: ["/admin", "/admin/dispatch", "/admin/alerts", "/admin/quality", "/admin/clubs", "/admin/companions", "/admin/care", "ADMIN_CARE", "/admin/messages", "/admin/cases", "/admin/payouts", "/admin/team", "ADMIN_HELPER", "/account"],
+  admin: ["/admin", "/admin/dispatch", "/admin/alerts", "/admin/quality", "/admin/clubs", "/admin/areas", "/admin/companions", "/admin/care", "ADMIN_CARE", "/admin/messages", "/admin/cases", "/admin/payouts", "/admin/team", "ADMIN_HELPER", "/account"],
 };
 for (const [who, list] of Object.entries(PAGES))
   test(`every ${who} screen fits a phone and a laptop in both styles`, async ({ page }) => {
     test.setTimeout(180_000);
     const errors: string[] = [];
-    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("pageerror", (e) => errors.push(`${page.url()} ${e.message}`));
     page.on("console", (m) => { if (m.type() === "error") errors.push(`${page.url()} ${m.text()}`); });
     await noTiles(page);
     if (who !== "VISITOR") await as(page, who);

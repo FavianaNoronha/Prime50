@@ -40,7 +40,7 @@ async function eraseMember(p: ParentProfile) {
     db.booking.updateMany({ where: of, data: { hospitalOrLocation: "Removed", specialNotes: null, checklistJson: "[]", cancelledBy: null, checkInLat: null, checkInLng: null, liveLat: null, liveLng: null, liveAccuracy: null, liveAt: null } }),
     db.hospitalReferral.updateMany({ where: { createdParentId: p.id }, data: { patientName: GONE, familyContact: "Removed", familyPhone: "Removed", diagnosis: "Removed", careNeeded: "Removed" } }),
     db.parentProfile.update({ where: { id: p.id }, data: {
-      fullName: GONE, userId: null, loginPhone: null, memberCardNumber: `DELETED-${p.id}`, relation: "Parent", age: 0, dob: null, is50PlusVerified: false, phone: null, address: "Removed", languages: "", bloodGroup: null, chronicConditions: null, allergies: null,
+      fullName: GONE, userId: null, loginPhone: null, memberCardNumber: `DELETED-${p.id}`, relation: "Parent", age: 0, dob: null, is50PlusVerified: false, phone: null, address: "Removed", lat: null, lng: null, pincode: null, pinnedAt: null, pinnedBy: null, languages: "", bloodGroup: null, chronicConditions: null, allergies: null,
       preferredHospital: null, emergencyContactName: null, emergencyContactPhone: null, emergencyConsentSigned: false, emergencyConsentAt: null, emergencyConsentBy: null, voiceWellnessOptIn: false, voiceWellnessBy: null, voiceWellnessAt: null, liveLocationBy: null, liveLocationAt: null, medAlertsAt: null, careManagerId: null,
     } }),
   ]);
@@ -77,7 +77,7 @@ export async function deleteAccount(user: User, password: string) {
     if (total((await earnings(c.id)).filter((e) => !e.paid)) || (await db.payout.count({ where: { companionId: c.id, status: "READY" } }))) throw new HttpError(409, "We still owe you money for your visits. Please wait for that payout, and then close your account.");
     await db.jobOffer.updateMany({ where: { companionId: c.id, status: "OPEN" }, data: { status: "DECLINED", answeredAt: new Date() } });
     await db.communityEvent.updateMany({ where: { hostId: c.id, eventDate: { gt: new Date() } }, data: { hostId: null } });
-    await db.companionProfile.update({ where: { id: c.id }, data: { isActive: false, takingJobs: false, aadhaarVerified: false, policeVerified: false, policeVerifiedAt: null, credentialChecked: false, languages: "", qualification: "Removed" } });
+    await db.companionProfile.update({ where: { id: c.id }, data: { isActive: false, takingJobs: false, aadhaarVerified: false, policeVerified: false, policeVerifiedAt: null, policeExpiresAt: null, baseLat: null, baseLng: null, credentialChecked: false, languages: "", qualification: "Removed" } });
     const papers = await db.helperPaper.findMany({ where: { companionId: c.id } });
     await db.$transaction([
       db.helperPaper.deleteMany({ where: { companionId: c.id } }), db.helperLesson.deleteMany({ where: { companionId: c.id } }), db.helperLeave.deleteMany({ where: { companionId: c.id } }), db.helperBank.deleteMany({ where: { companionId: c.id } }),

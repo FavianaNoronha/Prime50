@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { as, noTiles } from "./helpers";
+import { expect } from "@playwright/test";
+import { as, noTiles, test } from "./helpers";
 
 test("cancelling shows the cost first, and a medical emergency makes it free", async ({ page }) => {
   await as(page, "rohan", "/dashboard/visits");

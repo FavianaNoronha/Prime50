@@ -63,7 +63,7 @@ export async function seniorProps(user: User, parent: ParentProfile): Promise<Se
     chai: { done: chai?.checkedInAt ? { at: chai.checkedInAt.toISOString(), mood: chai.moodNote } : null, lines, weather: !!weather, note: reply && { id: reply.id, from: firstName(reply.fromName), text: reply.text, audioUrl: reply.audioUrl } },
     review: toReview && { bookingId: toReview.id, companion: firstName(toReview.companion!.user.name), when: fmtDay(toReview.scheduledAt) },
     yaadein: { prompt: promptFor(), canTranslate: engine() !== "local" },
-    parentId: parent.id, name: firstName(parent.fullName), meds, contactName: parent.emergencyContactName, contactPhone: parent.emergencyContactPhone,
+    parentId: parent.id, own: user.role === "PARENT" || parent.relation === "Self", name: firstName(parent.fullName), meds, contactName: parent.emergencyContactName, contactPhone: parent.emergencyContactPhone,
     visit: b && {
       id: b.id, when: b.scheduledAt.toISOString(), where: b.hospitalOrLocation, service: service(b.serviceType).name, status: b.status,
       companion: b.companion && { name: b.companion.user.name, phone: b.companion.user.phone, qualification: b.companion.qualification, photo: b.companion.photoUrl },

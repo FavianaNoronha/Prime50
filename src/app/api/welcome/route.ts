@@ -5,12 +5,12 @@ import { startSession } from "@/lib/auth";
 import { visitTimeProblem } from "@/lib/booking-rules";
 import { createBooking } from "@/lib/bookings";
 import { fromIst } from "@/lib/format";
-import { assertEligible, createMember, createPayer, memberSchema, payerSchema } from "@/lib/join";
+import { assertEligible, assertPlace, createMember, createPayer, memberSchema, payerSchema } from "@/lib/join";
 
 const schema = z.object({
   visit: visitSchema,
   account: payerSchema.extend({ phone: z.string().trim().min(8, "please enter a number we can reach you on").max(20) }),
-  member: memberSchema.pick({ fullName: true, relation: true, dob: true, city: true, address: true, languages: true }),
+  member: memberSchema.pick({ fullName: true, relation: true, dob: true, city: true, address: true, languages: true, lat: true, lng: true, pincode: true }),
 });
 
 /** A first visit in one go: account, member and booking. Everything is checked before anything is saved. */
@@ -19,6 +19,7 @@ export const POST = route(async (req) => {
   rateLimit("register", 30, 60_000);
   if ((member.relation === "Self") !== (account.payerSegment === "SELF_PAYING")) throw new HttpError(400, "Please choose who the visit is for.");
   assertEligible(member.dob);
+  assertPlace(member);
   const scheduledAt = fromIst(visit.date, visit.time), problem = visitTimeProblem(visit.serviceType, scheduledAt);
   if (problem) throw new HttpError(400, problem);
   const user = await createPayer(account);

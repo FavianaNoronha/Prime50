@@ -8,7 +8,8 @@ import { db } from "./db";
 import { TIERS, TRAVEL_BUFFER_MIN, tierCan, tooClose, type Slot } from "./dispatch-rules";
 import { firstName, fmtDateTime } from "./format";
 import { comingLeave, worksAt } from "./helper";
-import { rankCompanions } from "./match";
+import { rankForVisit } from "./nearby";
+import { policeOk } from "./work-rules";
 import { visitsWith, whyNotUsual } from "./usual";
 import { notifyFamily, notifyOps, notifyOther } from "./notifications";
 import { contactOf } from "./phone";
@@ -38,6 +39,7 @@ const lockCalendar = (tx: Tx, id: string) => tx.companionProfile.update({ where:
 export async function place(tx: Tx, b: Booking, companionId: string, from: ("PENDING" | "ASSIGNED")[] = ["PENDING", "ASSIGNED"]) {
   const c = await lockCalendar(tx, companionId);
   if (!c.isActive || !c.aadhaarVerified || !c.policeVerified) throw new HttpError(400, "Only active, fully verified companions can be assigned.");
+  if (!policeOk(c, b.scheduledAt)) throw new HttpError(400, `${c.user.name}'s police check will have run out by then. Ask for a new certificate first.`);
   if (!tierCan(c.tier, b.serviceType)) throw new HttpError(400, `${service(b.serviceType).name} needs a ${TIERS[service(b.serviceType).tier].name.toLowerCase()}. ${c.user.name} is a ${TIERS[c.tier].name.toLowerCase()}.`);
   const blocked = await tx.companionPreference.findUnique({ where: { parentId_companionId: { parentId: b.parentId, companionId } } });
   if (blocked?.preference === "DO_NOT_MATCH") throw new HttpError(400, `This family has asked for someone other than ${c.user.name}.`);
@@ -75,7 +77,7 @@ export async function dispatchBackup(bookingId: string) {
     db.companionPreference.findMany({ where: { parentId: b.parentId } }),
     visitsWith(b.parentId),
   ]);
-  for (const { c } of rankCompanions(b.parent, all, prefs, b.serviceType, seen)) {
+  for (const { c } of await rankForVisit(b, all, prefs, seen)) {
     if (failed.includes(c.id) || !worksAt(c, c.leave, b)) continue;
     try {
       await assignCompanion(b.id, c.id);

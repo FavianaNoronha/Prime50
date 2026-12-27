@@ -19,7 +19,7 @@ export function EasyBar({ user, parent }: { user: User; parent: ParentProfile | 
   return (
     <div className="only-senior mb-5 grid grid-cols-2 gap-3">
       <Link href={user.role === "PARENT" ? "/parent" : "/dashboard"} className="btn btn-quiet">Home</Link>
-      {parent && <SosButton parentId={parent.id} contactName={parent.emergencyContactName} contactPhone={parent.emergencyContactPhone} className="btn btn-sos" />}
+      {parent && <SosButton parentId={parent.id} contactName={parent.emergencyContactName} contactPhone={parent.emergencyContactPhone} own={user.role === "PARENT" || parent.relation === "Self"} className="btn btn-sos" />}
     </div>
   );
 }

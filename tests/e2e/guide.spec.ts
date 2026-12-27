@@ -1,5 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-import { as, mode } from "./helpers";
+import { expect, type Page } from "@playwright/test";
+import { as, mode, test } from "./helpers";
 
 /** Records what would be read aloud, with only the voices we name. */
 const voices = (page: Page, langs: string[]) => page.addInitScript((ls) => {
@@ -43,6 +43,7 @@ test("a newcomer hears what it is, asks, and books a first visit", async ({ page
   await guide.getByLabel("Your phone or WhatsApp number").fill("+91 90000 00066");
   await guide.getByLabel("Your email").fill("guide@example.com");
   await guide.getByLabel(/Choose a password/).fill("a-good-password");
+  await guide.getByLabel("Area", { exact: true }).selectOption("MNG_CENTRAL");
   await guide.getByRole("button", { name: "Book, and pay ₹999 before the visit" }).click();
   await page.waitForURL(/\/dashboard\/visits\//);
   await expect(page.getByText("KMC Hospital Attavar").first()).toBeVisible();
@@ -85,7 +86,7 @@ test("the guide fits a phone in both styles, and stays away from staff and membe
     const guide = page.getByRole("dialog", { name: /guide/ });
     if (m === "Family") { await guide.getByLabel("Your question").fill("Book a doctor visit tomorrow at 10 am to KMC"); await guide.getByRole("button", { name: "Send" }).click(); await guide.getByRole("button", { name: "Book this visit" }).click(); }
     await expect(guide.getByLabel("Who is the visit for?")).toBeVisible();
-    expect(await guide.evaluate((d) => [...d.querySelectorAll("*")].filter((e) => e.checkVisibility() && e.getBoundingClientRect().right > innerWidth + 1).length), m).toBe(0);
+    expect(await guide.evaluate((d) => [...d.querySelectorAll("*")].filter((e) => e.checkVisibility() && !e.closest(".leaflet-container") && e.getBoundingClientRect().right > innerWidth + 1).length), m).toBe(0);
     expect(await guide.locator("button, input:not([type=hidden]), select").evaluateAll((els) => els.filter((e) => e.checkVisibility() && e.getBoundingClientRect().height < 43.5).map((e) => e.outerHTML.slice(0, 80))), m).toEqual([]);
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/guide-${m[0]}.png` });
     await guide.getByRole("button", { name: "Close guide" }).click();

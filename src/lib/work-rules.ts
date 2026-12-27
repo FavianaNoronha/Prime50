@@ -25,7 +25,13 @@ export const PAPERS = {
 export type PaperKind = keyof typeof PAPERS;
 export const PAPER_KINDS = Object.keys(PAPERS) as [PaperKind, ...PaperKind[]];
 export const POLICE_DAYS = 365;
-export const policeOld = (at: Date | null, now = new Date()) => !at || now.getTime() - at.getTime() > POLICE_DAYS * 86400_000;
+
+type Police = { policeVerified: boolean; policeVerifiedAt: Date | null; policeExpiresAt: Date | null };
+/** The day a police check runs out: the date on the certificate, or a year after we checked it. */
+export const policeUntil = (c: Police) => c.policeExpiresAt ?? (c.policeVerifiedAt ? new Date(c.policeVerifiedAt.getTime() + POLICE_DAYS * 86400_000) : null);
+/** Nobody is sent to a home once their police check has run out by the day of the visit. */
+export const policeOk = (c: Police, on = new Date()) => c.policeVerified && (policeUntil(c)?.getTime() ?? 0) > on.getTime();
+export const policeSoon = (c: Police, now = new Date()) => policeOk(c, now) && !policeOk(c, new Date(now.getTime() + 30 * 86400_000));
 
 /** Bank details are checked for shape only. The first payment shows whether they are right. */
 export const isUpi = (s: string) => /^[\w.-]{2,60}@[a-zA-Z]{2,30}$/.test(s);

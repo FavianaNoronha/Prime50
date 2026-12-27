@@ -47,7 +47,7 @@ export function StampReview({ bookingId, companion, when }: { bookingId: string;
   );
 }
 
-type Pref = "NEUTRAL" | "FAVORITE" | "DO_NOT_MATCH";
+type Pref = "NEUTRAL" | "FAVORITE" | "BACKUP" | "DO_NOT_MATCH";
 export interface SavedReview { axes: Record<Axis, number> | null; overall: number; comment: string | null; sentiment: string | null }
 
 const Stars = ({ n }: { n: number }) => <span className="inline-flex items-center gap-1"><Star size={18} fill="currentColor" className="text-clay" aria-hidden /> <span className="font-mono">{n.toFixed(1)} / 5</span></span>;
@@ -68,7 +68,7 @@ export function FamilyReview({ bookingId, companion, mine, theirs, theirName, pr
       <h2 className="display text-3xl">{edit ? `How did ${companion} do?` : "Your review"}</h2>
       {theirs && <div className="mt-3 rounded-lg bg-sage p-3"><p><strong>{theirName} chose:</strong> {stampLabel(theirs.sentiment) ?? `${theirs.overall} out of 5`}</p>{theirs.voiceUrl && <audio controls preload="none" src={theirs.voiceUrl} className="mt-2 w-full" aria-label={`${theirName}'s voice review`} />}</div>}
       {!edit && mine ? (
-        <div className="mt-3 space-y-2"><Stars n={mine.overall} />{mine.comment && <p>&ldquo;{mine.comment}&rdquo;</p>}{pref === "FAVORITE" && <p className="flex items-center gap-1.5 font-semibold text-teal"><Heart size={18} fill="currentColor" aria-hidden /> Your favourite. We ask {companion} first.</p>}{pref === "DO_NOT_MATCH" && <p className="text-sm">We will not send {companion} again. They are not told.</p>}<button type="button" className="btn btn-quiet" onClick={() => setEdit(true)}>Change my review</button></div>
+        <div className="mt-3 space-y-2"><Stars n={mine.overall} />{mine.comment && <p>&ldquo;{mine.comment}&rdquo;</p>}{pref === "FAVORITE" && <p className="flex items-center gap-1.5 font-semibold text-teal"><Heart size={18} fill="currentColor" aria-hidden /> Your favourite. We ask {companion} first.</p>}{pref === "BACKUP" && <p className="font-semibold text-teal">Your backup. We ask {companion} when your favourite cannot come.</p>}{pref === "DO_NOT_MATCH" && <p className="text-sm">We will not send {companion} again. They are not told.</p>}<button type="button" className="btn btn-quiet" onClick={() => setEdit(true)}>Change my review</button></div>
       ) : (
         <form className="mt-4 space-y-4" onSubmit={async (e) => {
           e.preventDefault();
@@ -88,7 +88,7 @@ export function FamilyReview({ bookingId, companion, mine, theirs, theirName, pr
           ))}
           <div><label className="label" htmlFor="rv-c">Anything to add?</label><textarea id="rv-c" className="field" rows={3} value={comment} onChange={(e) => setComment(e.target.value)} /></div>
           <fieldset><legend className="label">Next time</legend>
-            <div className="space-y-1">{([["NEUTRAL", "No preference"], ["FAVORITE", `Favourite: ask ${companion} first`], ["DO_NOT_MATCH", "Quietly do not match again"]] as const).map(([v, l]) => <label key={v} className="flex min-h-11 items-center gap-2"><input type="radio" name="pref" className="size-5 accent-teal" checked={choice === v} onChange={() => setChoice(v)} /> {l}</label>)}</div>
+            <div className="space-y-1">{([["NEUTRAL", "No preference"], ["FAVORITE", `Favourite: ask ${companion} first`], ["BACKUP", `Backup: ask ${companion} when my favourite cannot come`], ["DO_NOT_MATCH", "Quietly do not match again"]] as const).map(([v, l]) => <label key={v} className="flex min-h-11 items-center gap-2"><input type="radio" name="pref" className="size-5 accent-teal" checked={choice === v} onChange={() => setChoice(v)} /> {l}</label>)}</div>
           </fieldset>
           {choice === "DO_NOT_MATCH" && <div><label className="label" htmlFor="rv-r">Reason (only our team sees this)</label><input id="rv-r" className="field" value={reason} onChange={(e) => setReason(e.target.value)} /><p className="mt-1 text-sm text-muted">{companion} is not told. Any visit already booked with them goes to someone else.</p></div>}
           <ErrorNote>{error}</ErrorNote>

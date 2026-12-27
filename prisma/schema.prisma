@@ -143,6 +143,7 @@ enum ReferralStatus {
 enum CompanionMatchPref {
   NEUTRAL
   FAVORITE
+  BACKUP
   DO_NOT_MATCH
 }
 
@@ -203,6 +204,11 @@ model ParentProfile {
   loginPhone             String? // the family says this person may sign in with this number. They still have to say yes themselves
   city                   City
   address                String
+  lat                    Float? // the home pin the family dropped. Used only for visits, travel times and SOS
+  lng                    Float?
+  pincode                String?
+  pinnedAt               DateTime?
+  pinnedBy               String?
   languages              String // comma separated
   bloodGroup             String?
   chronicConditions      String?
@@ -255,6 +261,9 @@ model CompanionProfile {
   aadhaarVerified   Boolean               @default(false) // the result only; the Aadhaar number is never stored
   policeVerified    Boolean               @default(false)
   policeVerifiedAt  DateTime?
+  policeExpiresAt   DateTime? // from the certificate. When empty, one year after it was checked
+  baseLat           Float? // roughly where they set out from, rounded to about 100 metres. Families never see it
+  baseLng           Float?
   credentialChecked Boolean               @default(false)
   isActive          Boolean               @default(false)
   rating            Float                 @default(0) // the mean of its VisitReviews, recalculated on every review
@@ -665,6 +674,43 @@ model ScamCheckRequest {
   createdAt        DateTime      @default(now())
 }
 
+// Hospitals our desk may send someone to. A phone number is shown in an SOS only after a person has rung it.
+model Hospital {
+  id             String    @id @default(cuid())
+  name           String    @unique
+  city           City
+  address        String
+  lat            Float? // without a position it cannot be ranked
+  lng            Float?
+  sourceUrl      String // where the details come from
+  sourceSays     String
+  says24         Boolean   @default(false) // the hospital's own page says its emergency never closes
+  listedPhone    String? // on their page, for our desk to ring and check
+  erPhone        String? // reached the emergency desk when we rang
+  ambulancePhone String?
+  hasIcu         Boolean?
+  hasCathLab     Boolean?
+  confirmedAt    DateTime?
+  confirmedBy    String?
+  spokeTo        String?
+  isActive       Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+
+  @@index([city, isActive])
+}
+
+// People outside the area we serve who want to hear when we open near them.
+model AreaWait {
+  id        String    @id @default(cuid())
+  city      City
+  pincode   String
+  phone     String
+  toldAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@unique([pincode, phone])
+}
+
 model SosAlert {
   id          String        @id @default(cuid())
   parentId    String
@@ -676,6 +722,10 @@ model SosAlert {
   pressedAt   DateTime      @default(now()) // the latest press
   ackAt       DateTime? // when someone at the desk said "I am on it"
   ackBy       String?
+  lat         Float? // where the phone was when a member pressed. Wiped when the alert is closed
+  lng         Float?
+  accuracy    Float?
+  locatedAt   DateTime?
   deskToldAt  DateTime? // when WhatsApp accepted a message to the desk
   nudges      Int           @default(0)
   createdAt   DateTime      @default(now())

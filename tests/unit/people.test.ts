@@ -4,7 +4,7 @@ import { LESSONS } from "@/lib/lessons";
 import { ANSWERS } from "@/lib/lesson-answers";
 import { showPhone, toPhone } from "@/lib/phone";
 import { isOwner, mayOpen } from "@/lib/staff-rules";
-import { isAccount, isIfsc, isUpi, policeOld, worksAt } from "@/lib/work-rules";
+import { isAccount, isIfsc, isUpi, policeOk, policeSoon, worksAt } from "@/lib/work-rules";
 
 const ist = (s: string) => new Date(`${s}:00+05:30`);
 
@@ -27,7 +27,9 @@ describe("when a helper works", () => {
   });
   it("wants a new police check after a year", () => {
     const now = ist("2027-01-04T09:00");
-    expect(policeOld(null, now)).toBe(true); expect(policeOld(ist("2026-01-01T09:00"), now)).toBe(true); expect(policeOld(ist("2026-06-01T09:00"), now)).toBe(false);
+    const c = (at: string | null, until: string | null = null, policeVerified = true) => ({ policeVerified, policeVerifiedAt: at ? ist(at) : null, policeExpiresAt: until ? ist(until) : null });
+    expect([c(null), c("2026-01-01T09:00"), c("2026-06-01T09:00"), c("2026-06-01T09:00", "2027-01-03T09:00"), c("2025-06-01T09:00", "2027-06-01T09:00"), c("2026-06-01T09:00", null, false)].map((x) => policeOk(x, now))).toEqual([false, false, true, false, true, false]);
+    expect([policeSoon(c("2026-01-20T09:00"), now), policeSoon(c("2026-06-01T09:00"), now), policeSoon(c("2025-01-20T09:00"), now)]).toEqual([true, false, false]);
   });
   it("checks the shape of payout details", () => {
     expect([isUpi("asha@okbank"), isIfsc("SBIN0001234"), isAccount("123456789012")]).toEqual([true, true, true]);

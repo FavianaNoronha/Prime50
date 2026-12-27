@@ -15,7 +15,7 @@ try {
   const env = {
     ...e, DATABASE_URL, NEXT_PUBLIC_DEMO_MODE: "true", APP_URL: e.APP_URL || e.RENDER_EXTERNAL_URL || "", NEXT_TELEMETRY_DISABLED: "1",
     // Sample families must never cause a real message, charge or AI bill, whatever else was set on the host.
-    WHATSAPP_TOKEN: "", WHATSAPP_PHONE_NUMBER_ID: "", OPS_WHATSAPP: "", RESEND_API_KEY: "", ANTHROPIC_API_KEY: "", OPENAI_API_KEY: "", MSG91_AUTH_KEY: "", MSG91_TEMPLATE_ID: "", GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "", RAZORPAY_KEY_ID: "", RAZORPAY_KEY_SECRET: "", STRIPE_SECRET_KEY: "",
+    WHATSAPP_TOKEN: "", WHATSAPP_PHONE_NUMBER_ID: "", OPS_WHATSAPP: "", RESEND_API_KEY: "", ANTHROPIC_API_KEY: "", OPENAI_API_KEY: "", MSG91_AUTH_KEY: "", MSG91_TEMPLATE_ID: "", GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "", RAZORPAY_KEY_ID: "", RAZORPAY_KEY_SECRET: "", STRIPE_SECRET_KEY: "", NEXT_PUBLIC_GOOGLE_MAPS_KEY: "", GOOGLE_MAPS_SERVER_KEY: "",
   };
   const run = (...args) => execFileSync("npx", args, { stdio: "inherit", env });
   if (task === "build") {

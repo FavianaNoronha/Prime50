@@ -51,7 +51,7 @@ Elder care carries **physical, medical, financial, and data liability**. Add the
 | Grievance Officer | Missing | Complaints have a named person, but no officer is published |
 | Account deletion | In place | |
 | Vendor agreements | Missing | Needs signing with each company |
-| Not a hospital or emergency service | In place | Terms, footer and SOS screen point to 112. 108 is not mentioned |
+| Not a hospital or emergency service | In place | Terms, footer and SOS screen point to 112. The desk's SOS screen shows 108 and 112 first |
 | AI and danger signs | Partly | Words like chest pain or stroke skip the AI. The member's helper prepares an SOS, and the public guide says to call 112. Tested in the listed words only |
 | Encryption | Partly | Papers, photos, voice notes and bank details are encrypted. Health notes and medicines in the database are not separately encrypted |
 | Staff access and log | Partly | Three areas, and opening member files, ID papers and bank details is logged. The log can be changed by someone with database access |

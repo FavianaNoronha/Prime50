@@ -113,6 +113,8 @@ Google does not allow its sign-in page inside phone apps, so the button is hidde
 
 In Google Cloud, switch on the Maps JavaScript API and create a key limited to your web address. Put it in `NEXT_PUBLIC_GOOGLE_MAPS_KEY`. Without it, the map uses OpenStreetMap.
 
+For address search and driving times in traffic, switch on Places API (New) and Routes API and make a second key that only those two may use. Put it in `GOOGLE_MAPS_SERVER_KEY`. Without it, times are rough and labelled so.
+
 ### Connect Razorpay
 
 1. In Razorpay's **test mode**, create keys and put them in `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`.
@@ -224,7 +226,7 @@ npm test
 npm run test:e2e
 ```
 
-`npm test` runs the rule tests and the API tests. `npm run test:e2e` runs the browser journeys in the Google Chrome on your computer. Both build the app into a separate folder and use their own databases, so your demo data is not touched. `npm run test:unit` runs the rule tests alone, in under a second.
+`npm test` runs the rule tests and the API tests. `npm run test:e2e` runs the browser journeys in the Google Chrome on your computer, in five silent groups side by side. Both build the app into a separate folder and use their own databases, so your demo data is not touched. `npm run test:unit` runs the rule tests alone, in under a second.
 
 `npm run db:reset` wipes the local database and puts the demo families back.
 
@@ -235,6 +237,7 @@ npm run test:e2e
 - `src/lib/ai`: the helper, its tools, scam checks and visit reports
 - `src/components`: screens and shared parts
 - `prisma`: database schema and demo data
+- [`docs/maps-and-hospitals.md`](docs/maps-and-hospitals.md): the first area, home pins, emergency hospitals and who is sent
 - [`docs/business`](docs/business/README.md): what is built, business model, market research, launch safeguards, pricing and roadmap
 
 ## Guide for first-time visitors

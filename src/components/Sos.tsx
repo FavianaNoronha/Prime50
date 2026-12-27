@@ -8,7 +8,7 @@ import { speak } from "./useVoice";
 const SECONDS = 5;
 
 /** One tap starts it. Five seconds to cancel an accidental press, then it sends by itself. */
-export function SosButton({ parentId, contactName, contactPhone, className, children }: { parentId: string; contactName?: string | null; contactPhone?: string | null; className: string; children?: React.ReactNode }) {
+export function SosButton({ parentId, contactName, contactPhone, className, children, own = false }: { own?: boolean; parentId: string; contactName?: string | null; contactPhone?: string | null; className: string; children?: React.ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [phase, setPhase] = useState<"off" | "count" | "sending" | "sent" | "failed">("off");
   const [left, setLeft] = useState(SECONDS);
@@ -16,21 +16,32 @@ export function SosButton({ parentId, contactName, contactPhone, className, chil
   const [answered, setAnswered] = useState(false);
   const [waited, setWaited] = useState(0);
   const alertId = useRef("");
+  const at = useRef<{ lat: number; lng: number; accuracy: number } | null>(null);
+  const told = useRef(false);
+  const [placed, setPlaced] = useState(false);
+  /** Only in the member's own hands, and only now. The alert never waits for it. */
+  const locate = () => {
+    at.current = null; told.current = false; setPlaced(false);
+    if (own) navigator.geolocation?.getCurrentPosition((g) => { at.current = { lat: g.coords.latitude, lng: g.coords.longitude, accuracy: Math.min(g.coords.accuracy, 1_000_000) }; setPlaced(true); }, () => { /* the home pin is used instead */ }, { enableHighAccuracy: true, timeout: 20_000 });
+  };
 
   const send = async (quiet = false) => {
     if (!quiet) setPhase("sending");
     try {
       // A weak signal can hang for minutes. After this long the screen says so and offers the phone instead.
-      const r = await call<{ id: string; reached: boolean }>("/api/sos", "POST", { parentId }, 12_000);
+      const r = await call<{ id: string; reached: boolean }>("/api/sos", "POST", { parentId, at: at.current ?? undefined }, 12_000);
+      if (at.current) told.current = true;
       alertId.current = r.id;
       setReached(r.reached);
       setAnswered(false);
       setWaited(0);
       setPhase((now) => (now === "off" ? now : "sent"));
-      speak("Alert sent. If it is serious, call one one two now.");
     } catch {
       setPhase((now) => (now === "off" ? now : "failed"));
+      return;
     }
+    // After the catch, so that trouble with the voice can never make a sent alert look unsent.
+    speak("Alert sent. If it is serious, call one one two now.");
   };
   // Once sent, it watches for someone at the desk to answer. If it could not be sent, it keeps trying by itself.
   useEffect(() => {
@@ -46,6 +57,12 @@ export function SosButton({ parentId, contactName, contactPhone, className, chil
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
+  // A position that came after the alert had gone is added to it. The server knows it is the same press.
+  useEffect(() => {
+    if (phase !== "sent" || !placed || told.current || !at.current) return;
+    told.current = true;
+    void call("/api/sos", "POST", { parentId, at: at.current }, 12_000).catch(() => { told.current = false; });
+  }, [phase, placed, parentId]);
   useEffect(() => {
     if (phase !== "count") return;
     if (left <= 0) { void send(); return; }
@@ -57,7 +74,7 @@ export function SosButton({ parentId, contactName, contactPhone, className, chil
   const close = () => { setPhase("off"); ref.current?.close(); };
   return (
     <>
-      <button type="button" className={className} onClick={() => { setLeft(SECONDS); setPhase("count"); ref.current?.showModal(); speak("Sending an emergency alert in five seconds."); }}>
+      <button type="button" className={className} onClick={() => { setLeft(SECONDS); setPhase("count"); locate(); ref.current?.showModal(); speak("Sending an emergency alert in five seconds."); }}>
         {children ?? <><Siren size={20} aria-hidden /> SOS</>}
       </button>
       <dialog ref={ref} aria-label="Emergency SOS" onCancel={(e) => { if (phase === "sending") e.preventDefault(); else setPhase("off"); }} className="m-0 h-dvh max-h-none w-dvw max-w-none bg-[#7f1d1d] p-0 text-white">

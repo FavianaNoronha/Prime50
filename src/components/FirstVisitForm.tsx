@@ -2,10 +2,11 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { Visit } from "@/lib/ai/guide";
-import { CITIES, CITY_KEYS, MIN_AGE, service } from "@/lib/catalog";
+import { MIN_AGE, service } from "@/lib/catalog";
 import { call } from "@/lib/client";
 import { istDate, money } from "@/lib/format";
 import { checkEligibility } from "@/lib/membership";
+import { HomePlace } from "./HomePin";
 import { ErrorNote } from "./bits";
 
 const KEY = "p50_visit";
@@ -43,7 +44,7 @@ export function FirstVisitForm({ visit }: { visit: Visit }) {
         const r = await call<{ visit: string }>("/api/welcome", "POST", {
           visit,
           account: { name: d.name, email: d.email, phone: d.phone, password: d.password, payerSegment: self ? "SELF_PAYING" : where },
-          member: { fullName: self ? d.name : d.fullName, relation: who, dob, city: d.city, address: d.address, languages: d.languages },
+          member: { fullName: self ? d.name : d.fullName, relation: who, dob, city: d.city, address: d.address, languages: d.languages, pincode: d.pincode || undefined, ...(d.lat && d.lng && { lat: Number(d.lat), lng: Number(d.lng) }) },
         });
         location.assign(r.visit);
       } catch (err) { setError((err as Error).message); setBusy(false); }
@@ -56,8 +57,7 @@ export function FirstVisitForm({ visit }: { visit: Visit }) {
         <input id="fv-dob" type="date" className="field" max={istDate()} required value={dob} onChange={(e) => setDob(e.target.value)} />
         {age && <p role="status" className={`mt-1 font-semibold ${age.eligible ? "text-teal" : "text-sos"}`}>{age.eligible ? `${age.age}: eligible` : `Membership opens at ${MIN_AGE}, so not yet.`}</p>}
       </div>
-      <div><label className="label" htmlFor="fv-city">{self ? "Your" : "Their"} city</label><select id="fv-city" name="city" className="field">{CITY_KEYS.map((c) => <option key={c} value={c}>{CITIES[c].label}</option>)}</select></div>
-      <div><label className="label" htmlFor="fv-address">{self ? "Your" : "Their"} home address</label><input id="fv-address" name="address" className="field" required minLength={5} maxLength={300} /></div>
+      <HomePlace prefix="fv-" whose={self ? "Your home" : "Their home"} />
       <div><label className="label" htmlFor="fv-lang">Languages {self ? "you" : "they"} speak</label><input id="fv-lang" name="languages" className="field" placeholder="Konkani, English" required minLength={2} maxLength={120} /></div>
       <div className="border-t border-line pt-4"><label className="label" htmlFor="fv-name">Your name</label><input id="fv-name" name="name" className="field" autoComplete="name" required minLength={2} maxLength={80} /></div>
       {!self && <div><label className="label" htmlFor="fv-where">Where do you live?</label><select id="fv-where" className="field" value={where} onChange={(e) => setWhere(e.target.value)}><option value="INTER_STATE">Another city in India</option><option value="SAME_CITY">The same city</option><option value="NRI">Outside India (pay in $)</option></select></div>}

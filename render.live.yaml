@@ -29,6 +29,8 @@ services:
       - { key: NEXT_PUBLIC_CONTACT_EMAIL, sync: false }
       - { key: NEXT_PUBLIC_CONTACT_PHONE, sync: false }
       - { key: NEXT_PUBLIC_COMPANY_NAME, sync: false }
+      - { key: NEXT_PUBLIC_GOOGLE_MAPS_KEY, sync: false } # the map on screen, allowed only for your website address
+      - { key: GOOGLE_MAPS_SERVER_KEY, sync: false } # address search and driving times, never shown to a browser
 databases:
   - name: prime50-db
     region: singapore

@@ -55,7 +55,7 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Prime50 lets you choose photos of papers and memories to add.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Companions share where they are on the way to a visit, and when they check in. Families see it on the map.</string>
+	<string>Companions share where they are on the way to a visit, and when they check in. Families see it on the map. When a member presses SOS, the phone says once where it is, so help can find them.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>LSApplicationQueriesSchemes</key>

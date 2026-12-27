@@ -18,7 +18,7 @@ export const reviewSchema = z.object({
   axes: z.object({ punctuality: stars, empathy: stars, navigation: stars, reportClarity: stars, communication: stars }).optional(),
   commentText: z.string().trim().max(1000).optional(),
   companionSafetyNote: z.string().trim().min(5, "please say a little more").max(1000).optional(),
-  preference: z.enum(["NEUTRAL", "FAVORITE", "DO_NOT_MATCH"]).optional(),
+  preference: z.enum(["NEUTRAL", "FAVORITE", "BACKUP", "DO_NOT_MATCH"]).optional(),
   privateReason: z.string().trim().max(500).optional(),
 });
 export type ReviewInput = z.infer<typeof reviewSchema>;

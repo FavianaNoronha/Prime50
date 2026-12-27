@@ -20,7 +20,7 @@ async function live(dir) {
   // The settings a live site has, with test secrets and nothing outside connected.
   const env = {
     cwd: dir, NODE_ENV: "production", DATABASE_URL: url("live"), STORAGE_DIR: path.join(tmp, "files"), JWT_SECRET: "a".repeat(40), FILE_KEY: "b".repeat(40), NEXT_PUBLIC_DEMO_MODE: "false", APP_URL: "https://prime50.test", WEATHER: "off", TIMERS: "on", NEXT_TELEMETRY_DISABLED: "1",
-    ANTHROPIC_API_KEY: "", OPENAI_API_KEY: "", MSG91_AUTH_KEY: "", MSG91_TEMPLATE_ID: "", GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "", RAZORPAY_KEY_ID: "", RAZORPAY_KEY_SECRET: "", STRIPE_SECRET_KEY: "", RESEND_API_KEY: "", WHATSAPP_TOKEN: "", WHATSAPP_PHONE_NUMBER_ID: "", OPS_WHATSAPP: "", CRON_SECRET: "",
+    ANTHROPIC_API_KEY: "", OPENAI_API_KEY: "", MSG91_AUTH_KEY: "", GOOGLE_MAPS_SERVER_KEY: "", MSG91_TEMPLATE_ID: "", GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "", RAZORPAY_KEY_ID: "", RAZORPAY_KEY_SECRET: "", STRIPE_SECRET_KEY: "", RESEND_API_KEY: "", WHATSAPP_TOKEN: "", WHATSAPP_PHONE_NUMBER_ID: "", OPS_WHATSAPP: "", CRON_SECRET: "",
   };
   run("npm", ["run", "build:live"], env, ["ignore", "ignore", "inherit"]);
   let refused = false;

@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { as } from "./helpers";
+import { expect } from "@playwright/test";
+import { as, test } from "./helpers";
 
 test("a brother is invited, signs up from the link and sees only what was switched on", async ({ page, browser }) => {
   await as(page, "clara", "/dashboard/family");

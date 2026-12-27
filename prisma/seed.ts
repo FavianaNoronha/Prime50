@@ -75,6 +75,15 @@ async function main() {
     },
   });
 
+  // The first area. The home is a made-up address near Gachibowli stadium.
+  await db.parentProfile.create({
+    data: {
+      payerId: ananya.id, memberCardNumber: "P50-HYD-3016", fullName: "Padma Reddy", relation: "Mother", age: 69, dob: new Date("1957-08-21"),
+      city: "HYD_GACHIBOWLI", address: "Sample Residency, near the stadium, Gachibowli, Hyderabad 500032", lat: 17.4462, lng: 78.3478, pincode: "500032", pinnedAt: day(-20), pinnedBy: "Ananya Reddy", languages: "Telugu, English", bloodGroup: "B+", phone: "+91 00000 30153",
+      chronicConditions: "High blood pressure", allergies: "None known", emergencyContactName: "Ananya Reddy", emergencyContactPhone: "+91 00000 30151", emergencyConsentBy: "Padma Reddy", ...consent,
+    },
+  });
+
   const companion = async (email: string, name: string, city: City, languages: string, qualification: string, visits: number, extra: object = {}) => {
     const u = await user(email, name, { role: "COMPANION", phone: `+91 00000 5${String(visits).padStart(4, "0")}` });
     return db.companionProfile.create({
@@ -86,7 +95,7 @@ async function main() {
   const sharmila = await companion("sharmila", "Sharmila Shetty", "MNG_CENTRAL", "Tulu, Kannada, Konkani, English", "B.Sc Nursing, KMC Mangalore", 188);
   const nithin = await companion("nithin", "Nithin Lobo", "UDUPI", "Tulu, Kannada, Konkani, English", "B.Sc Nursing, Father Muller", 76);
   const lakshmi = await companion("lakshmi", "Lakshmi Prasanna", "HYD_SECUNDERABAD", "Telugu, Hindi, English", "Bachelor of Physiotherapy", 121, { tier: "LICENSED_NURSE" });
-  await companion("imran", "Imran Khan", "HYD_GACHIBOWLI", "Telugu, Hindi, Urdu, English", "B.Sc Nursing", 109);
+  await companion("imran", "Imran Khan", "HYD_GACHIBOWLI", "Telugu, Hindi, Urdu, English", "B.Sc Nursing", 109, { baseLat: 17.449, baseLng: 78.362 });
   const host = await companion("preethi", "Preethi Rego", "MNG_CENTRAL", "Tulu, Konkani, English", "Retired schoolteacher", 34, { tier: "CLUB_HOST" });
   // One applicant, so the vetting queue has something to review.
   await companion("applicant", "Deepa Salian", "MNG_CENTRAL", "Tulu, Kannada, English", "General Nursing and Midwifery", 0, { aadhaarVerified: true, policeVerified: false, credentialChecked: false, isActive: false, policeVerifiedAt: null });

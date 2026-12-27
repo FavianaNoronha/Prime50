@@ -10,6 +10,7 @@ import { CITIES, CITY_KEYS, MIN_AGE, STATUS_LABEL, regionOf, service, servicePri
 import { firstName, fmtDate, fmtDateTime, istDate, list, money, parseJson } from "../format";
 import { checkInChai } from "../chai";
 import { rankCompanions } from "../match";
+import { policeOk } from "../work-rules";
 import { toMedView } from "../meds";
 import { checkEligibility } from "../membership";
 import { notifyFamily } from "../notifications";
@@ -112,7 +113,7 @@ export const TOOLS = {
         include: { user: true, bookings: { where: { status: { in: ["ASSIGNED", "EN_ROUTE", "IN_PROGRESS"] } } } }, orderBy: { rating: "desc" },
       })]);
       // The family's private wishes are applied here and never mentioned in the answer.
-      const free = rankCompanions({ city: where, languages: member.languages }, all, prefs)
+      const free = rankCompanions({ city: where, languages: member.languages }, all.filter((c) => policeOk(c)), prefs)
         .map(({ c, favourite }) => ({ ...c, favourite }))
         .filter((c) => !language || c.languages.toLowerCase().includes(language.toLowerCase()))
         .filter((c) => !date || c.bookings.filter((b) => istDate(b.scheduledAt) === date).length < 2);

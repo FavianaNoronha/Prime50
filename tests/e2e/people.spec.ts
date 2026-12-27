@@ -1,6 +1,6 @@
 import path from "node:path";
-import { expect, test } from "@playwright/test";
-import { as } from "./helpers";
+import { expect } from "@playwright/test";
+import { as, test } from "./helpers";
 
 const shot = (n: string) => (process.env.SHOTS ? { path: path.join(process.env.SHOTS, `${n}.png`), fullPage: true } : null);
 const PNG = { name: "paper.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") };

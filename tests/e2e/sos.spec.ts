@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { as } from "./helpers";
+import { expect } from "@playwright/test";
+import { as, test } from "./helpers";
 
 test("SOS without signal says so, keeps trying, and shows when the desk answers", async ({ page, context, browser }) => {
   test.setTimeout(90_000);

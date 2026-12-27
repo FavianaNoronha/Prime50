@@ -6,7 +6,7 @@ import { db } from "./db";
 import { announce, findClash, place } from "./dispatch-engine";
 import { fmtDateTime, fmtDay, fmtTime, money } from "./format";
 import { comingLeave, worksAt } from "./helper";
-import { rankCompanions } from "./match";
+import { rankForVisit } from "./nearby";
 import { visitsWith } from "./usual";
 import { notifyOps, notifyOther } from "./notifications";
 import { answerBy } from "./offer-rules";
@@ -24,7 +24,7 @@ export async function offerNext(bookingId: string, now = new Date()) {
     db.companionPreference.findMany({ where: { parentId: b.parentId } }),
     visitsWith(b.parentId),
   ]);
-  for (const { c } of rankCompanions(b.parent, all, prefs, b.serviceType, seen)) {
+  for (const { c } of await rankForVisit(b, all, prefs, seen, now)) {
     if (asked.has(c.id) || !worksAt(c, c.leave, b) || (await findClash(db, c.id, b))) continue;
     const expiresAt = answerBy(now, b.scheduledAt), s = service(b.serviceType);
     const offer = await db.$transaction(async (tx) => {

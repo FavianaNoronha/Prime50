@@ -1,7 +1,7 @@
 // Runs the pages with Capacitor's real Android bridge script and a stand-in for the phone behind it.
 import { readFileSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
-import { as } from "./helpers";
+import { expect, type Page } from "@playwright/test";
+import { as, test } from "./helpers";
 
 const BRIDGE = readFileSync("node_modules/@capacitor/android/capacitor/src/main/assets/native-bridge.js", "utf8");
 type Call = { pluginId: string; methodName: string; options: Record<string, unknown> };

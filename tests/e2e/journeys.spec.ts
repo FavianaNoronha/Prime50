@@ -1,6 +1,6 @@
 // Browser journeys. The numbers match the test list in the build plan.
-import { expect, test } from "@playwright/test";
-import { as, contrast, mode } from "./helpers";
+import { expect } from "@playwright/test";
+import { as, contrast, mode, test } from "./helpers";
 
 test("13. switching to 50+ Easy makes text and buttons large, and stays after a reload", async ({ page }) => {
   await page.goto("/");

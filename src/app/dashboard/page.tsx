@@ -5,6 +5,8 @@ import { ActionButton } from "@/components/ActionButton";
 import { CardActions } from "@/components/PrintButton";
 import { Consent } from "@/components/Consent";
 import { Feed } from "@/components/Feed";
+import { HomePinCard } from "@/components/HomePin";
+import { pointOf } from "@/lib/zones";
 import { LocationConsent } from "@/components/LocationConsent";
 import { LiveRefresh } from "@/components/LiveRefresh";
 import { MedList } from "@/components/MedList";
@@ -110,6 +112,7 @@ export default async function Page() {
             <section className="card p-5"><h2 className="font-semibold text-muted">For the fridge</h2><p className="my-2">{name}&rsquo;s week in large print, with a code that calls the family.</p><Link href="/dashboard/gazette" className="btn btn-quiet"><Printer size={18} aria-hidden /> Print Sunday Fridge Gazette</Link></section>
             <section aria-label="Member card"><MemberCard p={parent} qr={qr} /><CardActions text={`${parent.fullName}, ${parent.memberCardNumber}. Blood group ${parent.bloodGroup ?? "not recorded"}. Allergies: ${parent.allergies ?? "not recorded"}. Emergency: ${parent.emergencyContactName ?? ""} ${parent.emergencyContactPhone ?? ""}`} /></section>
             <Consent parentId={parent.id} name={parent.fullName} signed={parent.emergencyConsentSigned} by={parent.emergencyConsentBy} at={parent.emergencyConsentAt ? fmtDate(parent.emergencyConsentAt) : null} />
+            <HomePinCard key={`pin-${parent.id}`} parentId={parent.id} name={name} city={parent.city} at={pointOf(parent)} by={parent.pinnedBy} on={parent.pinnedAt ? fmtDate(parent.pinnedAt) : null} />
             <LocationConsent parentId={parent.id} name={name} by={parent.liveLocationBy} at={parent.liveLocationAt ? fmtDate(parent.liveLocationAt) : null} />
             <section className="card divide-y divide-line px-5">
               <Link href="/dashboard/documents" className="flex items-baseline justify-between py-4 hover:text-teal"><span>Documents</span><span className="font-semibold">Open</span></Link>

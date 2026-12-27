@@ -11,6 +11,7 @@ import { notifyOps, notifyOther } from "./notifications";
 import { contactOf } from "./phone";
 import { removeUpload, saveUpload, seal, unseal } from "./storage";
 import { ALL_DAY, PAPERS, PAPER_KINDS, isAccount, isIfsc, isUpi, worksAt, type PaperKind } from "./work-rules";
+import { roughly, type Point } from "./zones";
 
 export const mine = (user: User) => db.companionProfile.findUniqueOrThrow({ where: { userId: user.id } });
 /** Somebody who applied by themselves and has not been let in yet. */
@@ -34,17 +35,19 @@ export async function addPaper(user: User, kind: PaperKind, file: File) {
 }
 
 const FLAG = { IDENTITY: { aadhaarVerified: true }, POLICE: { policeVerified: true }, TRAINING: { credentialChecked: true }, PHOTO: {} } as const;
-export async function checkPaper(staff: User, id: string, ok: boolean, note?: string) {
+export async function checkPaper(staff: User, id: string, ok: boolean, note?: string, until?: string) {
   const p = await db.helperPaper.findUnique({ where: { id }, include: { companion: { include: { user: true } } } });
   if (!p) throw new HttpError(404, "That paper is not here any more.");
   if (!ok && !note) throw new HttpError(400, "Please say what is wrong, so they can fix it.");
+  const expires = ok && p.kind === "POLICE" && until ? new Date(`${until}T23:59:59+05:30`) : null;
+  if (expires && (expires < new Date() || expires.getTime() > Date.now() + 5 * 366 * 86400_000)) throw new HttpError(400, "Please check the date the certificate runs out.");
   const name = PAPERS[p.kind as PaperKind].name.toLowerCase();
   const older = ok ? await db.helperPaper.findMany({ where: { companionId: p.companionId, kind: p.kind, status: "APPROVED", id: { not: id } } }) : [];
   await db.$transaction(async (tx) => {
     const done = await tx.helperPaper.updateMany({ where: { id, status: "WAITING" }, data: { status: ok ? "APPROVED" : "REFUSED", note: note || null, checkedBy: staff.name, checkedAt: new Date() } });
     if (!done.count) throw new HttpError(409, "Someone has already checked this paper.");
     await tx.helperPaper.deleteMany({ where: { id: { in: older.map((o) => o.id) } } });
-    if (ok) await tx.companionProfile.update({ where: { id: p.companionId }, data: { ...FLAG[p.kind as PaperKind], ...(p.kind === "POLICE" && { policeVerifiedAt: new Date() }), ...(p.kind === "PHOTO" && { photoUrl: p.fileUrl }) } });
+    if (ok) await tx.companionProfile.update({ where: { id: p.companionId }, data: { ...FLAG[p.kind as PaperKind], ...(p.kind === "POLICE" && { policeVerifiedAt: new Date(), policeExpiresAt: expires }), ...(p.kind === "PHOTO" && { photoUrl: p.fileUrl }) } });
   });
   for (const o of older) await removeUpload(o.fileUrl);
   if (!ok) await notifyOther(contactOf(p.companion.user), `Please send this again in ${BRAND}: ${name}. ${note}`);
@@ -77,6 +80,8 @@ export async function setHours(user: User, d: z.infer<typeof hoursSchema>) {
   if (d.workTo - d.workFrom < 60) throw new HttpError(400, "The end must be at least an hour after the start.");
   await db.companionProfile.update({ where: { userId: user.id }, data: { ...d, workDays: [...new Set(d.workDays)].sort().join(",") } });
 }
+/** Roughly where they set out from. Kept to about 100 metres, and empty takes it away. */
+export const setBase = (user: User, at: Point | null) => { const p = at && roughly(at); return db.companionProfile.update({ where: { userId: user.id }, data: { baseLat: p?.lat ?? null, baseLng: p?.lng ?? null } }); };
 export const leaveSchema = z.object({ fromDay: z.iso.date("please choose the first day"), toDay: z.iso.date("please choose the last day") });
 export async function addLeave(user: User, d: z.infer<typeof leaveSchema>) {
   if (d.toDay < d.fromDay || d.fromDay < istDate()) throw new HttpError(400, "Please check the two dates.");

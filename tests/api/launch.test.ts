@@ -189,7 +189,7 @@ describe("closed doors", () => {
     return [...readFileSync(path.join("src/app/api", f), "utf8").matchAll(/export const (GET|POST|PUT|PATCH|DELETE)\b/g)].map((m) => [at, m[1]] as const);
   });
   // Anything not named here must ask who is calling. A new address is checked without anyone remembering to add it.
-  const OPEN = /^\/api\/(auth\/|welcome|enquiries|partner-inquiry|ai\/guide|user\/ui-mode|payments\/webhook|whatsapp\/webhook)/;
+  const OPEN = /^\/api\/(auth\/|welcome|places$|area-wait$|enquiries|partner-inquiry|ai\/guide|user\/ui-mode|payments\/webhook|whatsapp\/webhook)/;
 
   it("turns away someone who is not signed in, everywhere", async () => {
     const nobody = agent();

@@ -23,7 +23,7 @@ export const PATCH = route(async (req, { id }) => {
   if (missing.length) throw new HttpError(400, `Still needed: ${missing.join(", ")}.`);
   // Withdrawing any check also stops new assignments.
   const isActive = next.isActive && next.aadhaarVerified && next.policeVerified && next.credentialChecked;
-  await db.companionProfile.update({ where: { id }, data: { ...d, isActive, ...(first && { approvedAt: new Date(), takingJobs: true }), ...(d.policeVerified !== undefined && { policeVerifiedAt: d.policeVerified ? new Date() : null }) } });
+  await db.companionProfile.update({ where: { id }, data: { ...d, isActive, ...(first && { approvedAt: new Date(), takingJobs: true }), ...(d.policeVerified !== undefined && { policeVerifiedAt: d.policeVerified ? new Date() : null, policeExpiresAt: null }) } });
   if (first) { const u = await db.user.findUniqueOrThrow({ where: { id: c.userId } }); await notifyOther(contactOf(u), `Welcome to ${BRAND}, ${firstName(u.name)}. You are approved, and jobs near you will show up in the app.`); await runOffers(); }
   return { isActive };
 });
