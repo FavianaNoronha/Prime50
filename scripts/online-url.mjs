@@ -16,3 +16,9 @@ export function onlineUrl(address = "", password = "") {
   if (!u.searchParams.has("connection_limit")) u.searchParams.set("connection_limit", "5");
   return u.href;
 }
+
+/** People copy a whole line from .env.online into a hosting form, with its name and its quote marks. Only the value is wanted. */
+export function pasted(name, value = "") {
+  const v = value.trim().replace(new RegExp(`^${name}\\s*=\\s*`), "");
+  return /^(["'])[\s\S]*\1$/.test(v) && v.length > 1 ? v.slice(1, -1) : v;
+}

@@ -15,7 +15,7 @@ const sosOf = (parentId: string) => db.sosAlert.findFirstOrThrow({ where: { pare
 const lastTo = async (part: string) => (await db.notificationLog.findFirstOrThrow({ where: { recipient: { contains: part } }, orderBy: { createdAt: "desc" } })).body;
 
 describe("the home pin", () => {
-  it("is needed in the first area, must be inside it, and is optional elsewhere", async () => {
+  it("is needed in the first area, must be inside it, and areas that open later take nobody yet", async () => {
     const add = (more: object) => ananya("/api/parents", "POST", { ...member, ...more });
     expect((await add({})).status).toBe(400);
     const out = await add(OUTSIDE); expect(out.status).toBe(409); expect(out.json.error).toMatch(/just outside/);
@@ -23,7 +23,7 @@ describe("the home pin", () => {
     expect(await db.parentProfile.count({ where: { fullName: "Pin Parent" } }), "nothing half made").toBe(0);
     const { parent } = await ananya.ok("/api/parents", "POST", { ...member, ...HOME, pincode: "500032" });
     expect(parent).toMatchObject({ ...HOME, pincode: "500032", pinnedBy: "Ananya Reddy" });
-    expect((await add({ fullName: "No Pin", city: "UDUPI" })).status).toBe(200);
+    const later = await add({ fullName: "No Pin", city: "MNG_CENTRAL" }); expect(later.status).toBe(409); expect(later.json.error).toMatch(/not open in Mangalore/);
   });
   it("makes no account at all when a first visit is outside the area", async () => {
     const r = await agent()("/api/welcome", "POST", { visit: { serviceType: "OPD_ESCORT", date: day(4), time: "10:00", place: "AIG" }, account: { name: "Out Side", email: "outside@example.com", phone: "+91 98450 33333", password: "long-enough-1", payerSegment: "INTER_STATE" }, member: { ...member, ...OUTSIDE } });
@@ -72,6 +72,16 @@ describe("who is sent", () => {
     const seen = await ananya.ok(`/api/bookings/${booking.id}/location`); expect(seen.toHome.live).toBe(false); expect(seen.toHome.min).toBeGreaterThan(2);
     await db.booking.update({ where: { id: booking.id }, data: { status: "CANCELLED", liveLat: null, liveLng: null, liveAt: null } });
   });
+});
+
+it("tells the family who is coming, once, half an hour before a Hyderabad visit", async () => {
+  const { booking } = await ananya.ok("/api/bookings", "POST", { parentId: padma, serviceType: "LIFE_ADMIN_ERRAND", date: day(12), time: "11:00", hospitalOrLocation: "Bank", payWith: "later" });
+  await db.jobOffer.updateMany({ where: { bookingId: booking.id }, data: { status: "DECLINED" } });
+  await db.booking.update({ where: { id: booking.id }, data: { status: "ASSIGNED", companionId: imranId, scheduledAt: new Date(Date.now() + 25 * 60_000) } });
+  expect((await admin.ok("/api/cron/chai-check", "POST")).gate).toBe(1); expect((await admin.ok("/api/cron/chai-check", "POST")).gate).toBe(0);
+  const [m, more] = await db.notificationLog.findMany({ where: { bookingId: booking.id, body: { startsWith: "For the gate" } } });
+  expect(m.body).toMatch(/Imran Khan, \+91.*Padma.*MyGate/); expect(more).toBeUndefined();
+  await db.booking.update({ where: { id: booking.id }, data: { status: "CANCELLED" } });
 });
 
 describe("SOS", () => {

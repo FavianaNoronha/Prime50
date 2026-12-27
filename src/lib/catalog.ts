@@ -128,11 +128,11 @@ export const planPrice = (id: string, currency: string) => {
 /** The launch zones come first. The last three are kept because members already live there. */
 export const CITIES: Record<City, { label: string; region: Region; card: string; launch: boolean }> = {
   HYD_GACHIBOWLI: { label: "Gachibowli, Hyderabad", region: "hyderabad", card: "HYD", launch: true },
-  HYD_KONDAPUR: { label: "Kondapur, Hyderabad", region: "hyderabad", card: "HYD", launch: true },
+  HYD_KONDAPUR: { label: "Kondapur, HITEC City and Madhapur, Hyderabad", region: "hyderabad", card: "HYD", launch: true },
   MNG_CENTRAL: { label: "Mangalore (Kadri, Bejai, Kankanady)", region: "mangalore", card: "MNG", launch: true },
   MNG_BC_ROAD: { label: "BC Road and Bantwal", region: "mangalore", card: "MNG", launch: true },
   NORTH_GOA_PANJIM_PORVORIM: { label: "Panjim and Porvorim, Goa", region: "goa", card: "GOA", launch: true },
-  NORTH_GOA_MAPUSA: { label: "Mapusa, Goa", region: "goa", card: "GOA", launch: true },
+  NORTH_GOA_MAPUSA: { label: "Mapusa, Calangute and Anjuna, Goa", region: "goa", card: "GOA", launch: true },
   HYD_SECUNDERABAD: { label: "Secunderabad", region: "hyderabad", card: "HYD", launch: false },
   UDUPI: { label: "Udupi", region: "mangalore", card: "UDP", launch: false },
   SOUTH_GOA_MARGAO: { label: "Margao, Goa", region: "goa", card: "GOA", launch: false },

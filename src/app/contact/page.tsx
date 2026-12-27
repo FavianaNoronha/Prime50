@@ -18,7 +18,7 @@ export default async function Page() {
         <section className="card space-y-4 p-5" aria-label="Our details">
           <div className="flex gap-3"><Mail className="mt-1 shrink-0 text-teal" size={21} aria-hidden /><div className="min-w-0"><h2 className="font-semibold">Email</h2>{SITE.email ? <a className="link break-words" href={`mailto:${SITE.email}`}>{SITE.email}</a> : <p className="text-muted">Our official address is being set up. Please use the form.</p>}</div></div>
           {SITE.phone && <div className="flex gap-3"><Phone className="mt-1 shrink-0 text-teal" size={21} aria-hidden /><div><h2 className="font-semibold">Phone</h2><a className="link" href={`tel:${SITE.phone.replace(/\s/g, "")}`}>{SITE.phone}</a></div></div>}
-          <div className="flex gap-3"><MapPin className="mt-1 shrink-0 text-teal" size={21} aria-hidden /><div><h2 className="font-semibold">{SITE.address ? "Office" : "Where we work"}</h2><p>{SITE.address || "Goa, Mangalore, Udupi and Hyderabad"}</p></div></div>
+          <div className="flex gap-3"><MapPin className="mt-1 shrink-0 text-teal" size={21} aria-hidden /><div><h2 className="font-semibold">{SITE.address ? "Office" : "Where we work"}</h2><p>{SITE.address || "Hyderabad now, Mangalore and North Goa next"}</p></div></div>
           <p className="border-t border-line pt-4 text-sm">Would you like to work with us? See <Link className="link" href="/careers">Careers</Link>. Hospitals and employers can write from the <Link className="link" href="/#partners">home page</Link>.</p>
         </section>
         <section className="card p-5"><h2 className="display mb-4 text-3xl">Send a message</h2><EnquiryForm kind="CONTACT" name={user?.name} email={user?.email ?? undefined} /></section>

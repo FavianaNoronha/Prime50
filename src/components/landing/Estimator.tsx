@@ -2,17 +2,18 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Check } from "lucide-react";
-import { MIN_AGE, PLANS, REGIONS, type Currency, type Region } from "@/lib/catalog";
+import { MIN_AGE, PLANS, REGIONS, regionOf, type Currency, type Region } from "@/lib/catalog";
 import { money } from "@/lib/format";
+import { PODS } from "@/lib/zones";
 
 export function Estimator() {
   const [age, setAge] = useState("68");
-  const [city, setCity] = useState<Region | "kochi">("mangalore");
+  const [city, setCity] = useState<Region>("hyderabad");
   const [currency, setCurrency] = useState<Currency>("INR");
   const n = Number(age);
   const valid = age !== "" && Number.isInteger(n) && n > 0 && n <= 115;
   const eligible = valid && n >= MIN_AGE;
-  const open = city !== "kochi";
+  const open = PODS.some((p) => p.open && p.cities.some((c) => regionOf(c) === city));
 
   return (
     <div>
@@ -25,7 +26,6 @@ export function Estimator() {
           <label className="label" htmlFor="est-city">Where they live</label>
           <select id="est-city" className="field" value={city} onChange={(e) => setCity(e.target.value as Region)}>
             {Object.entries(REGIONS).map(([k, r]) => <option key={k} value={k}>{r.label}</option>)}
-            <option value="kochi">Kochi (coming soon)</option>
           </select>
         </div>
         <fieldset>
@@ -41,7 +41,7 @@ export function Estimator() {
         <p aria-live="polite" className="sm:col-span-3">
           {!valid ? <span className="text-muted">Type an age to check.</span>
             : !eligible ? <><strong>Not yet.</strong> Membership opens at {MIN_AGE}, so that is {MIN_AGE - n} {MIN_AGE - n === 1 ? "year" : "years"} away. You can still join for a parent.</>
-            : !open ? <><strong className="text-teal">Eligible.</strong> We are not in Kochi yet. Today we serve Goa, Mangalore, Udupi and Hyderabad.</>
+            : !open ? <><strong className="text-teal">Eligible.</strong> We are not open there yet. Today we serve Gachibowli, Kondapur, HITEC City and Madhapur in Hyderabad. You can leave your number for the waiting list when you add a member.</>
             : <><strong className="text-teal">Eligible.</strong> At {n}, the member card comes free with any plan. Companions in {REGIONS[city].label} speak {REGIONS[city].languages.slice(0, 3).join(", ")}.</>}
         </p>
       </div>

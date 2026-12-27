@@ -4,6 +4,7 @@ import { runCases } from "@/lib/cases";
 import { remindExpiring } from "@/lib/documents";
 import { runChaiLadder } from "@/lib/escalation-engine";
 import { fromIst, istDate } from "@/lib/format";
+import { runGate } from "@/lib/gate";
 import { runMedAlerts } from "@/lib/med-alerts";
 import { runOffers } from "@/lib/offers";
 import { remindRenewals } from "@/lib/plan-reminders";
@@ -25,8 +26,9 @@ export const POST = route(async (req) => {
   const sos = at ? [] : await runSos();
   const steps = await runChaiLadder(now), medicines = await runMedAlerts(now);
   if (cron) { await remindExpiring(); await remindRenewals(); }
+  const gate = await runGate(now);
   const cases = at ? 0 : await runCases();
   const offers = at ? [] : await runOffers();
-  return { sos, steps, medicines, offers, cases };
+  return { sos, steps, medicines, offers, cases, gate };
 });
 export const GET = POST; // Vercel Cron sends a GET

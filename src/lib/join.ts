@@ -23,9 +23,9 @@ export const pinFields = {
   pincode: z.string().trim().regex(/^[1-9]\d{5}$/, "a pincode has six numbers").optional(),
 };
 /** Checked before anything is saved, so nobody ends up with half an account. */
-export function assertPlace(d: { city: City; lat?: number; lng?: number }) {
-  const problem = placeProblem(d.city, pointOf({ lat: d.lat ?? null, lng: d.lng ?? null }));
-  if (problem) throw new HttpError(problem.kind === "outside" ? 409 : 400, problem.text);
+export function assertPlace(d: { city: City; lat?: number; lng?: number }, joining = true) {
+  const problem = placeProblem(d.city, pointOf({ lat: d.lat ?? null, lng: d.lng ?? null }), joining);
+  if (problem) throw new HttpError(["outside", "later"].includes(problem.kind) ? 409 : 400, problem.text);
 }
 export const memberSchema = z.object({
   fullName: z.string().trim().min(2, "please enter their full name").max(80),

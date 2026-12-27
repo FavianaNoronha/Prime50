@@ -8,7 +8,7 @@ import { assertPlace, pinFields } from "@/lib/join";
 export const PATCH = route(async (req, { id }) => {
   const user = await requireUser("PAYER", "PARENT"), parent = await assertParent(user, id);
   const d = await body(req, z.object({ ...pinFields, lat: pinFields.lat.unwrap(), lng: pinFields.lng.unwrap() }));
-  assertPlace({ city: parent.city, lat: d.lat, lng: d.lng });
+  assertPlace({ city: parent.city, lat: d.lat, lng: d.lng }, false);
   await db.parentProfile.update({ where: { id }, data: { lat: d.lat, lng: d.lng, pincode: d.pincode ?? parent.pincode, pinnedAt: new Date(), pinnedBy: user.name } });
 });
 export const DELETE = route(async (_req, { id }) => {

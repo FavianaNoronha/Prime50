@@ -48,7 +48,7 @@ async function live(dir) {
     is("the timer address needs its password", (await go("/api/cron/chai-check", "POST")).status >= 401);
     const joined = await go("/api/auth/register", "POST", { name: "Live Test", email: "live@example.com", password: "a-long-password", payerSegment: "INTER_STATE" });
     is("signing up works, with a secure cookie", joined.status === 200 && joined.set.some((c) => /p50_session=.*HttpOnly/i.test(c) && /Secure/i.test(c)));
-    const parent = await go("/api/parents", "POST", { fullName: "Live Parent", relation: "Mother", dob: "1956-03-02", city: "UDUPI", address: "1 Test Road", languages: "Tulu", emergencyContactName: "Live Test", emergencyContactPhone: "+91 90000 00000", emergencyConsentSigned: true });
+    const parent = await go("/api/parents", "POST", { fullName: "Live Parent", relation: "Mother", dob: "1956-03-02", city: "HYD_GACHIBOWLI", lat: 17.4462, lng: 78.3478, address: "1 Test Road", languages: "Tulu", emergencyContactName: "Live Test", emergencyContactPhone: "+91 90000 00000", emergencyConsentSigned: true });
     const parentId = JSON.parse(parent.text).id ?? JSON.parse(parent.text).parent?.id;
     is("a member can be added", parent.status === 200 && !!parentId);
     is("nobody gets a pretend payment", (await go("/api/payments/checkout", "POST", { kind: "plan", planTier: "COMPLETE" })).status === 503);

@@ -43,7 +43,7 @@ test("a newcomer hears what it is, asks, and books a first visit", async ({ page
   await guide.getByLabel("Your phone or WhatsApp number").fill("+91 90000 00066");
   await guide.getByLabel("Your email").fill("guide@example.com");
   await guide.getByLabel(/Choose a password/).fill("a-good-password");
-  await guide.getByLabel("Area", { exact: true }).selectOption("MNG_CENTRAL");
+  await guide.getByRole("button", { name: "Put the pin in the middle" }).click();
   await guide.getByRole("button", { name: "Book, and pay ₹999 before the visit" }).click();
   await page.waitForURL(/\/dashboard\/visits\//);
   await expect(page.getByText("KMC Hospital Attavar").first()).toBeVisible();

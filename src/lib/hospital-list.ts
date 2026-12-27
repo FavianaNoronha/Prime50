@@ -1,4 +1,4 @@
-// The first area's hospitals, read from their own websites on 27 December 2026. Nobody has rung them yet.
+// Our areas' hospitals, read from their own websites on 27 December 2026. Nobody has rung them yet.
 // Nothing here is shown as checked. A phone number reaches the SOS screen only after our desk has rung it, on the Areas page.
 import type { City } from "@prisma/client";
 
@@ -15,4 +15,8 @@ export const HOSPITALS: ListedHospital[] = [
   { name: "Apollo Hospitals, Financial District", city, address: "Financial District, Nanakramguda, Hyderabad 500032", sourceUrl: "https://www.apollohospitals.com/hyderabad/financial-district/emergency-medicine", sourceSays: "24/7 emergency care, as a search engine shows their page", says24: true, listedPhone: "1066" },
   { name: "KIMS Hospitals, Kondapur", city, address: "Gachibowli to Miyapur Highway, Kondapur, Hyderabad", lat: 17.46615, lng: 78.36774, sourceUrl: "https://www.kimshospitals.com/kondapur/speciality/emergency-medicine/", sourceSays: "Has an emergency department. The page does not say whether it is open all night", says24: false, listedPhone: "+91 40 4632 4365" },
   { name: "KIMS Arete Hospital, HITEC City", city, address: "Gachibowli Road, Hyderabad 500032", lat: 17.42767, lng: 78.37491, sourceUrl: "https://www.kimshospitals.com/kims-arete-hitec-city/", sourceSays: "Lists an emergency number. The page does not say whether it is open all night", says24: false, listedPhone: "+91 40 6969 6969" },
+  // Goa and Mangalore open later, so this is only what an official page confirmed. The rest of the plan's names are in docs/maps-and-hospitals.md for the desk to ring.
+  { name: "North Goa District Hospital (Asilo), Mapusa", city: "NORTH_GOA_MAPUSA", address: "Peddem, Mapusa, Goa 403507", sourceUrl: "https://www.goa.gov.in/wp-content/uploads/2020/09/Citizen-Charter-DHS.pdf", sourceSays: "The state's Citizen Charter promises casualty 24 x 7 in all its hospitals, as a search engine shows it", says24: true },
+  { name: "Manipal Hospital, Dona Paula", city: "NORTH_GOA_MAPUSA", address: "Dona Paula, Panaji, Goa", sourceUrl: "https://www.manipalhospitals.com/goa/specialities/accident-and-emergency-care/", sourceSays: "24 hours accident and emergency care, as a search engine shows their page", says24: true },
+  { name: "KMC Hospital, Ambedkar Circle", city: "MNG_CENTRAL", address: "Dr B R Ambedkar Circle, Mangalore 575001", sourceUrl: "https://www.manipalhospitals.com/mangalore/specialities/accident-and-emergency-care/", sourceSays: "24x7 emergency unit, as a search engine shows their page", says24: true, listedPhone: "0824 22 22 227" },
 ];

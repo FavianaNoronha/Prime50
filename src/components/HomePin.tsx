@@ -5,7 +5,7 @@ import { LocateFixed, MapPin, Search } from "lucide-react";
 import type { City } from "@prisma/client";
 import { CITIES, CITY_KEYS } from "@/lib/catalog";
 import { call } from "@/lib/client";
-import { AREA_AT, PILOT, placeProblem, type Point } from "@/lib/zones";
+import { AREA_AT, placeProblem, takesMembers, type Point } from "@/lib/zones";
 import { Dialog } from "./Dialog";
 import { TEAL } from "./map-colors";
 import { openMap, type MapKit } from "./map-kit";
@@ -76,18 +76,18 @@ export function AreaWait({ city, pincode, text }: { city: City; pincode: string;
 
 /** City, address and pin for a sign-up form. The pin goes along as hidden fields. */
 export function HomePlace({ prefix = "", whose = "Home" }: { prefix?: string; whose?: string }) {
-  const [city, setCity] = useState<City>(CITY_KEYS[0]), [at, setAt] = useState<Point | null>(null), [pincode, setPincode] = useState(""), [open, setOpen] = useState(false);
-  const must = city === PILOT.city, problem = at ? placeProblem(city, at) : null;
+  const [city, setCity] = useState<City>(CITY_KEYS[0]), [at, setAt] = useState<Point | null>(null), [pincode, setPincode] = useState("");
+  const open = takesMembers(city), problem = at || !open ? placeProblem(city, at) : null;
   return (
     <>
-      <div className="sm:col-span-2"><label className="label" htmlFor={`${prefix}city`}>Area</label><select id={`${prefix}city`} name="city" className="field" value={city} onChange={(e) => setCity(e.target.value as City)}>{CITY_KEYS.map((c) => <option key={c} value={c}>{CITIES[c].label}</option>)}</select></div>
+      <div className="sm:col-span-2"><label className="label" htmlFor={`${prefix}city`}>Area</label><select id={`${prefix}city`} name="city" className="field" value={city} onChange={(e) => setCity(e.target.value as City)}>{CITY_KEYS.map((c) => <option key={c} value={c}>{CITIES[c].label}{takesMembers(c) ? "" : " (opening later)"}</option>)}</select></div>
       <div><label className="label" htmlFor={`${prefix}address`}>{whose} address</label><input id={`${prefix}address`} name="address" className="field" required minLength={5} maxLength={300} /></div>
       <div><label className="label" htmlFor={`${prefix}pincode`}>Pincode</label><input id={`${prefix}pincode`} name="pincode" className="field" inputMode="numeric" pattern="[1-9][0-9]{5}" title="Six numbers" maxLength={6} value={pincode} onChange={(e) => setPincode(e.target.value)} /></div>
       <div className="space-y-3 sm:col-span-2">
-        <p className="font-semibold">{must ? "Put a pin on the home" : "Put a pin on the home, if you can"}</p><p className="text-sm text-muted">It takes a companion or an ambulance to the right door. We do not follow anyone&rsquo;s phone to find it.</p>
-        {must || open ? <PinPicker city={city} at={at} onPick={setAt} onPincode={setPincode} /> : <button type="button" className="btn btn-quiet" onClick={() => setOpen(true)}><MapPin size={18} aria-hidden /> Open the map</button>}
-        {at && <><input type="hidden" name="lat" value={at.lat} /><input type="hidden" name="lng" value={at.lng} /></>}
-        {problem?.kind === "outside" ? <AreaWait key={pincode} city={city} pincode={pincode} text={problem.text} /> : problem && <p role="alert" className="font-semibold text-sos">{problem.text}</p>}
+        {open && <><p className="font-semibold">Put a pin on the home</p><p className="text-sm text-muted">It takes a companion or an ambulance to the right door. We do not follow anyone&rsquo;s phone to find it.</p>
+        <PinPicker city={city} at={at} onPick={setAt} onPincode={setPincode} /></>}
+        {open && at && <><input type="hidden" name="lat" value={at.lat} /><input type="hidden" name="lng" value={at.lng} /></>}
+        {problem && ["outside", "later"].includes(problem.kind) ? <AreaWait key={`${city}${pincode}`} city={city} pincode={pincode} text={problem.text} /> : problem && <p role="alert" className="font-semibold text-sos">{problem.text}</p>}
       </div>
     </>
   );

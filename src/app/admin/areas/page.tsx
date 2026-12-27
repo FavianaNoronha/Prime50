@@ -8,10 +8,12 @@ import { fmtDate } from "@/lib/format";
 import { RECHECK_DAYS, allHospitals, checked } from "@/lib/hospitals";
 import { staffPage } from "@/lib/staff";
 import { liveTravel } from "@/lib/travel";
-import { PILOT, mapLink, pointOf } from "@/lib/zones";
+import { GROW, PODS, RADIUS_KM, mapLink, pointOf } from "@/lib/zones";
 
 export const metadata: Metadata = { title: "Areas" };
 const DAYS = 7, HOURS = 8;
+/** The pod being filled now. */
+const NOW = PODS.filter((p) => p.open).at(-1)!, NEXT = PODS.find((p) => !p.open), here = { in: NOW.cities };
 
 export default async function Page() {
   await staffPage("CUSTOMERS");
@@ -19,20 +21,21 @@ export default async function Page() {
   const [hospitals, waits, families, helpers, visits, unpinned] = await Promise.all([
     allHospitals(),
     db.areaWait.findMany({ orderBy: { createdAt: "desc" }, take: 500 }),
-    db.user.count({ where: { role: "PAYER", paidParents: { some: { city: PILOT.city } }, OR: [{ subscriptions: { some: { status: "ACTIVE" } } }, { bookings: { some: { paymentStatus: "PAID", parent: { city: PILOT.city } } } }] } }),
-    db.companionProfile.count({ where: { city: PILOT.city, isActive: true } }),
-    db.booking.aggregate({ _sum: { durationMin: true }, where: { companion: { city: PILOT.city }, status: { in: ["COMPLETED", "REPORT_SENT"] }, scheduledAt: { gt: since, lt: new Date() } } }),
-    db.parentProfile.count({ where: { city: PILOT.city, lat: null } }),
+    db.user.count({ where: { role: "PAYER", paidParents: { some: { city: here } }, OR: [{ subscriptions: { some: { status: "ACTIVE" } } }, { bookings: { some: { paymentStatus: "PAID", parent: { city: here } } } }] } }),
+    db.companionProfile.count({ where: { city: here, isActive: true } }),
+    db.booking.aggregate({ _sum: { durationMin: true }, where: { companion: { city: here }, status: { in: ["COMPLETED", "REPORT_SENT"] }, scheduledAt: { gt: since, lt: new Date() } } }),
+    db.parentProfile.count({ where: { city: here, lat: null } }),
   ]);
   const busy = helpers ? Math.round((100 * (visits._sum.durationMin ?? 0)) / (helpers * HOURS * 60 * DAYS)) : 0;
   const byCode = [...waits.filter((w) => !w.toldAt).reduce((m, w) => m.set(w.pincode, (m.get(w.pincode) ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1]);
-  const ready = families >= PILOT.families && busy >= PILOT.busyPercent, rung = hospitals.filter((h) => h.isActive && checked(h)).length;
+  const ready = families >= GROW.families && busy >= GROW.busyPercent, rung = hospitals.filter((h) => h.isActive && checked(h)).length;
   return (
     <>
-      <PageHead title="Areas" sub={`${PILOT.name} comes first: homes within ${PILOT.radiusKm} km of its centre. The other launch areas work as before.`} />
+      <PageHead title="Areas" sub="One pod at a time. The others collect a waiting list." />
+      <ul className="mb-8 grid gap-3 md:grid-cols-3">{PODS.map((p) => <li key={p.key} className="card space-y-2 p-4"><p className="flex items-center justify-between gap-2 font-semibold">{p.wave}. {p.name}<span className={`tag ${p.open ? "tag-teal" : "tag-clay"}`}>{p.open ? "Open" : "Waiting list"}</span></p><p className="text-sm">Within {RADIUS_KM} km of {p.centres.map((c) => c.name).join(", ")}. Pincodes {p.pincodes.join(", ")}.</p><p className="text-sm text-muted">{p.note}</p><p className="text-sm">{waits.filter((w) => !w.toldAt && p.cities.includes(w.city)).length} waiting</p></li>)}</ul>
       <h2 className="mb-3 font-semibold text-muted">When to grow</h2>
-      <dl className="card grid divide-y divide-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">{([["Paying families", `${families} of ${PILOT.families}`, `In ${PILOT.name}`], ["Helpers’ time in use", `${busy}% of ${PILOT.busyPercent}%`, `Last ${DAYS} days, counting ${HOURS} hours a day for each of ${helpers}`], ["Waiting outside", String(waits.filter((w) => !w.toldAt).length), byCode[0] ? `Most from ${byCode[0][0]}` : "Nobody yet"]] as const).map(([k, v, s]) => <div key={k} className="p-4"><dt className="text-sm text-muted">{k}</dt><dd><strong className="display text-3xl">{v}</strong><span className="block text-sm">{s}</span></dd></div>)}</dl>
-      <p className="mt-3">{ready ? "Both marks are reached. This is a good time to open the next area." : "Grow when both marks are reached, so helpers have enough work close together."}{unpinned > 0 && ` ${unpinned} ${unpinned === 1 ? "member" : "members"} in ${PILOT.name} joined without a home pin. Please ask the family to add it.`}</p>
+      <dl className="card grid divide-y divide-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">{([["Paying families", `${families} of ${GROW.families}`, `In ${NOW.name}`], ["Helpers’ time in use", `${busy}% of ${GROW.busyPercent}%`, `Last ${DAYS} days, counting ${HOURS} hours a day for each of ${helpers}`], ["Waiting outside", String(waits.filter((w) => !w.toldAt).length), byCode[0] ? `Most from ${byCode[0][0]}` : "Nobody yet"]] as const).map(([k, v, s]) => <div key={k} className="p-4"><dt className="text-sm text-muted">{k}</dt><dd><strong className="display text-3xl">{v}</strong><span className="block text-sm">{s}</span></dd></div>)}</dl>
+      <p className="mt-3">{ready ? `Both marks are reached. This is a good time to open ${NEXT?.name ?? "the next area"}.` : "Grow when both marks are reached, so helpers have enough work close together."}{unpinned > 0 && ` ${unpinned} ${unpinned === 1 ? "member" : "members"} in ${NOW.name} joined without a home pin. Please ask the family to add it.`}</p>
 
       <h2 className="mb-1 mt-8 font-semibold text-muted">Emergency hospitals ({rung} of {hospitals.filter((h) => h.isActive).length} checked)</h2>
       <p className="mb-3 max-w-prose">Ring each emergency desk and save what they say. Only then does its number appear in an SOS. Please ring again after {RECHECK_DAYS} days.{!liveTravel() && " Travel times are rough until Google Maps is connected."}</p>

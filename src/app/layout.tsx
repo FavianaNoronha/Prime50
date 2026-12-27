@@ -16,9 +16,9 @@ import { PwaRegister } from "@/components/PwaRegister";
 
 export const metadata: Metadata = {
   title: { default: `${BRAND}: if you're 50+, you're eligible`, template: `%s · ${BRAND}` },
-  description: "A health and life concierge club for people over 50 in Goa, Mangalore and Hyderabad, and for the families who love them from a distance.",
+  description: "A health and life concierge club for people over 50 in Hyderabad, with Mangalore and North Goa next, and for the families who love them from a distance.",
   keywords: ["Elderlycare", "elderly care", "care for parents", "doctor visit companion", "Goa", "Mangalore", "Udupi", "Hyderabad"],
-  openGraph: { type: "website", siteName: BRAND, title: `${BRAND}: help for your parents, wherever you live`, description: `Hospital visits, errands and daily check-ins for parents over 50 in Goa, Mangalore and Hyderabad. ${HASHTAG}` },
+  openGraph: { type: "website", siteName: BRAND, title: `${BRAND}: help for your parents, wherever you live`, description: `Hospital visits, errands and daily check-ins for parents over 50 in Hyderabad, with Mangalore and North Goa next. ${HASHTAG}` },
   applicationName: BRAND,
   appleWebApp: { capable: true, title: BRAND },
 };

@@ -43,7 +43,7 @@ export default async function Page() {
         </div>
         <Scene className="hero-scene" />
       </section>
-      <p className="bg-teal-deep px-4 py-3 text-center font-semibold text-white">Now in Goa, Mangalore, Udupi and Hyderabad. Kochi is next.</p>
+      <p className="bg-teal-deep px-4 py-3 text-center font-semibold text-white">Now open in Gachibowli, Kondapur, HITEC City and Madhapur, Hyderabad. Mangalore and North Goa are next.</p>
 
       <section id="eligible" className="mx-auto max-w-6xl px-4 py-16">
         <h2 className="display text-4xl sm:text-5xl">Are they eligible? What does it cost?</h2>

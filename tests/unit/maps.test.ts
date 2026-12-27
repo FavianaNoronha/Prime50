@@ -3,19 +3,22 @@ import type { CompanionTier } from "@prisma/client";
 import { rankCompanions } from "@/lib/match";
 import { HOSPITALS } from "@/lib/hospital-list";
 import { estimate, trips } from "@/lib/travel";
-import { AREA_AT, PILOT, inPilot, km, placeProblem, roughly, wayLink } from "@/lib/zones";
+import { AREA_AT, PODS, inPod, km, placeProblem, roughly, wayLink } from "@/lib/zones";
 
 const home = { lat: 17.4462, lng: 78.3478 }, far = { lat: 17.4177, lng: 78.3391 };
+const hyd = PODS[0];
 describe("the first area", () => {
-  it("is a 3 km circle, and only there must a home have a pin", () => {
-    expect(inPilot(home)).toBe(true);
-    expect(inPilot({ lat: AREA_AT.HYD_GACHIBOWLI.lat + 0.0265, lng: 78.352 })).toBe(true); // about 2.95 km north
-    expect(inPilot({ lat: AREA_AT.HYD_GACHIBOWLI.lat + 0.0275, lng: 78.352 })).toBe(false); // about 3.06 km north
+  it("is a 3 km circle around four places, and a new home there needs a pin", () => {
+    expect(inPod(hyd, home)).toBe(true);
+    expect(inPod(hyd, { lat: 17.4436, lng: 78.352 - 0.0277 })).toBe(true); // about 2.94 km west
+    expect(inPod(hyd, { lat: 17.4436, lng: 78.352 - 0.0288 })).toBe(false); // about 3.05 km west
     expect(placeProblem("HYD_GACHIBOWLI", null)?.kind).toBe("missing");
     expect(placeProblem("HYD_GACHIBOWLI", home)).toBeNull();
     expect(placeProblem("HYD_GACHIBOWLI", far)?.kind).toBe("outside");
-    expect([placeProblem("UDUPI", null), placeProblem("HYD_KONDAPUR", AREA_AT.HYD_KONDAPUR)]).toEqual([null, null]);
-    expect(placeProblem("UDUPI", home)?.kind).toBe("far");
+    expect(placeProblem("HYD_KONDAPUR", AREA_AT.HYD_KONDAPUR)).toBeNull();
+    expect(placeProblem("HYD_KONDAPUR", { lat: 12.87, lng: 74.84 })?.kind).toBe("far");
+    for (const c of ["MNG_CENTRAL", "NORTH_GOA_MAPUSA", "UDUPI", "HYD_SECUNDERABAD"] as const) expect(placeProblem(c, AREA_AT[c])?.kind, c).toBe("later");
+    expect(placeProblem("MNG_CENTRAL", AREA_AT.MNG_CENTRAL, false), "a member we already have can still set a pin").toBeNull();
   });
   it("measures distance, hides exact starting places, and links to directions", () => {
     expect(km({ lat: 0, lng: 0 }, { lat: 1, lng: 0 })).toBeCloseTo(111.19, 1);
@@ -23,7 +26,7 @@ describe("the first area", () => {
     expect(wayLink(home)).toBe("https://www.google.com/maps/dir/?api=1&destination=17.4462,78.3478&travelmode=driving");
   });
   it("lists hospitals with their own web page, and none as checked", () => {
-    for (const h of HOSPITALS) { expect(h.sourceUrl).toMatch(/^https:/); expect(h).not.toHaveProperty("erPhone"); expect(h).not.toHaveProperty("confirmedAt"); if (h.lat && h.lng) expect(km({ lat: h.lat, lng: h.lng }, AREA_AT[PILOT.city]), h.name).toBeLessThan(5); }
+    for (const h of HOSPITALS) { expect(h.sourceUrl).toMatch(/^https:/); expect(h).not.toHaveProperty("erPhone"); expect(h).not.toHaveProperty("confirmedAt"); if (h.lat && h.lng) expect(km({ lat: h.lat, lng: h.lng }, AREA_AT[h.city]), h.name).toBeLessThan(5); }
   });
 });
 

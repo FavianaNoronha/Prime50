@@ -4,14 +4,18 @@
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { LIVE, writeLiveSchema } from "./live-schema.mjs";
-import { onlineUrl } from "./online-url.mjs";
+import { onlineUrl, pasted } from "./online-url.mjs";
 
 const [task, ...rest] = process.argv.slice(2), e = process.env;
 try {
+  // Every problem is listed at once, so nobody has to deploy again for each one.
+  const wrong = [];
   // Demo mode lets anyone be anyone, so without the password it must never be on a public address.
-  if ((e.TEAM_PASSWORD ?? "").trim().length < 12) throw new Error("TEAM_PASSWORD must have at least 12 characters.");
-  if ((e.JWT_SECRET ?? "").length < 32) throw new Error("JWT_SECRET is missing or shorter than 32 letters.");
-  const DATABASE_URL = onlineUrl(e.ONLINE_DATABASE_URL, e.ONLINE_DATABASE_PASSWORD);
+  if ((e.TEAM_PASSWORD ?? "").trim().length < 12) wrong.push("TEAM_PASSWORD must have at least 12 characters.");
+  if ((e.JWT_SECRET ?? "").length < 32) wrong.push("JWT_SECRET is missing or shorter than 32 letters.");
+  let DATABASE_URL = "";
+  try { DATABASE_URL = onlineUrl(pasted("ONLINE_DATABASE_URL", e.ONLINE_DATABASE_URL), pasted("ONLINE_DATABASE_PASSWORD", e.ONLINE_DATABASE_PASSWORD)); } catch (err) { wrong.push(err.message); }
+  if (wrong.length) throw new Error(`Please correct these under Environment, then deploy again:\n${wrong.map((w) => `- ${w}`).join("\n")}`);
   const env = {
     ...e, DATABASE_URL, NEXT_PUBLIC_DEMO_MODE: "true", APP_URL: e.APP_URL || e.RENDER_EXTERNAL_URL || "", NEXT_TELEMETRY_DISABLED: "1",
     // Sample families must never cause a real message, charge or AI bill, whatever else was set on the host.

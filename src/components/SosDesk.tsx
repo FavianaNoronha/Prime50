@@ -11,10 +11,11 @@ const time = (t: { min: number; live: boolean }) => (t.live ? `${t.min} min with
 const has = (v: boolean | null, what: string) => (v === null ? null : v ? what : `no ${what}`);
 
 /** What the desk sees beside an open SOS. 108 and 112 come first, because they work even when nothing else here does. */
-export function SosDesk({ id, name, address, help }: { id: string; name: string; address: string; help: SosHelp | null }) {
+export function SosDesk({ id, name, address, help, note }: { note?: string; id: string; name: string; address: string; help: SosHelp | null }) {
   return (
     <div className="space-y-4 border-t border-line pt-4 md:col-span-2">
       <div className="flex flex-wrap gap-2"><a className="btn btn-sos" href="tel:108"><Ambulance size={20} aria-hidden /> Ambulance: 108</a><a className="btn btn-sos" href="tel:112"><PhoneCall size={20} aria-hidden /> All emergencies: 112</a><a className="btn btn-quiet" target="_blank" rel="noreferrer" href={help ? mapLink(help.at) : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`}><Navigation size={18} aria-hidden /> Open the place in Google Maps</a></div>
+      {note && <p className="text-sm">{note}</p>}
       {!help ? <p className="rounded-lg bg-clay-soft p-3">There is no home pin and no position from the phone, so nearby hospitals and helpers cannot be listed. Please go by the address.</p> : (
         <div className="grid gap-5 lg:grid-cols-[1.1fr_1fr_1fr]">
           <div className="space-y-2"><PinsMap label={`Map of ${name}, hospitals and helpers`} pins={[{ ...help.at, label: name, color: RED }, ...help.hospitals.map((h) => ({ ...h.at, label: h.name, color: BLUE })), ...help.helpers.map((h) => ({ ...h.at, label: h.name, color: TEAL }))]} /><p className="text-sm">{help.how}. <span className="font-semibold text-sos">Red</span> is {name}, <span className="font-semibold" style={{ color: BLUE }}>blue</span> hospitals, <span className="font-semibold text-teal">green</span> helpers.</p></div>

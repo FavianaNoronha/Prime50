@@ -6,7 +6,7 @@ afterAll(() => db.$disconnect());
 const ask = (data: object) => agent()("/api/ai/guide", "POST", data);
 const visit = { serviceType: "LIFE_ADMIN_ERRAND", date: day(12), time: "10:00", place: "Bank in Kadri", notes: "Needs a wheelchair" };
 const account = { name: "First Visitor", email: "first@example.com", phone: "+91 90000 00055", password: "a-good-password", payerSegment: "INTER_STATE" };
-const member = { fullName: "First Mother", relation: "Mother", dob: "1958-04-01", city: "MNG_CENTRAL", address: "4 Temple Road", languages: "Konkani" };
+const member = { fullName: "First Mother", relation: "Mother", dob: "1958-04-01", city: "HYD_GACHIBOWLI", lat: 17.4462, lng: 78.3478, address: "4 Temple Road", languages: "Konkani" };
 const counts = async () => [await db.user.count(), await db.parentProfile.count(), await db.booking.count(), await db.agentConversation.count(), await db.agentMessage.count()];
 
 it("answers visitors without an account, saves nothing and knows no member", async () => {

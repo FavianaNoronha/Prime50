@@ -4,6 +4,7 @@ import { JsonForm } from "@/components/JsonForm";
 import { LiveRefresh } from "@/components/LiveRefresh";
 import { Empty, PageHead } from "@/components/bits";
 import { SosDesk } from "@/components/SosDesk";
+import { podOf } from "@/lib/zones";
 import { sosHelp } from "@/lib/nearby";
 import { staffPage } from "@/lib/staff";
 import { CITIES, CITY_KEYS } from "@/lib/catalog";
@@ -37,7 +38,7 @@ export default async function Page() {
         <li key={a.id} className="grid gap-4 rounded-[14px] border-2 border-sos bg-white p-5 md:grid-cols-2">
           <div><p className="text-xl font-bold text-sos">{a.parent.fullName}, {a.parent.age}</p><p>{fmtDateTime(a.createdAt)}, pressed by {a.triggeredBy}</p>{a.notes && <p>{a.notes}</p>}<p className={a.ackAt ? "font-semibold text-teal" : "font-semibold text-sos"}>{a.ackAt ? `${a.ackBy} is on it since ${fmtTime(a.ackAt)}` : "Nobody has answered yet"}</p><p className="mt-2">{a.parent.address}, {CITIES[a.parent.city].label}</p><p>Blood {a.parent.bloodGroup ?? "not recorded"}. Allergies: {a.parent.allergies ?? "not recorded"}. Hospital: {a.parent.preferredHospital ?? "not chosen"}. Consent {a.parent.emergencyConsentSigned ? "signed" : "not signed"}.</p><div className="mt-3 flex flex-wrap gap-2">{!a.ackAt && <ActionButton url={`/api/sos/${a.id}`} className="btn btn-primary">I am on it</ActionButton>}{a.parent.phone && <a className="btn btn-sos" href={`tel:${a.parent.phone.replace(/\s/g, "")}`}>Call member</a>}{a.parent.emergencyContactPhone && <a className="btn btn-quiet" href={`tel:${a.parent.emergencyContactPhone.replace(/\s/g, "")}`}>Call {a.parent.emergencyContactName ?? "contact"}</a>}</div></div>
           <JsonForm url={`/api/sos/${a.id}/resolve`} method="PATCH" submit="Close alert"><label className="label" htmlFor={`s-${a.id}`}>How did it end?</label><textarea id={`s-${a.id}`} name="note" className="field" rows={3} required minLength={3} /></JsonForm>
-          <SosDesk id={a.id} name={firstName(a.parent.fullName)} address={`${a.parent.address}, ${CITIES[a.parent.city].label}`} help={help.get(a.id) ?? null} />
+          <SosDesk note={podOf(a.parent.city)?.note} id={a.id} name={firstName(a.parent.fullName)} address={`${a.parent.address}, ${CITIES[a.parent.city].label}`} help={help.get(a.id) ?? null} />
         </li>
       ))}</ul> : <Empty>No open emergencies.</Empty>}
       <h2 className="mb-3 mt-8 font-semibold text-muted">Scam Shield call-backs</h2>

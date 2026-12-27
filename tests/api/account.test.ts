@@ -57,7 +57,7 @@ describe("passwords", () => {
 describe("deleting an account", () => {
   it("removes a family's records and files, keeps the bare visit, and leaves everyone else alone", async () => {
     const go = await join("leaver@example.com"), email = "leaver@example.com";
-    await go.ok("/api/parents", "POST", { fullName: "Leaving Parent", relation: "Mother", dob: "1956-03-02", city: "MNG_CENTRAL", address: "9 Secret Lane", languages: "Konkani", emergencyContactName: "Test Person", emergencyContactPhone: "+91 90000 00077", emergencyConsentSigned: true });
+    await go.ok("/api/parents", "POST", { fullName: "Leaving Parent", relation: "Mother", dob: "1956-03-02", city: "HYD_GACHIBOWLI", lat: 17.4462, lng: 78.3478, address: "9 Secret Lane", languages: "Konkani", emergencyContactName: "Test Person", emergencyContactPhone: "+91 90000 00077", emergencyConsentSigned: true });
     const user = await db.user.findUniqueOrThrow({ where: { email } }), p = await db.parentProfile.findFirstOrThrow({ where: { payerId: user.id } });
     const f = new FormData(); f.set("docType", "OTHER"); f.set("title", "Private paper"); f.set("file", PDF);
     await go.ok(`/api/parents/${p.id}/vault`, "POST", f);

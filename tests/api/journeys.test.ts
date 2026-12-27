@@ -35,7 +35,7 @@ test("one family cannot reach another", async () => {
   assert.ok([403, 404].includes((await other("/api/sos", "POST", { parentId: mum.id })).status));
 });
 test("age gate", async () => {
-  const p = { fullName: "Too Young", relation: "Father", city: mum.city, address: "12 Test Road", languages: "English" };
+  const p = { fullName: "Too Young", relation: "Father", city: "HYD_GACHIBOWLI", lat: 17.4462, lng: 78.3478, address: "12 Test Road", languages: "English" };
   assert.equal((await payer("/api/parents", "POST", { ...p, dob: "1990-01-01" })).status, 400);
   await payer.ok("/api/parents", "POST", { ...p, fullName: "Test Member", dob: "1955-01-01" });
 });

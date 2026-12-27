@@ -2,7 +2,7 @@
 import { useState } from "react";
 import type { City } from "@prisma/client";
 import { CITIES, CITY_KEYS } from "@/lib/catalog";
-import { PILOT, type Point } from "@/lib/zones";
+import type { Point } from "@/lib/zones";
 import { PinPicker } from "./HomePin";
 import { JsonForm } from "./JsonForm";
 
@@ -25,7 +25,7 @@ export function ConfirmHospital({ id, city, placed }: { id: string; city: City; 
   );
 }
 export function AddHospital() {
-  const [open, setOpen] = useState(false), [at, setAt] = useState<Point | null>(null), [city, setCity] = useState<City>(PILOT.city);
+  const [open, setOpen] = useState(false), [at, setAt] = useState<Point | null>(null), [city, setCity] = useState<City>(CITY_KEYS[0]);
   if (!open) return <button type="button" className="btn btn-quiet" onClick={() => setOpen(true)}>Add a hospital</button>;
   return (
     <div className="card p-5"><JsonForm url="/api/admin/hospitals" extra={{ ...at }} submit="Add it"><p>It shows in an SOS only after someone has rung it.</p>
