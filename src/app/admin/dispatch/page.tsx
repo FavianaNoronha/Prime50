@@ -4,6 +4,9 @@ import { AssignForm } from "@/components/AdminBits";
 import { LiveRefresh } from "@/components/LiveRefresh";
 import { RegionFilter } from "@/components/RegionFilter";
 import { CancelVisit } from "@/components/VisitChange";
+import { PinsMap } from "@/components/PinsMap";
+import { RED, TEAL } from "@/components/map-colors";
+import { pointOf } from "@/lib/zones";
 import { Empty, PageHead, StatusTag } from "@/components/bits";
 import { amountDue } from "@/lib/booking-rules";
 import { staffPage } from "@/lib/staff";
@@ -39,6 +42,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
   bookings.sort((a, b) => Number(p1(b)) - Number(p1(a)));
   const avoid = (parentId: string) => prefs.filter((p) => p.parentId === parentId && p.preference === "DO_NOT_MATCH").map((p) => companions.find((c) => c.id === p.companionId)?.user.name).filter(Boolean);
   const pending = bookings.filter((b) => b.status === "PENDING"), rest = bookings.filter((b) => b.status !== "PENDING");
+  // A helper is on this map only while they share, by the same rule as for the family.
+  const pins = bookings.filter((b) => ["ASSIGNED", "EN_ROUTE", "IN_PROGRESS"].includes(b.status)).flatMap((b) => {
+    const home = pointOf(b.parent), at = b.status === "EN_ROUTE" || (b.status === "IN_PROGRESS" && b.parent.liveLocationAt) ? pointOf({ lat: b.liveLat, lng: b.liveLng }) : null;
+    return [...(home ? [{ ...home, label: `Home of ${b.parent.fullName}`, color: RED }] : []), ...(at && b.companion ? [{ ...at, label: b.companion.user.name, color: TEAL }] : [])];
+  });
   const row = (b: (typeof bookings)[number]) => (
     <li key={b.id} className="card grid gap-4 p-4 md:grid-cols-[1fr_22rem]">
       <div><div className="flex flex-wrap items-center gap-2"><p className="font-semibold">{b.parent.fullName}, {b.parent.age}</p><StatusTag status={b.status} />{b.escalatedAt && b.status === "IN_PROGRESS" && <span className="tag tag-red">P1: medical emergency</span>}{b.backupDueAt && b.status === "PENDING" && <span className="tag tag-red">P1: replace by {fmtTime(b.backupDueAt)}</span>}{b.refusedAt && b.status === "EN_ROUTE" && <span className="tag tag-red">Turned away at the door</span>}{b.overtimeStatus === "REQUESTED" && <span className="tag tag-clay">Asking for 1 more hour</span>}{b.bookedViaAgent && <span className="tag">Booked by AI helper</span>}</div><p>{service(b.serviceType).name}, {b.hospitalOrLocation}</p><p>{fmtDateTime(b.scheduledAt)}, about {b.durationMin / 60} hr. Needs: {TIERS[service(b.serviceType).tier].name.toLowerCase()}</p><p className="text-sm text-muted">{CITIES[b.parent.city].label}. Speaks {b.parent.languages}. <span className={amountDue(b) > 0 ? "font-semibold text-clay-deep" : ""}>{PAYMENT_LABEL[b.paymentStatus]}</span></p>{b.specialNotes && <p className="mt-1 text-sm">{b.specialNotes}</p>}</div>
@@ -49,6 +57,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
     <>
       <LiveRefresh />
       <PageHead title="Dispatch"><RegionFilter base="/admin/dispatch" current={region} /></PageHead>
+      {pins.length > 0 && <section aria-label="Map" className="card mb-6 space-y-2 p-4"><PinsMap label="Map of homes and helpers" pins={pins} /><p className="text-sm"><span className="font-semibold text-sos">Red</span> is a home with a visit, <span className="font-semibold text-teal">green</span> where a helper last shared their location. Tap a dot for the name.</p></section>}
       <h2 className="mb-3 font-semibold text-muted">Needs a companion ({pending.length})</h2>
       {pending.length ? <ul className="space-y-3">{pending.map(row)}</ul> : <Empty>Every booking has a companion.</Empty>}
       <h2 className="mb-3 mt-8 font-semibold text-muted">Assigned and running ({rest.length})</h2>

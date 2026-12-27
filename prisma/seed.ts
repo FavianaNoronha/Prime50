@@ -37,7 +37,7 @@ async function main() {
   const meera = await db.parentProfile.create({
     data: {
       payerId: rohan.id, userId: meeraU.id, memberCardNumber: "P50-MNG-1042", fullName: "Meera Pai", relation: "Mother", age: 68, dob: new Date("1958-03-14"),
-      city: "MNG_CENTRAL", address: "Kadri Temple Road, Kadri, Mangalore 575002", languages: "Konkani, Kannada, English", bloodGroup: "B+", phone: "+91 00000 10422",
+      city: "MNG_CENTRAL", address: "Kadri Temple Road, Kadri, Mangalore 575002", lat: 12.886, lng: 74.856, pinnedAt: day(-20), pinnedBy: "Rohan Pai", languages: "Konkani, Kannada, English", bloodGroup: "B+", phone: "+91 00000 10422",
       chronicConditions: "High blood pressure, Type 2 diabetes", allergies: "Penicillin", preferredHospital: "KMC Hospital Attavar",
       emergencyContactName: "Rohan Pai", emergencyContactPhone: "+91 00000 10421", emergencyConsentBy: "Meera Pai", voiceWellnessOptIn: true, voiceWellnessBy: "Meera Pai", voiceWellnessAt: day(-40), liveLocationBy: "Meera Pai", liveLocationAt: day(-40), ...consent,
     },
@@ -45,7 +45,7 @@ async function main() {
   const joseph = await db.parentProfile.create({
     data: {
       payerId: clara.id, memberCardNumber: "P50-GOA-2081", fullName: "Joseph Fernandes", relation: "Father", age: 74, dob: new Date("1952-06-02"),
-      city: "SOUTH_GOA_MARGAO", address: "Borda, Margao, Goa 403602", languages: "Konkani, English", bloodGroup: "O+", phone: "+91 00000 20811",
+      city: "SOUTH_GOA_MARGAO", address: "Borda, Margao, Goa 403602", lat: 15.285, lng: 73.965, pinnedAt: day(-20), pinnedBy: "Clara Fernandes", languages: "Konkani, English", bloodGroup: "O+", phone: "+91 00000 20811",
       chronicConditions: "High blood pressure, knee arthritis", allergies: "None known", preferredHospital: "Manipal Hospital Goa",
       emergencyContactName: "Clara Fernandes", emergencyContactPhone: "+44 0000 208100", emergencyConsentBy: "Joseph Fernandes", ...consent,
     },
@@ -53,7 +53,7 @@ async function main() {
   const maria = await db.parentProfile.create({
     data: {
       payerId: clara.id, memberCardNumber: "P50-GOA-2082", fullName: "Maria Fernandes", relation: "Mother", age: 70, dob: new Date("1956-09-08"),
-      city: "SOUTH_GOA_MARGAO", address: "Borda, Margao, Goa 403602", languages: "Konkani, English", bloodGroup: "A+", phone: "+91 00000 20812",
+      city: "SOUTH_GOA_MARGAO", address: "Borda, Margao, Goa 403602", lat: 15.285, lng: 73.965, pinnedAt: day(-20), pinnedBy: "Clara Fernandes", languages: "Konkani, English", bloodGroup: "A+", phone: "+91 00000 20812",
       chronicConditions: "Hypothyroid", allergies: "Sulfa drugs", preferredHospital: "Manipal Hospital Goa",
       emergencyContactName: "Clara Fernandes", emergencyContactPhone: "+44 0000 208100", liveLocationBy: "Maria Fernandes", liveLocationAt: day(-12), is50PlusVerified: true,
     },
@@ -61,7 +61,7 @@ async function main() {
   const sureshP = await db.parentProfile.create({
     data: {
       payerId: suresh.id, memberCardNumber: "P50-UDP-1190", fullName: "Col. (Retd.) Suresh Kamath", relation: "Self", age: 66, dob: new Date("1960-01-26"),
-      city: "UDUPI", address: "Ajjarkad, Udupi 576101", languages: "Konkani, Tulu, Kannada, English", bloodGroup: "AB+", phone: "+91 00000 11900",
+      city: "UDUPI", address: "Ajjarkad, Udupi 576101", lat: 13.335, lng: 74.745, pinnedAt: day(-20), pinnedBy: "Col. (Retd.) Suresh Kamath", languages: "Konkani, Tulu, Kannada, English", bloodGroup: "AB+", phone: "+91 00000 11900",
       chronicConditions: "None", allergies: "None known", preferredHospital: "Kasturba Hospital, Manipal",
       emergencyContactName: "Lata Kamath", emergencyContactPhone: "+91 00000 11901", emergencyConsentBy: "Suresh Kamath", ...consent,
     },
@@ -69,7 +69,7 @@ async function main() {
   const rao = await db.parentProfile.create({
     data: {
       payerId: ananya.id, memberCardNumber: "P50-HYD-3015", fullName: "Venkateshwar Rao", relation: "Father", age: 72, dob: new Date("1954-11-19"),
-      city: "HYD_SECUNDERABAD", address: "West Marredpally, Secunderabad 500026", languages: "Telugu, Hindi, English", bloodGroup: "O-", phone: "+91 00000 30152",
+      city: "HYD_SECUNDERABAD", address: "West Marredpally, Secunderabad 500026", lat: 17.449, lng: 78.51, pinnedAt: day(-20), pinnedBy: "Ananya Reddy", languages: "Telugu, Hindi, English", bloodGroup: "O-", phone: "+91 00000 30152",
       chronicConditions: "Recovering from knee replacement, Type 2 diabetes", allergies: "Aspirin", preferredHospital: "KIMS Secunderabad",
       emergencyContactName: "Ananya Reddy", emergencyContactPhone: "+91 00000 30151", emergencyConsentBy: "Venkateshwar Rao", ...consent,
     },

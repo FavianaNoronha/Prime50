@@ -41,6 +41,12 @@ export const nextVisit = (parentId: string) =>
     include: { companion: { include: { user: true } } },
   });
 
+/** The visit that may be on the map now: a companion travelling to the member or already with them. */
+export async function liveVisit(parentId: string) {
+  const b = await db.booking.findFirst({ where: { parentId, status: { in: ["EN_ROUTE", "IN_PROGRESS"] }, companionId: { not: null } }, orderBy: { scheduledAt: "desc" }, include: { companion: { include: { user: true } } } });
+  return b && { id: b.id, status: b.status, companion: firstName(b.companion!.user.name) };
+}
+
 export async function seniorProps(user: User, parent: ParentProfile): Promise<SeniorProps> {
   const [b, rows, chai, weather, reply, last] = await Promise.all([
     nextVisit(parent.id),

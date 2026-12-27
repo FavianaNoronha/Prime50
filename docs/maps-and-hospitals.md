@@ -37,3 +37,10 @@ Without a Google key the times are rough, and the screen says so. With one, Goog
 
 ## Growing
 Admin, Areas shows paying families against 25 and helpers' time in use against 65%, and who is waiting for each pod.
+
+## Where the maps are
+- Family: **Map** in the menu, the home page and each running visit show the home, and the helper while they share.
+- Helper: the visit page shows the home, and has **Share my location**. It asks the phone for permission first.
+- Desk: **Dispatch** shows homes and helpers of running visits. **Alerts** shows hospitals and helpers near an SOS.
+
+The map is OpenStreetMap until `NEXT_PUBLIC_GOOGLE_MAPS_KEY` is set and the site is built again. OpenStreetMap's free map server is meant for light use and gives no promise of service, so change to Google or a paid map before real families depend on it.

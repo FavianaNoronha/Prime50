@@ -6,6 +6,7 @@ import { Check, MapPin } from "lucide-react";
 import { PayButton } from "@/components/Checkout";
 import { Feed } from "@/components/Feed";
 import { LiveMap } from "@/components/LiveMap";
+import { AREA_AT, pointOf } from "@/lib/zones";
 import { LiveRefresh } from "@/components/LiveRefresh";
 import { LocationConsent } from "@/components/LocationConsent";
 import { EasyBar } from "@/components/MemberShell";
@@ -91,7 +92,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
               </ol>
             </section>
           )}
-          {["EN_ROUTE", "IN_PROGRESS"].includes(b.status) && b.companion && <LiveMap id={b.id} status={b.status} companion={firstName(b.companion.user.name)} member={first} />}
+          {["EN_ROUTE", "IN_PROGRESS"].includes(b.status) && b.companion && <LiveMap visit={{ id: b.id, status: b.status, companion: firstName(b.companion.user.name) }} member={first} home={pointOf(b.parent)} area={AREA_AT[b.parent.city]} />}
           {report && <section className="card p-5"><h2 className="display mb-3 text-3xl">Visit report</h2><ReportView r={report} /></section>}
           {canReview(b.status) && b.companion && <>
             <div className="only-family"><FamilyReview key={mine?.id ?? "new"} bookingId={b.id} companion={firstName(b.companion.user.name)} mine={mine ? saved(mine) : null} theirs={theirs ? { ...saved(theirs), voiceUrl: theirs.voiceNoteUrl } : null} theirName={theirs?.reviewerRole === "PARENT" ? firstName(b.parent.fullName) : "The family"} pref={pref?.preference ?? "NEUTRAL"} /></div>

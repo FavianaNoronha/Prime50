@@ -15,7 +15,7 @@ test("a tap made without signal is kept and sent later", async ({ page, context 
 
 const PAGES: Record<string, string[]> = {
   VISITOR: ["/", "/contact", "/careers", "/privacy", "/terms", "/delete-account", "/login", "/register", "/register?as=helper", "/forgot"],
-  rohan: ["/dashboard", "/dashboard/book", "/dashboard/health", "/dashboard/yaadein", "/dashboard/gazette", "/dashboard/documents", "/dashboard/whatsapp", "/dashboard/community", "/dashboard/plan", "/dashboard/visits", "/dashboard/family", "/dashboard/care", "/dashboard/spending", "/dashboard/benefits", "/dashboard/doctor"],
+  rohan: ["/dashboard", "/dashboard/book", "/dashboard/health", "/dashboard/yaadein", "/dashboard/gazette", "/dashboard/documents", "/dashboard/whatsapp", "/dashboard/community", "/dashboard/plan", "/dashboard/visits", "/dashboard/map", "/dashboard/family", "/dashboard/care", "/dashboard/spending", "/dashboard/benefits", "/dashboard/doctor"],
   neha: ["SHARED"],
   ananya: ["/account", "/help", "/dashboard", "/dashboard/members/new"],
   clara: ["/dashboard", "VISIT"],

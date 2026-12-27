@@ -20,6 +20,9 @@ import { db } from "@/lib/db";
 import { docName } from "@/lib/doc-rules";
 import { emergencyVault } from "@/lib/escalation-engine";
 import { firstName, fmtDate, fmtDateTime, fmtTime, parseJson } from "@/lib/format";
+import { PinsMap } from "@/components/PinsMap";
+import { RED } from "@/components/map-colors";
+import { mapLink, pointOf } from "@/lib/zones";
 
 export const metadata: Metadata = { title: "Visit" };
 
@@ -28,6 +31,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const b = await db.booking.findFirst({ where: { id: (await params).id, companionId: profile.id, status: { not: "CANCELLED" } }, include: { parent: { include: { payer: true } }, report: true, expenses: { orderBy: { createdAt: "desc" } }, reviews: { where: { reviewerRole: "COMPANION" } } } });
   if (!b) notFound();
   const p = b.parent;
+  const home = pointOf(p);
   const vault = b.escalatedAt && ["IN_PROGRESS", "COMPLETED"].includes(b.status) ? await emergencyVault(user, b.id) : null;
   const proposals = ["IN_PROGRESS", "COMPLETED"].includes(b.status) ? await db.medProposal.findMany({ where: { parentId: b.parentId, status: "PENDING" }, orderBy: { createdAt: "asc" } }) : [];
   return (
@@ -54,8 +58,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
 
       <section className="rounded-[14px] bg-sos-soft p-4"><h2 className="font-semibold text-sos">Medical alerts</h2><p><strong>Allergies:</strong> {p.allergies ?? "not recorded"}</p><p><strong>Conditions:</strong> {p.chronicConditions ?? "not recorded"}</p><p><strong>Blood group:</strong> {p.bloodGroup ?? "not recorded"}</p><p><strong>Emergency consent:</strong> {p.emergencyConsentSigned ? "signed" : "not signed"}</p></section>
 
-      <section className="card space-y-3 p-5"><p><span className="text-muted">Address:</span> {p.address}</p><p><span className="text-muted">Speaks:</span> {p.languages}</p>{b.specialNotes && <p><span className="text-muted">Notes:</span> {b.specialNotes}</p>}
-        <div className="flex flex-wrap gap-2">{p.phone && <a className="btn btn-quiet" href={`tel:${p.phone.replace(/\s/g, "")}`}><Phone size={18} aria-hidden /> Call {firstName(p.fullName)}</a>}<a className="btn btn-quiet" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.address)}`}><MapPin size={18} aria-hidden /> Directions</a></div>
+      <section className="card space-y-3 p-5"><p><span className="text-muted">Address:</span> {p.address}</p>{home && <PinsMap label={`Map of ${firstName(p.fullName)}'s home`} pins={[{ ...home, label: `${firstName(p.fullName)}'s home`, color: RED }]} />}<p><span className="text-muted">Speaks:</span> {p.languages}</p>{b.specialNotes && <p><span className="text-muted">Notes:</span> {b.specialNotes}</p>}
+        <div className="flex flex-wrap gap-2">{p.phone && <a className="btn btn-quiet" href={`tel:${p.phone.replace(/\s/g, "")}`}><Phone size={18} aria-hidden /> Call {firstName(p.fullName)}</a>}<a className="btn btn-quiet" target="_blank" rel="noreferrer" href={home ? mapLink(home) : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.address)}`}><MapPin size={18} aria-hidden /> Directions</a></div>
       </section>
 
       <section className="card p-5"><h2 className="mb-1 font-semibold text-muted">Checklist</h2><Checklist id={b.id} items={parseJson(b.checklistJson, [])} locked={b.status === "REPORT_SENT"} /></section>

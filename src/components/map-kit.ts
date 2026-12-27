@@ -30,7 +30,7 @@ async function onGoogle(el: HTMLElement, at: Point, zoom: number, tap?: (p: Poin
     pins: (list) => { clear(); shown = list.map((p) => new maps.Marker({ map, position: { lat: p.lat, lng: p.lng }, title: p.label, icon: { path: maps.SymbolPath.CIRCLE, scale: 10, fillColor: p.color, fillOpacity: 1, strokeColor: "#fff", strokeWeight: 3 } })); },
     centre: () => ({ lat: map.getCenter().lat(), lng: map.getCenter().lng() }),
     go: (p, z) => { map.panTo({ lat: p.lat, lng: p.lng }); if (z) map.setZoom(z); },
-    fit: (list) => { const b = new maps.LatLngBounds(); for (const p of list) b.extend({ lat: p.lat, lng: p.lng }); map.fitBounds(b, 40); },
+    fit: (list) => { if (list.length === 1) { map.setCenter({ lat: list[0].lat, lng: list[0].lng }); map.setZoom(15); return; } const b = new maps.LatLngBounds(); for (const p of list) b.extend({ lat: p.lat, lng: p.lng }); map.fitBounds(b, 40); },
     remove: clear,
   };
 }
@@ -49,4 +49,7 @@ async function onOpen(el: HTMLElement, at: Point, zoom: number, tap?: (p: Point)
     remove: () => map.remove(),
   };
 }
-export const openMap = (el: HTMLElement, at: Point, zoom: number, tap?: (p: Point) => void) => (GOOGLE_KEY ? onGoogle(el, at, zoom, tap).catch(() => onOpen(el, at, zoom, tap)) : onOpen(el, at, zoom, tap));
+/** A map drawn while hidden, such as behind Easy Mode, comes out blank. So it waits until it can be seen. */
+const visible = (el: HTMLElement) => new Promise<void>((ok) => { const w = new ResizeObserver(() => { if (el.clientWidth) { w.disconnect(); ok(); } }); w.observe(el); });
+export const openMap = async (el: HTMLElement, at: Point, zoom: number, tap?: (p: Point) => void) => { await visible(el); return draw(el, at, zoom, tap); };
+const draw = (el: HTMLElement, at: Point, zoom: number, tap?: (p: Point) => void) => (GOOGLE_KEY ? onGoogle(el, at, zoom, tap).catch(() => onOpen(el, at, zoom, tap)) : onOpen(el, at, zoom, tap));

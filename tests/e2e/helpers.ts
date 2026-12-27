@@ -7,9 +7,9 @@ const silence = (c: BrowserContext) => c.addInitScript(() => {
   Object.defineProperty(window, "speechSynthesis", { configurable: true, value: { getVoices: () => voices, cancel() {}, speak(u: SpeechSynthesisUtterance) { setTimeout(() => u.onend?.(new Event("end") as SpeechSynthesisEvent), 0); } } });
 });
 export const test = base.extend<object, { quiet: void }>({
-  context: async ({ context }, use) => { await silence(context); await use(context); },
+  context: async ({ context }, use) => { await silence(context); await noTiles(context); await use(context); },
   // Tests open a second person's browser with browser.newContext, which must be silent as well.
-  quiet: [async ({ browser }, use) => { const make = browser.newContext.bind(browser); browser.newContext = async (o) => { const c = await make(o); await silence(c); return c; }; await use(); }, { scope: "worker", auto: true }],
+  quiet: [async ({ browser }, use) => { const make = browser.newContext.bind(browser); browser.newContext = async (o) => { const c = await make(o); await silence(c); await noTiles(c); return c; }; await use(); }, { scope: "worker", auto: true }],
 });
 
 /** Signs in as a demo person and opens their first page. */
@@ -36,4 +36,4 @@ export const contrast = (page: Page, selector: string) => page.locator(selector)
 });
 
 /** Map pictures come from the internet, which tests never use. */
-export const noTiles = (page: Page) => page.route(/tile\.openstreetmap\.org/, (r) => r.fulfill({ contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") }));
+export const noTiles = (page: Page | BrowserContext) => page.route(/tile\.openstreetmap\.org/, (r) => r.fulfill({ contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") }));

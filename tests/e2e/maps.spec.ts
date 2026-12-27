@@ -1,6 +1,6 @@
 import path from "node:path";
 import { expect, type Page } from "@playwright/test";
-import { as, noTiles, test } from "./helpers";
+import { as, mode, noTiles, test } from "./helpers";
 
 const shot = async (page: Page, name: string) => { if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `${name}.png`), fullPage: true }); };
 const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
@@ -60,4 +60,31 @@ test("a helper saves where they set out from", async ({ page }) => {
   const box = page.getByRole("dialog", { name: "Where you set out from" });
   await box.getByRole("button", { name: "Put the pin in the middle" }).click(); await box.getByRole("button", { name: "Save the pin" }).click();
   await expect(page.getByText("Your rough starting place is saved.")).toBeVisible();
+});
+
+test("the family finds the map in the menu, and sees the helper appear when they share", async ({ page, browser }) => {
+  await as(page, "clara", "/dashboard");
+  const dots = page.locator(".leaflet-container path.leaflet-interactive");
+  await expect(page.getByRole("region", { name: "Live location" })).toBeVisible();
+  await page.getByRole("link", { name: "Map", exact: true }).first().click();
+  await expect(page.getByRole("heading", { name: "Map", exact: true })).toBeVisible();
+  const { parents } = await (await page.request.get("/api/parents")).json();
+  const maria = parents.find((p: { fullName: string }) => p.fullName === "Maria Fernandes").id;
+  await page.context().addCookies([{ name: "p50_parent", value: maria, url: page.url() }]); await page.reload();
+  await expect(dots.first()).toBeVisible();
+  const phone = await browser.newContext({ geolocation: { latitude: 15.2901, longitude: 73.981 }, permissions: ["geolocation"], viewport: { width: 375, height: 800 } }), savio = await phone.newPage();
+  await as(savio, "savio", "/companion"); await savio.locator("a[href^='/companion/visit/']").first().click();
+  await savio.getByRole("switch", { name: /Share my location/ }).check();
+  await expect(savio.getByText("The family can see you on the map.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open in Google Maps" })).toHaveAttribute("href", /15\.2901/, { timeout: 15_000 });
+  await expect(page.getByText(/Savio is with Maria/)).toBeVisible(); await expect(dots).toHaveCount(2); await shot(page, "map-1280");
+  await page.setViewportSize({ width: 375, height: 850 }); await fits(page); await shot(page, "map-375");
+  const desk = await (await browser.newContext()).newPage(); await as(desk, "admin", "/admin/dispatch");
+  await expect(desk.getByRole("region", { name: "Map" }).locator("path.leaflet-interactive").first()).toBeVisible(); await shot(desk, "dispatch-map");
+  await savio.getByRole("switch", { name: /Share my location/ }).uncheck(); await expect(dots).toHaveCount(1, { timeout: 15_000 });
+});
+
+test("the map still draws after switching from Easy Mode", async ({ page }) => {
+  await as(page, "clara", "/dashboard"); await mode(page, "50+ Easy"); await page.reload(); await mode(page, "Family");
+  await expect(page.locator(".leaflet-tile-loaded").first()).toBeVisible();
 });

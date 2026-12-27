@@ -116,6 +116,7 @@ describe("SOS", () => {
   it("uses the member's own phone, takes a late position, and wipes it when closed", async () => {
     const mum = await db.parentProfile.findFirstOrThrow({ where: { memberCardNumber: "P50-MNG-1042" } }), at = { lat: 12.8712, lng: 74.8431, accuracy: 25 };
     await db.sosAlert.deleteMany({ where: { parentId: mum.id, status: "OPEN" } });
+    await db.parentProfile.update({ where: { id: mum.id }, data: { lat: null, lng: null } });
     await meera.ok("/api/sos", "POST", { parentId: mum.id });
     expect(await admin.ok("/admin/alerts")).toContain("no home pin and no position");
     expect((await meera.ok("/api/sos", "POST", { parentId: mum.id, at })).repeated).toBe(true);

@@ -6,7 +6,8 @@ import { CardActions } from "@/components/PrintButton";
 import { Consent } from "@/components/Consent";
 import { Feed } from "@/components/Feed";
 import { HomePinCard } from "@/components/HomePin";
-import { pointOf } from "@/lib/zones";
+import { LiveMap } from "@/components/LiveMap";
+import { AREA_AT, pointOf } from "@/lib/zones";
 import { LocationConsent } from "@/components/LocationConsent";
 import { LiveRefresh } from "@/components/LiveRefresh";
 import { MedList } from "@/components/MedList";
@@ -22,7 +23,7 @@ import { expiry } from "@/lib/doc-rules";
 import { db } from "@/lib/db";
 import { firstName, fmtDate, fmtDateTime, fmtTime, istDate, money } from "@/lib/format";
 import { REFILL_AT, toMedView } from "@/lib/meds";
-import { goWithoutParent, memberContext, nextVisit, seniorProps } from "@/lib/member";
+import { goWithoutParent, liveVisit, memberContext, nextVisit, seniorProps } from "@/lib/member";
 import { cardQr } from "@/lib/qr";
 
 export const metadata: Metadata = { title: "Home" };
@@ -35,7 +36,7 @@ export default async function Page() {
     db.visitExpense.aggregate({ where: { parentId: parent.id, paidBackAt: null }, _sum: { amountInr: true } }),
     db.careMessage.count({ where: { parentId: parent.id, fromTeam: true, readAt: null } }),
   ]);
-  const [asked, papers, proposals, visit, medRows, vital, feed, sub, sos, qr, senior, report, chai, memory] = await Promise.all([
+  const [asked, papers, proposals, visit, medRows, vital, feed, sub, sos, qr, senior, report, chai, memory, onMap] = await Promise.all([
     db.chaiEscalation.findMany({ where: { parentId: parent.id, dateKey: istDate() } }),
     db.emergencyVaultDoc.findMany({ where: { parentId: parent.id, expiresOn: { not: null } } }),
     db.medProposal.count({ where: { parentId: parent.id, status: "PENDING" } }),
@@ -50,6 +51,7 @@ export default async function Page() {
     db.visitReport.findFirst({ where: { publishedToFamilyAt: { not: null }, booking: { parentId: parent.id } }, orderBy: { publishedToFamilyAt: "desc" } }),
     todaysChai(parent.id),
     db.memoryPostcard.findFirst({ where: { parentId: parent.id }, orderBy: { createdAt: "desc" } }),
+    liveVisit(parent.id),
   ]);
   const meds = medRows.map(toMedView);
   const low = [...new Map(meds.filter((m) => m.daysLeft <= REFILL_AT).map((m) => [m.name, m])).values()];
@@ -96,6 +98,8 @@ export default async function Page() {
                 </Link>
               ) : <Empty>Nothing is booked. <Link href="/dashboard/book" className="link">Book a visit</Link>, or ask the helper to do it for you.</Empty>}
             </section>
+
+            <LiveMap key={parent.id} visit={onMap} member={name} home={pointOf(parent)} area={AREA_AT[parent.city]} />
 
             <section className="card p-5">
               <div className="mb-3 flex items-baseline justify-between gap-3"><h2 className="font-semibold text-muted">Medicines today</h2><p className="font-mono text-sm">{meds.filter((m) => m.taken).length} of {meds.length} taken</p></div>
