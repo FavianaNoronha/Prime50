@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { HttpError, body, rateLimit, route, visitorKey } from "@/lib/api";
-import { homeFor, startSession } from "@/lib/auth";
+import { nextStop, startSession } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { hashPassword, verifyPassword } from "@/lib/password";
 
@@ -15,5 +15,5 @@ export const POST = route(async (req) => {
   const ok = verifyPassword(password, user?.passwordHash ?? DUMMY);
   if (!user || !ok) throw new HttpError(401, "That email and password do not match.");
   await startSession(user);
-  return { home: homeFor(user.role) };
+  return { home: nextStop(user) };
 });

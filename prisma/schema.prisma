@@ -154,6 +154,12 @@ model User {
   role               Role              @default(PAYER)
   uiMode             UiMode            @default(FAMILY)
   passwordHash       String
+  codeSeed         String? // sealed. What the authenticator app makes its codes from
+  codeSetAt          DateTime? // empty until the first right code
+  codeStep           Int               @default(0) // the last 30 seconds a code was used for, so none works twice
+  codeFails          Int               @default(0)
+  codeLockedUntil    DateTime?
+  backupCodes        String? // hashes of the unused ones
   payerSegment       PayerSegment?
   country            String            @default("IN")
   currency           String            @default("INR")

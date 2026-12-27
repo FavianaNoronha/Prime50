@@ -136,7 +136,7 @@ GitHub stores this code but does not run it. `render.yaml` describes everything 
 1. Make the GitHub repository private.
 2. On Render choose New, then Blueprint, and pick the repository. Fill in the address and contact details it asks for.
 3. Copy `FILE_KEY` from Render to somewhere safe. Without it, stored documents cannot be opened again.
-4. In Render's shell run `npm run live:admin -- you@your-domain "Your Name"`. It prints a link, valid once, to choose the first admin password.
+4. In Render's shell run `npm run live:admin -- you@your-domain "Your Name"`. It prints a link, valid once, to choose the first admin password. Then it asks you to set up an authenticator app, because admins need a password and a code. If an admin loses their phone and backup codes, run it again with `--new-phone` at the end, once you are sure it is them.
 5. Add the keys below as each account is ready: Resend for password emails, WhatsApp, Razorpay.
 
 The live site refuses to start in demo mode, or with weak secrets, no https address or no permanent disk. Its log lists what is not connected yet. **Until WhatsApp and `OPS_WHATSAPP` are set, an SOS only shows on the desk's screen, so someone must be watching it.** It does not call 112.

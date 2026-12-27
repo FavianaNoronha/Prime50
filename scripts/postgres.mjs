@@ -6,6 +6,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } fro
 import { tmpdir } from "node:os";
 import path from "node:path";
 import EmbeddedPostgres from "embedded-postgres";
+import { codeFor, stepAt } from "../src/lib/totp.ts";
 import { LIVE, writeLiveSchema } from "./live-schema.mjs";
 
 const [task, name] = process.argv.slice(2), PORT = 54329, root = process.cwd();
@@ -55,7 +56,10 @@ async function live(dir) {
     is("SOS says when nobody was phoned", sos.status === 200 && JSON.parse(sos.text).reached === false);
     const made = String(run("npm", ["run", "-s", "live:admin", "--", "boss@example.com", "Boss"], env, "pipe")), token = /token=(\S+)/.exec(made)?.[1];
     cookie = "";
-    is("the first admin chooses a password from the link", (await go("/api/auth/reset", "POST", { token, password: "another-long-password" })).status === 200 && (await go("/admin")).status === 200);
+    is("the first admin chooses a password from the link", (await go("/api/auth/reset", "POST", { token, password: "another-long-password" })).status === 200);
+    is("a password alone does not open the desk", (await go("/admin")).status === 307 && (await go("/api/admin/companions")).status === 401);
+    const secret = /data-key="([A-Z2-7]{32})"/.exec((await go("/login/code")).text)?.[1];
+    is("the desk opens after the code from the phone", (await go("/api/auth/code", "POST", { code: codeFor(secret, stepAt(Date.now())) })).status === 200 && (await go("/admin")).status === 200);
     is("an admin cannot fake the time", (await go("/api/cron/chai-check?at=11:45", "POST")).status === 400);
     is("the account can be deleted", (cookie = "", await go("/api/auth/login", "POST", { email: "live@example.com", password: "a-long-password" })).status === 200 && (await go("/api/account", "DELETE", { password: "a-long-password" })).status === 200);
   } finally { process.kill(-server.pid, "SIGTERM"); }

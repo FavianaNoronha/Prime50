@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { HttpError, body, rateLimit, route } from "@/lib/api";
-import { homeFor, startSession } from "@/lib/auth";
+import { nextStop, startSession } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { hashPassword } from "@/lib/password";
 import { readResetToken } from "@/lib/reset-token";
@@ -12,5 +12,5 @@ export const POST = route(async (req) => {
   const done = user && (await db.user.updateMany({ where: { id: user.id, passwordHash: user.passwordHash }, data: { passwordHash: hashPassword(password) } }));
   if (!user || !done?.count) throw new HttpError(400, "This link has run out or was already used. Please ask for a new one.");
   await startSession(await db.user.findUniqueOrThrow({ where: { id: user.id } }));
-  return { home: homeFor(user.role) };
+  return { home: nextStop(user) };
 });
