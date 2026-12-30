@@ -248,6 +248,7 @@ model ParentProfile {
   medProposals  MedProposal[]
   circle        FamilyLink[]
   tasks         FamilyTask[]
+  visitRequests VisitRequest[]
   medReminders  MedReminder[]
   expenses      VisitExpense[]
   careMessages  CareMessage[]
@@ -1039,6 +1040,36 @@ model FamilyLink {
 }
 
 /// The family's shared to-do list.
+/// An extra part of the app that is on or off, everywhere or in one area. Without a row the default in src/lib/features.ts counts.
+model FeatureSwitch {
+  id        String   @id @default(cuid())
+  key       String
+  area      String   @default("ALL") // ALL, or a City
+  on        Boolean
+  updatedBy String
+  updatedAt DateTime @updatedAt
+
+  @@unique([key, area])
+}
+
+/// A visit a member would like that their plan does not cover. The family says yes or no.
+model VisitRequest {
+  id          String        @id @default(cuid())
+  parentId    String
+  parent      ParentProfile @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  serviceType ServiceType
+  scheduledAt DateTime
+  place       String
+  notes       String?
+  answer      String? // BOOKED or NO. Empty while the family has not answered
+  answeredBy  String?
+  answeredAt  DateTime?
+  bookingId   String?
+  createdAt   DateTime      @default(now())
+
+  @@index([parentId, answer])
+}
+
 model FamilyTask {
   id        String        @id @default(cuid())
   parentId  String

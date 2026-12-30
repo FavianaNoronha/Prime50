@@ -1,3 +1,5 @@
+import type { Switches } from "@/lib/features";
+
 /** Three small still lifes for the days between visits. */
 const Art = ({ children }: { children: React.ReactNode }) => <svg viewBox="0 0 320 200" className="block w-full" aria-hidden focusable="false">{children}</svg>;
 const Chai = () => (
@@ -11,11 +13,16 @@ const Tape = () => (
 const Paper = () => (
   <Art><rect width="320" height="200" fill="#f4a9bf" /><rect x="70" y="-10" width="180" height="220" rx="14" fill="#fffaf0" /><rect x="236" y="-10" width="14" height="220" fill="#eadfca" /><g transform="rotate(3 160 100)"><rect x="100" y="34" width="116" height="142" fill="#d8c9a6" transform="translate(4 5)" /><rect x="100" y="34" width="116" height="142" fill="#fdf8ea" /><path d="M112 50h92" stroke="#1c1712" strokeWidth="9" /><path d="M112 62h92" stroke="#1c1712" strokeWidth="2" /><path d="M112 78h56M112 90h48M112 102h56" stroke="#8a7a60" strokeWidth="4" /><path d="M112 116h92v44h-92ZM112 131h92M112 146h92M135 116v44M158 116v44M181 116v44" fill="none" stroke="#0f6a5e" strokeWidth="2.500" /><rect x="178" y="74" width="26" height="30" fill="#0f6a5e" /></g><circle cx="140" cy="34" r="11" fill="#a61b1b" /><circle cx="137" cy="31" r="4" fill="#e06a5a" /></Art>
 );
+const Pills = () => (
+  <Art><rect width="320" height="200" fill="#a9dcd8" /><rect y="150" width="320" height="50" fill="#0f6a5e" /><rect x="44" y="78" width="232" height="76" rx="12" fill="#fff" /><path d="M121 78v76M199 78v76" stroke="#cddbd3" strokeWidth="4" /><circle cx="82" cy="118" r="17" fill="#f5b941" /><circle cx="160" cy="118" r="17" fill="#c4532f" /><circle cx="238" cy="118" r="17" fill="none" stroke="#8a9a93" strokeWidth="4" strokeDasharray="6 6" /><path d="M74 118l6 7 11-14M152 118l6 7 11-14" fill="none" stroke="#111816" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></Art>
+);
 const ITEMS = [
-  [Chai, "Morning Chai & Radio", "The day's weather, medicines and visits, read aloud. One tap tells you the chai is on and all is well."],
-  [Tape, "Yaadein voice postcards", "A new question each week. They answer in their own language, and you keep the recording."],
-  [Paper, "The Sunday Fridge Gazette", "The week on one large-print sheet, with a code that calls you when it is scanned."],
+  [Chai, "Morning Chai & Radio", "The day's weather, medicines and visits, read aloud. One tap tells you the chai is on and all is well.", "radio"],
+  [Chai, "I am well today", "One tap in the morning tells you all is well. If they usually tap and one day do not, our team calls them.", "no-radio"],
+  [Pills, "Medicines, ticked off", "They tick each one as they take it. You can ask to be told when one is missed.", null],
+  [Tape, "Yaadein voice postcards", "A new question each week. They answer in their own language, and you keep the recording.", "yaadein"],
+  [Paper, "The Sunday Fridge Gazette", "The week on one large-print sheet, with a code that calls you when it is scanned.", "gazette"],
 ] as const;
-export const Moments = () => (
-  <div className="mt-8 grid gap-6 md:grid-cols-3">{ITEMS.map(([Pic, t, x]) => <article key={t} className="overflow-hidden rounded-[22px] bg-white"><Pic /><div className="p-5"><h3 className="display text-3xl">{t}</h3><p className="mt-2 text-ink-2">{x}</p></div></article>)}</div>
+export const Moments = ({ on }: { on: Switches }) => (
+  <div className="mt-8 grid gap-6 md:grid-cols-[repeat(auto-fit,minmax(17rem,1fr))]">{ITEMS.filter(([, , , k]) => !k || (k === "no-radio" ? !on.radio : on[k])).map(([Pic, t, x]) => <article key={t} className="overflow-hidden rounded-[22px] bg-white"><Pic /><div className="p-5"><h3 className="display text-3xl">{t}</h3><p className="mt-2 text-ink-2">{x}</p></div></article>)}</div>
 );

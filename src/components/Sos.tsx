@@ -85,6 +85,7 @@ export function SosButton({ parentId, contactName, contactPhone, className, chil
               <p className="font-mono text-[110px] font-bold leading-none" aria-live="assertive">{left}</p>
               <button type="button" className="btn min-h-[76px] bg-white text-[24px] text-[#7f1d1d]" onClick={() => void send()}>Send now</button>
               <button type="button" className="btn min-h-[76px] border-2 border-white text-[24px] text-white" onClick={close}>Cancel, I am fine</button>
+              <a href="tel:112" className="btn min-h-[60px] text-[22px] text-white underline"><PhoneCall size={26} aria-hidden /> Call 112 now</a>
             </>
           )}
           {phase === "sending" && <><h2 className="text-[34px] font-bold">Sending your alert</h2><a href="tel:112" className="btn min-h-[76px] bg-white text-[24px] text-[#7f1d1d]"><PhoneCall size={28} aria-hidden /> Call 112</a></>}

@@ -18,8 +18,8 @@ export function rideFor(t: ServiceType, ride?: Ride, vehicle?: Vehicle): { ride:
 const cap = `₹${SPEND_CAP_INR.toLocaleString("en-IN")}`;
 export const RIDES: Record<Ride, { label: string; help: string }> = {
   FAMILY: { label: "The family books and pays", help: "Book it in your own app, even from abroad, or pay the driver at the end." },
-  HELPER: { label: "The companion books it", help: `They pay the fare and add the receipt. You pay back exactly that, with nothing added. Their limit is ${cap} a visit for everything they buy.` },
-  OWN_DRIVER: { label: "Our own driver takes them", help: "The companion sits with them and does not drive." },
+  HELPER: { label: "The helper books it", help: `They pay the fare and add the receipt. You pay back exactly that, with nothing added. Their limit is ${cap} a visit for everything they buy.` },
+  OWN_DRIVER: { label: "Our own driver takes them", help: "The helper sits with them and does not drive." },
   NONE: { label: "No ride needed", help: "It is at home or a short walk away." },
 };
 export const VEHICLES: Record<Vehicle, { label: string; help: string }> = {
@@ -30,7 +30,7 @@ const word = (v: string | null) => (v === "AUTO" ? "auto" : "cab");
 /** One sentence for the family. */
 export function rideLine(b: { ride: string | null; vehicle: string | null }) {
   if (b.ride === "FAMILY") return `You book and pay for the ${word(b.vehicle)}.`;
-  if (b.ride === "HELPER") return `The companion books the ${word(b.vehicle)}. You pay back the exact fare, with nothing added.`;
+  if (b.ride === "HELPER") return `The helper books the ${word(b.vehicle)}. You pay back the exact fare, with nothing added.`;
   return b.ride === "OWN_DRIVER" ? "Your own driver takes them." : b.ride === "NONE" ? "No ride is needed." : null;
 }
 /** The same for the companion, as an instruction. */

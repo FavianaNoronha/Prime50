@@ -1,48 +1,33 @@
 "use client";
 import { useState } from "react";
-import { CalendarHeart, Mic, Pill, ShieldAlert, Siren } from "lucide-react";
-import { setUiMode, type Mode } from "@/components/UiMode";
+import { CalendarPlus, LayoutGrid, PhoneCall, Pill, Siren, Sun } from "lucide-react";
+import { BRAND } from "@/lib/catalog";
 
-/** A scaled sample of both screens, so visitors can compare before signing up. */
+/** A scaled sample of both home screens, so visitors can compare before signing up. */
 export function UiPreview() {
-  const [mode, setMode] = useState<Mode>("family");
+  const [who, setWho] = useState<"family" | "member">("family");
+  const pick = (w: typeof who, label: string) => <button type="button" aria-pressed={who === w} className={`btn ${who === w ? "btn-primary" : "btn-quiet"}`} onClick={() => setWho(w)}>{label}</button>;
   return (
     <div className="grid items-center gap-8 lg:grid-cols-[1fr_1.2fr]">
       <div>
-        <h2 className="display text-4xl sm:text-5xl">One app, two ways to see it</h2>
-        <p className="mt-4 max-w-prose text-ink-2">You want charts, dates and receipts. Your mother wants big buttons and someone to talk to. One tap switches the whole app, and both of you see the same visits and medicines.</p>
-        <div className="mt-6 flex flex-wrap gap-2" role="group" aria-label="Preview">
-          <button type="button" aria-pressed={mode === "family"} className={`btn ${mode === "family" ? "btn-primary" : "btn-quiet"}`} onClick={() => setMode("family")}>Family Mode</button>
-          <button type="button" aria-pressed={mode === "senior"} className={`btn ${mode === "senior" ? "btn-primary" : "btn-quiet"}`} onClick={() => setMode("senior")}>50+ Easy Mode</button>
-        </div>
-        <button type="button" className="link mt-4 cursor-pointer text-left" onClick={() => setUiMode(document.documentElement.dataset.uiMode === "senior" ? "family" : "senior")}>Switch this whole page instead</button>
+        <h2 className="display text-4xl sm:text-5xl">Your mother&rsquo;s screen is simpler than yours</h2>
+        <p className="mt-4 max-w-prose text-ink-2">She sees today, four large buttons and an Emergency button that never moves. You see whether she is well, what needs you and the next visit. Both of you see the same visits and medicines.</p>
+        <div className="mt-6 flex flex-wrap gap-2" role="group" aria-label="Preview">{pick("family", "Your screen")}{pick("member", "Her screen")}</div>
       </div>
-      <div className="mx-auto w-full max-w-[540px] rounded-[22px] bg-sage p-4 sm:p-6" aria-live="polite">
-        {mode === "family" ? (
-          <div className="grid gap-3 text-[14px] sm:grid-cols-2">
-            <div className="rounded-xl bg-white p-4 sm:col-span-2">
-              <p className="text-muted">Next visit</p>
-              <p className="font-semibold">Mum, KMC Attavar, tomorrow 10:00 AM</p>
-              <p className="text-muted">Sharmila S., speaks Tulu and Konkani</p>
-            </div>
-            <div className="rounded-xl bg-white p-4">
-              <p className="text-muted">Blood pressure</p>
-              <p className="font-mono text-[20px] font-semibold">130/82</p>
-              <svg viewBox="0 0 120 34" className="mt-2 w-full" aria-hidden><polyline points="2,20 20,17 38,11 56,8 74,5 92,17 118,27" fill="none" stroke="#0F6A5E" strokeWidth="2" /></svg>
-            </div>
-            <div className="rounded-xl bg-white p-4">
-              <p className="text-muted">Medicines today</p>
-              <p className="font-mono text-[20px] font-semibold">3 of 4</p>
-              <p className="mt-2 text-[#7a3517]">Telmisartan: 6 days left</p>
-            </div>
+      <div className="mx-auto w-full max-w-[420px] rounded-[22px] bg-sage p-4 sm:p-6" aria-live="polite">
+        {who === "family" ? (
+          <div className="grid gap-3 text-[16px]">
+            <div className="rounded-xl bg-white p-4"><p><strong>Meera is well.</strong> Checked in at 8:10 AM.</p><p className="mt-1"><strong>3 of 4</strong> medicines taken today</p></div>
+            <div className="rounded-xl bg-[#ffeccb] p-4"><p className="font-semibold">Needs you</p><p>Telmisartan runs out in 6 days.</p></div>
+            <div className="rounded-xl bg-white p-4"><p className="text-muted">Next visit</p><p className="font-semibold">Tomorrow, 10:00 AM</p><p>Sharmila S. takes her to the doctor</p></div>
           </div>
         ) : (
           <div className="grid gap-3 text-[20px] font-bold">
-            <div className="flex min-h-[72px] items-center gap-4 rounded-xl bg-[#0a4d44] px-5 text-white"><Mic size={32} aria-hidden /> Talk to your helper</div>
-            {([[CalendarHeart, "Your next visit"], [Pill, "Today's medicines"], [ShieldAlert, "Check a suspicious call"]] as const).map(([Icon, t]) => (
-              <div key={t} className="flex min-h-[64px] items-center gap-4 rounded-xl border-2 border-[#111816] bg-white px-5"><Icon size={30} aria-hidden /> {t}</div>
-            ))}
-            <div className="flex min-h-[72px] items-center gap-4 rounded-xl bg-[#991b1b] px-5 text-white"><Siren size={32} aria-hidden /> Emergency SOS</div>
+            <div className="rounded-xl border-2 border-[#111816] bg-white px-4 py-3"><p>Tomorrow, 10:00 AM</p><p className="flex items-center gap-2 font-normal"><Pill size={24} aria-hidden /> 1 medicine left today</p></div>
+            <div className="flex min-h-[64px] items-center justify-center gap-3 rounded-xl bg-[#0a4d44] px-4 text-white"><Sun size={28} aria-hidden /> I am well today</div>
+            <div className="flex min-h-[64px] items-center justify-center gap-3 rounded-xl border-2 border-[#111816] bg-white px-4"><CalendarPlus size={28} aria-hidden /> Book a helper</div>
+            <div className="grid grid-cols-2 gap-3">{([[PhoneCall, `Call ${BRAND}`], [LayoutGrid, "More"]] as const).map(([Icon, t]) => <div key={t} className="flex min-h-[64px] items-center justify-center gap-2 rounded-xl border-2 border-[#111816] bg-white px-2 text-[18px]"><Icon size={24} aria-hidden /> {t}</div>)}</div>
+            <div className="flex min-h-[64px] items-center justify-center gap-3 rounded-xl bg-[#991b1b] px-4 text-white"><Siren size={28} aria-hidden /> Emergency SOS</div>
           </div>
         )}
       </div>

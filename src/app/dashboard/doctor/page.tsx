@@ -1,6 +1,5 @@
 import type { CSSProperties } from "react";
 import type { Metadata } from "next";
-import { EasyBar } from "@/components/MemberShell";
 import { ParentSwitcher } from "@/components/ParentSwitcher";
 import { PrintNow } from "@/components/PrintButton";
 import { PageHead } from "@/components/bits";
@@ -30,7 +29,6 @@ export default async function Page() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 pb-28">
       <div className="no-print">
-        <EasyBar user={user} parent={p} />
         <PageHead title="Summary for the doctor" sub="One page to print or send before an appointment."><div className="flex flex-wrap gap-2"><ParentSwitcher parents={parents.map((x) => ({ id: x.id, name: firstName(x.fullName) }))} current={p.id} /><PrintNow>Print or save as PDF</PrintNow></div></PageHead>
       </div>
       <article className="print-sheet doctor" style={{ "--gz": fit } as CSSProperties} aria-label="Summary for the doctor">
@@ -43,7 +41,7 @@ export default async function Page() {
         </div>
         <section><h3>Recent visits</h3>{reports.length ? reports.map((r) => <p key={r.id}><b>{fmtDate(r.booking.scheduledAt)}, {r.booking.hospitalOrLocation}.</b> {cut(r.aiSummaryEn, 300)}</p>) : <p>No reports yet.</p>}</section>
         <section><h3>What we want to ask today</h3><div className="doc-line" /><div className="doc-line" /><div className="doc-line" /></section>
-        <footer>Made on {fmtDate(new Date())} from what the family and companions wrote in {BRAND}. Home readings, not a medical opinion. Please check against the prescriptions.</footer>
+        <footer>Made on {fmtDate(new Date())} from what the family and helpers wrote in {BRAND}. Home readings, not a medical opinion. Please check against the prescriptions.</footer>
       </article>
     </div>
   );

@@ -11,7 +11,6 @@ import { LiveMap } from "@/components/LiveMap";
 import { AREA_AT, pointOf } from "@/lib/zones";
 import { LiveRefresh } from "@/components/LiveRefresh";
 import { LocationConsent } from "@/components/LocationConsent";
-import { EasyBar } from "@/components/MemberShell";
 import { ReportView } from "@/components/ReportView";
 import { FamilyReview, StampReview, type SavedReview } from "@/components/Reviews";
 import { SpendingList } from "@/components/Spending";
@@ -60,11 +59,10 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 pb-28">
       {live && <LiveRefresh seconds={6} />}
-      <EasyBar user={user} parent={b.parent} />
       <PageHead title={`${s.name} for ${firstName(b.parent.fullName)}`} sub={`${fmtDateTime(b.scheduledAt)}, ${b.doctorName ? `${b.doctorName}, ` : ""}${b.hospitalOrLocation}`} />
       {b.overtimeStatus === "REQUESTED" && b.status === "IN_PROGRESS" && b.companion && <OvertimeAsk id={b.id} companion={firstName(b.companion.user.name)} member={first} price={overtimePrice(b.currency, sub?.planTier)} currency={b.currency} />}
       {refusal && b.companion && <section role="alert" className="mb-6 space-y-3 rounded-[14px] bg-clay-soft p-4"><p className="text-lg font-semibold">{firstName(b.companion.user.name)} is at the door, but {first} would rather not go</p><p>{refusal.note ? <>&ldquo;{refusal.note}&rdquo; </> : null}A word from you often helps. Arrived at {fmtTime(refusal.createdAt)}. {refusal.lat !== null && <a className="link" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${refusal.lat},${refusal.lng}`}>Where they are</a>}{refusal.photoUrl && <> <a className="link" target="_blank" rel="noreferrer" href={refusal.photoUrl}>Photo</a></>}</p><div className="flex flex-wrap gap-3"><CallLink phone={b.parent.phone} className="btn btn-primary">Call {first}</CallLink><CallLink phone={b.companion.user.phone}>Call {firstName(b.companion.user.name)}</CallLink><CancelVisit id={b.id} reason="PARENT_REFUSED_AT_DOOR" label="Let them stay home" title="Let them stay home?" confirm="End this visit" /></div></section>}
-      {b.escalatedAt && live && <p role="alert" className="mb-6 rounded-[14px] bg-sos p-4 font-semibold text-white">A medical emergency was raised at {fmtTime(b.escalatedAt)}. Our emergency desk is on it, and {b.companion?.user.name ?? "your companion"} is with {first}.</p>}
+      {b.escalatedAt && live && <p role="alert" className="mb-6 rounded-[14px] bg-sos p-4 font-semibold text-white">A medical emergency was raised at {fmtTime(b.escalatedAt)}. Our emergency desk is on it, and {b.companion?.user.name ?? "your helper"} is with {first}.</p>}
       {missed?.companion && ["PENDING", "ASSIGNED", "EN_ROUTE"].includes(b.status) && <Replacement missed={firstName(missed.companion.user.name)} now={b.companion && { name: b.companion.user.name, photo: b.companion.photoUrl, phone: b.companion.user.phone }} eta={b.etaAt && fmtTime(b.etaAt)} visitAt={fmtTime(b.scheduledAt)} nameBy={b.backupDueAt && fmtTime(b.backupDueAt)} />}
       {b.companion && ["ASSIGNED", "EN_ROUTE"].includes(b.status) && <section className="mb-6 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-[14px] bg-sage p-4"><p><span className="block text-sm">Start code</span><strong className="font-mono text-3xl tracking-[0.2em]">{startCode(b)}</strong></p><p className="min-w-0 flex-1 basis-60">Check the face against the photo, then give this to {firstName(b.companion.user.name)} at the door. Never give it over the phone.</p></section>}
       {due > 0 && <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-[14px] bg-clay-soft p-4"><p><strong>{money(due, b.currency)} to pay</strong>{b.status === "CANCELLED" ? " for the late cancellation." : !baseDue(b) ? " for the extra time." : b.paymentStatus === "PAY_LATER_INVOICE" ? ". The visit goes ahead, and you can pay after." : " before the visit."}</p><PayButton what={{ kind: "booking", bookingId: b.id }} currency={b.currency}>Pay now</PayButton></div>}
@@ -85,7 +83,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
                         {st === "EN_ROUTE" && now && b.etaAt && !b.arrivedAt && <p className="font-normal">Expected by {fmtTime(b.etaAt)}</p>}
                         {st === "IN_PROGRESS" && done && b.startProof && <p className="text-sm font-normal">{b.startProof === "CODE" ? "Started with your code" : "Started without the code"}</p>}
                         {st === "EN_ROUTE" && b.arrivedAt && <p className="font-normal">Arrived at {fmtTime(b.arrivedAt)}</p>}
-                        {st === "PENDING" && now && <p className="text-sm font-normal">{b.offers.length ? "We have asked a companion and are waiting for their answer." : "We are looking for the right companion."}</p>}
+                        {st === "PENDING" && now && <p className="text-sm font-normal">{b.offers.length ? "We have asked a helper and are waiting for their answer." : "We are looking for the right helper."}</p>}
                         {st === "IN_PROGRESS" && done && b.checkInLat != null && <a className="link inline-flex items-center gap-1 text-sm" target="_blank" rel="noreferrer" href={`https://www.openstreetmap.org/?mlat=${b.checkInLat}&mlon=${b.checkInLng}#map=16/${b.checkInLat}/${b.checkInLng}`}><MapPin size={15} aria-hidden /> Check-in location</a>}
                       </div>
                     </li>
@@ -105,7 +103,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
 
         <div className="space-y-6">
           <section className="card p-5">
-            <h2 className="mb-3 font-semibold text-muted">Companion</h2>
+            <h2 className="mb-3 font-semibold text-muted">Helper</h2>
             {b.companion ? (
               <>
                 {b.helperNote && live && !missed && <p className="mb-3 rounded-lg bg-clay-soft p-3">{b.helperNote}{!rescheduleProblem(b) && " You can also move the visit to another day."}</p>}

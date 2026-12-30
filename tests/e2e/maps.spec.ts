@@ -63,11 +63,10 @@ test("a helper saves where they set out from", async ({ page }) => {
   await expect(page.getByText("Your rough starting place is saved.")).toBeVisible();
 });
 
-test("the family finds the map in the menu, and sees the helper appear when they share", async ({ page, browser }) => {
+test("the family opens the map, and sees the helper appear when they share", async ({ page, browser }) => {
   await as(page, "clara", "/dashboard");
   const dots = page.locator(".leaflet-container path.leaflet-interactive");
-  await expect(page.getByRole("region", { name: "Live location" })).toBeVisible();
-  await page.getByRole("link", { name: "Map", exact: true }).first().click();
+  await page.goto("/dashboard/map");
   await expect(page.getByRole("heading", { name: "Map", exact: true })).toBeVisible();
   const { parents } = await (await page.request.get("/api/parents")).json();
   const maria = parents.find((p: { fullName: string }) => p.fullName === "Maria Fernandes").id;
@@ -85,7 +84,7 @@ test("the family finds the map in the menu, and sees the helper appear when they
   await savio.getByRole("switch", { name: /Share my location/ }).uncheck(); await expect(dots).toHaveCount(1, { timeout: 15_000 });
 });
 
-test("the map still draws after switching from Easy Mode", async ({ page }) => {
-  await as(page, "clara", "/dashboard"); await mode(page, "50+ Easy"); await page.reload(); await mode(page, "Family");
+test("the map still draws after changing the text size", async ({ page }) => {
+  await as(page, "clara", "/dashboard/map"); await mode(page, "Large"); await page.reload(); await mode(page, "Normal");
   await expect(page.locator(".leaflet-tile-loaded").first()).toBeVisible();
 });

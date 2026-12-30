@@ -2,24 +2,24 @@ import { BRAND } from "@/lib/catalog";
 import type { Metadata } from "next";
 import { Check } from "lucide-react";
 import { ActionButton } from "@/components/ActionButton";
-import { EasyBar } from "@/components/MemberShell";
 import { ConnectPhone, PracticeChat } from "@/components/WhatsappTools";
 import { PageHead } from "@/components/bits";
 import { db } from "@/lib/db";
 import { firstName, fmtDate } from "@/lib/format";
 import { withParent } from "@/lib/member";
 import { whatsappLive } from "@/lib/whatsapp";
+import { pageOn } from "@/lib/switches";
 
 export const metadata: Metadata = { title: "WhatsApp" };
 
 export default async function Page() {
   const { user, parents, parent } = await withParent();
+  await pageOn("whatsapp", parent.city);
   const links = await db.whatsappLink.findMany({ where: { phone: { not: null }, OR: [{ userId: user.id }, { parentId: { in: parents.map((p) => p.id) } }] }, include: { parent: true, user: true }, orderBy: { linkedAt: "desc" } });
   const mine = links.some((l) => l.userId === user.id && (user.role === "PARENT" ? l.parentId === parent.id : !l.parentId));
   const others = user.role === "PAYER" ? parents.filter((p) => p.relation !== "Self" && !links.some((l) => l.parentId === p.id)) : [];
   return (
     <div className="mx-auto max-w-3xl px-4 py-8 pb-28">
-      <EasyBar user={user} parent={parent} />
       <PageHead title="WhatsApp" sub={`Forward a prescription, a lab report or a worrying message, and ${BRAND} takes it from there.`} />
       <div className="space-y-6">
         {!whatsappLive() && <p className="rounded-[14px] bg-clay-soft p-4"><strong>Not connected to WhatsApp yet.</strong> {BRAND} needs its own WhatsApp Business account first. {process.env.NEXT_PUBLIC_DEMO_MODE === "true" && "Until then, you can try it in the practice chat below."}</p>}

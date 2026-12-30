@@ -15,6 +15,7 @@ import { contactOf } from "./phone";
 import { doctorAt } from "./doctors";
 import { needsRide, rideFor, rideTask, type Ride, type Vehicle } from "./rides";
 import { startCode } from "./start-code";
+import { assertOffered } from "./switches";
 
 export const activePlan = (payerId: string) =>
   db.subscription.findFirst({ where: { payerId, status: "ACTIVE", renewsAt: { gt: new Date() } }, orderBy: { createdAt: "desc" } });
@@ -52,6 +53,7 @@ export async function createBooking(user: User, input: NewBooking) {
   const payer = await db.user.findUniqueOrThrow({ where: { id: parent.payerId } });
   const problem = visitTimeProblem(input.serviceType, input.scheduledAt);
   if (problem) throw new HttpError(400, problem);
+  await assertOffered(input.serviceType, parent.city);
 
   let price = servicePrice(input.serviceType, payer.currency);
   const sub = await activePlan(payer.id);
@@ -64,6 +66,9 @@ export async function createBooking(user: User, input: NewBooking) {
   // With visits used up, an urgent visit is still booked and goes on the invoice.
   const useCredit = price > 0 && input.payWith === "credit" && !(grace && sub!.creditsRemaining < 1);
   if (useCredit && !sub) throw new HttpError(400, "There is no active plan to use. Please choose another way to pay.");
+
+  // A member may use the plan. What costs extra is for the person who pays to decide. See visit-requests.ts.
+  if (user.role === "PARENT" && price > 0 && !useCredit) throw new HttpError(403, `This costs extra, so ${firstName(payer.name)} needs to say yes first.`);
 
   const key = slotKey(parent.id, input.serviceType, input.scheduledAt), already = "This visit is already booked. You can see it under Visits.";
   if (await db.booking.findUnique({ where: { slotKey: key } })) throw new HttpError(409, already);
@@ -120,7 +125,7 @@ export async function createBooking(user: User, input: NewBooking) {
   });
   await notifyFamily(
     parent,
-    `Booked: ${service(input.serviceType).name} for ${parent.fullName} on ${fmtDateTime(booking.scheduledAt)} at ${booking.hospitalOrLocation}${doctorName ? `, with ${doctorName}` : ""}. We will tell you as soon as a companion is assigned.`,
+    `Booked: ${service(input.serviceType).name} for ${parent.fullName} on ${fmtDateTime(booking.scheduledAt)} at ${booking.hospitalOrLocation}${doctorName ? `, with ${doctorName}` : ""}. We will tell you as soon as a helper is assigned.`,
     booking.id,
   );
   await offerNext(booking.id);
@@ -145,10 +150,10 @@ async function checkCancel(user: User, b: Full, reason?: UserReason) {
   } else await assertParent(user, b.parentId);
   if (!["PENDING", "ASSIGNED", "EN_ROUTE"].includes(b.status)) throw new HttpError(400, "This visit has already started, so it cannot be cancelled here. Please call us.");
   if (reason === "COMPANION_NO_SHOW") {
-    if (!b.companionId) throw new HttpError(400, "No companion was assigned to this visit yet.");
-    if (["PAYER", "PARENT"].includes(user.role) && Date.now() < b.scheduledAt.getTime() + NO_SHOW_AFTER_MIN * 60_000) throw new HttpError(400, `You can report this from ${NO_SHOW_AFTER_MIN} minutes after the visit time. Please call the companion first.`);
+    if (!b.companionId) throw new HttpError(400, "No helper was assigned to this visit yet.");
+    if (["PAYER", "PARENT"].includes(user.role) && Date.now() < b.scheduledAt.getTime() + NO_SHOW_AFTER_MIN * 60_000) throw new HttpError(400, `You can report this from ${NO_SHOW_AFTER_MIN} minutes after the visit time. Please call the helper first.`);
   }
-  if (reason === "PARENT_REFUSED_AT_DOOR" && !b.refusedAt) throw new HttpError(400, "The companion has not recorded reaching the door.");
+  if (reason === "PARENT_REFUSED_AT_DOOR" && !b.refusedAt) throw new HttpError(400, "The helper has not recorded reaching the door.");
 }
 
 /** What cancelling would cost right now, for the screen that asks "are you sure?". */
@@ -298,7 +303,7 @@ export async function moveBooking(user: User, bookingId: string, to: BookingStat
   });
   if (to === "COMPLETED" && b.companionId)
     await db.companionProfile.update({ where: { id: b.companionId }, data: { completedVisits: { increment: 1 } } });
-  const who = b.companion?.user.name ?? "Your companion";
+  const who = b.companion?.user.name ?? "Your helper";
   const parent = firstName(b.parent.fullName);
   await notifyFamily(
     b.parent,

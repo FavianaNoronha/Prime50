@@ -60,6 +60,14 @@ Use the **Demo: view as** list at the top of the page to become any of these peo
 - **Government help**: Elderline, the Ayushman card for people over 70, the life certificate and the old age pension, with official links. It never says that someone qualifies. Check `src/lib/schemes.ts` against the official pages every few months.
 - **Weak signal**: medicine ticks and chai check-ins made offline are kept on the phone and sent the same day. Health pages are never stored for offline use.
 
+### Extra parts, switched off to begin with
+
+Members see one simple home, a booking screen that needs only taps, and an Emergency button on every page. Families have four tabs: Home, Visits, Health and More.
+
+Everything else starts switched off: Yaadein, the radio, the Gazette, clubs, Voice Wellness, the member's assistant, the suspicious-call check, government benefits, the WhatsApp page, and five of the eight kinds of visit. The person who runs the team turns each one on under **Features** at the desk, everywhere or for one area. A part that is off is gone from the menus, its pages and its APIs, and its data is kept. SOS, check-ins, visits and complaints cannot be switched off.
+
+`FEATURES_DEFAULT="on"` starts with everything on. The older tests use it, and `tests/e2e/pilot.spec.ts` runs with everything off. The list is in `src/lib/features.ts`.
+
 ## What is simulated
 
 | Part | Today | To make it real |
@@ -226,7 +234,7 @@ npm test
 npm run test:e2e
 ```
 
-`npm test` runs the rule tests and the API tests. `npm run test:e2e` runs the browser journeys in the Google Chrome on your computer, in five silent groups side by side. Both build the app into a separate folder and use their own databases, so your demo data is not touched. `npm run test:unit` runs the rule tests alone, in under a second.
+`npm test` runs the rule tests and the API tests. `npm run test:e2e` runs the browser journeys in the Google Chrome on your computer, in six silent groups side by side. Both build the app into a separate folder and use their own databases, so your demo data is not touched. `npm run test:unit` runs the rule tests alone, in under a second.
 
 `npm run db:reset` wipes the local database and puts the demo families back.
 

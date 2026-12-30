@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { EasyBar } from "@/components/MemberShell";
 import { Empty, PageHead, StatusTag } from "@/components/bits";
 import { service } from "@/lib/catalog";
 import { db } from "@/lib/db";
@@ -16,7 +15,6 @@ export default async function Page() {
   const groups = [["Coming up", rows.filter((b) => !done.includes(b.status)).reverse()], ["Past", rows.filter((b) => done.includes(b.status))]] as const;
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 pb-28">
-      <EasyBar user={user} parent={parent} />
       <PageHead title="Visits"><Link href="/dashboard/book" className="btn btn-primary">Book a visit</Link></PageHead>
       {groups.map(([title, list]) => (
         <section key={title} className="mb-8">

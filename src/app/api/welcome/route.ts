@@ -6,6 +6,7 @@ import { visitTimeProblem } from "@/lib/booking-rules";
 import { createBooking } from "@/lib/bookings";
 import { fromIst } from "@/lib/format";
 import { assertEligible, assertPlace, createMember, createPayer, memberSchema, payerSchema } from "@/lib/join";
+import { assertOffered } from "@/lib/switches";
 
 const schema = z.object({
   visit: visitSchema,
@@ -22,6 +23,7 @@ export const POST = route(async (req) => {
   assertPlace(member);
   const scheduledAt = fromIst(visit.date, visit.time), problem = visitTimeProblem(visit.serviceType, scheduledAt);
   if (problem) throw new HttpError(400, problem);
+  await assertOffered(visit.serviceType, member.city);
   const user = await createPayer(account);
   const parent = await createMember(user, { ...member, ...(member.relation === "Self" ? { phone: account.phone } : { emergencyContactName: account.name, emergencyContactPhone: account.phone }) });
   await startSession(user);

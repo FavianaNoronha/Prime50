@@ -3,11 +3,15 @@ import { as, test } from "./helpers";
 
 test("a booking rings on the helper's phone, and the family sees who said yes", async ({ page, browser }) => {
   await as(page, "suresh", "/dashboard/book");
-  await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByLabel("Date", { exact: true }).fill(new Date(Date.now() + 9 * 864e5).toISOString().slice(0, 10));
-  await page.getByLabel("Hospital or clinic").fill("Offer Test Hospital");
-  await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByRole("button", { name: "Confirm booking" }).click();
+  await page.getByRole("button", { name: /Go to the doctor/ }).click();
+  await page.getByRole("button", { name: "Somewhere else" }).click();
+  await page.getByLabel("Name of the doctor or hospital").fill("Offer Test Hospital");
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "A later day" }).click();
+  await page.getByLabel("Choose the day").fill(new Date(Date.now() + 9 * 864e5).toISOString().slice(0, 10));
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "10:00 AM" }).click();
+  await page.getByRole("button", { name: "Yes, book it" }).click();
   await page.waitForURL(/\/dashboard\/visits\//);
   await expect(page.getByText("waiting for their answer")).toBeVisible();
   const phone = await browser.newContext({ viewport: { width: 375, height: 800 } }), nithin = await phone.newPage();

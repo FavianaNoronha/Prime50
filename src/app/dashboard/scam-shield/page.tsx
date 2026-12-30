@@ -1,19 +1,19 @@
 import type { Metadata } from "next";
-import { EasyBar } from "@/components/MemberShell";
 import { ScamForm } from "@/components/ScamForm";
 import { PageHead } from "@/components/bits";
 import { db } from "@/lib/db";
 import { fmtDateTime } from "@/lib/format";
 import { withParent } from "@/lib/member";
+import { pageOn } from "@/lib/switches";
 
 export const metadata: Metadata = { title: "Scam Shield" };
 
 export default async function Page() {
   const { user, parent } = await withParent();
+  await pageOn("scam_shield", parent.city);
   const checks = await db.scamCheckRequest.findMany({ where: { parentId: parent.id }, orderBy: { createdAt: "desc" }, take: 20 });
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 pb-28">
-      <EasyBar user={user} parent={parent} />
       <PageHead title="Scam Shield" sub="Paste a message or describe a call. You get an answer at once, and a person calls back if it looks risky." />
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <div className="card p-5"><ScamForm parentId={parent.id} /></div>

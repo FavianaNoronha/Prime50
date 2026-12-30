@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { ActionButton } from "@/components/ActionButton";
 import { CalendarList } from "@/components/CalendarList";
 import { InviteForm, RightsEditor, TaskList } from "@/components/FamilyTools";
-import { EasyBar } from "@/components/MemberShell";
 import { ParentSwitcher } from "@/components/ParentSwitcher";
 import { PageHead } from "@/components/bits";
 import { calendar } from "@/lib/circle";
@@ -24,7 +23,6 @@ export default async function Page() {
   const name = firstName(parent.fullName);
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 pb-28">
-      <EasyBar user={user} parent={parent} />
       <PageHead title="Family circle" sub={`Share the looking after of ${name} with brothers, sisters and others you trust.`}><ParentSwitcher parents={parents.map((p) => ({ id: p.id, name: firstName(p.fullName) }))} current={parent.id} /></PageHead>
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <div className="space-y-6">

@@ -21,10 +21,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ v
   ]);
   return (
     <div className="mx-auto max-w-2xl space-y-6 px-4 py-8 pb-28">
-      <Link href={homeFor(user.role)} className="only-senior btn btn-quiet w-fit">Home</Link>
       {cases.some((c) => c.status === "OPEN") && <LiveRefresh />}
       <PageHead title="Help and complaints" sub="You get a number and the name of the person who will answer. Before 5 pm, you hear back by 8 pm the same day. After that, by 11 the next morning." />
-      <p className="rounded-[14px] bg-sos-soft p-4">In danger, or someone is hurt? Call <a className="link font-semibold" href="tel:112">112</a> first.{!helper && " Then press SOS in the app."}</p>
+      <p className="rounded-[14px] bg-sos-soft p-4">In danger, or someone is hurt? Call <a className="link font-semibold" href="tel:112">112</a> first.{!helper && (user.role === "PARENT" ? " Then press the red Emergency button below." : " Then use the Emergency button in the app.")}</p>
       {cases.length > 0 && <section className="space-y-4" aria-label="Your cases">{cases.map((c) => (
         <article key={c.id} className="card p-5"><div className="flex flex-wrap items-start justify-between gap-2"><h2 className="font-semibold"><span className="font-mono">{c.number}</span> {c.topic}</h2><span className={`tag ${c.status === "OPEN" ? "tag-clay" : "tag-teal"}`}>{c.status === "OPEN" ? "Waiting for our answer" : c.status === "ANSWERED" ? "Answered" : "Settled"}</span></div>
           {c.status === "OPEN" && <p className="mt-1">{c.owner ? <><strong>{c.owner.name}</strong> will answer</> : "Our desk will answer"} by <strong>{dueText(c.dueAt)}</strong>.{c.lateAt && <span className="font-semibold text-sos"> We are late, and we are sorry. Our desk has been told again.</span>}</p>}

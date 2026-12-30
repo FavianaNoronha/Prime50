@@ -2,6 +2,7 @@ import { z } from "zod";
 import { HttpError, body, requireUser, route } from "@/lib/api";
 import { assertParent } from "@/lib/access";
 import { db } from "@/lib/db";
+import { assertOn } from "@/lib/switches";
 
 const schema = z.object({ optIn: z.boolean(), agreedBy: z.string().trim().max(80).optional() });
 
@@ -11,6 +12,7 @@ export const PATCH = route(async (req, { id }) => {
   const parent = await assertParent(user, id);
   const { optIn, agreedBy } = await body(req, schema);
   if (optIn) {
+    await assertOn("voice_wellness", parent.city);
     const isMember = user.role === "PARENT" || parent.relation === "Self";
     if (!isMember && parent.userId) throw new HttpError(403, `${parent.fullName} has their own login, so only they can switch this on.`);
     if (!isMember && (agreedBy?.length ?? 0) < 2) throw new HttpError(400, "Please ask the member to type their name.");

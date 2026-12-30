@@ -8,7 +8,7 @@ const PEOPLE: [string, string][] = [
   ["neha@demo.prime50.in", "Neha: Rohan's sister, invited to his family circle"],
   ["ananya@demo.prime50.in", "Ananya: daughter in Hyderabad, same city"],
   ["suresh@demo.prime50.in", "Col. Suresh: pays for himself, Udupi"],
-  ["meera@demo.prime50.in", "Meera, 68: member, 50+ Easy Mode"],
+  ["meera@demo.prime50.in", "Meera, 68: member, on their own phone"],
   ["sharmila@demo.prime50.in", "Sharmila: care companion, Mangalore"],
   ["nithin@demo.prime50.in", "Nithin: care companion, Udupi"],
   ["lakshmi@demo.prime50.in", "Lakshmi: nurse, Hyderabad"],

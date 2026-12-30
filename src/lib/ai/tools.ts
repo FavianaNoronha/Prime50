@@ -17,6 +17,7 @@ import { checkEligibility } from "../membership";
 import { notifyFamily } from "../notifications";
 import { analyzeScam } from "./scam";
 import type { Card, Pending } from "./cards";
+import { assertOffered, isOn } from "../switches";
 
 export interface ToolCtx {
   user: User;
@@ -32,7 +33,8 @@ export interface ToolResult {
 
 export async function recordScamCheck(parent: ParentProfile, text: string, callerNumber?: string) {
   const v = analyzeScam(text, callerNumber);
-  const needsHuman = v.level !== "LOW";
+  // The warning itself is always given. Our team only calls back while Scam Shield is on.
+  const needsHuman = v.level !== "LOW" && (await isOn("scam_shield", parent.city));
   if (needsHuman) {
     await db.scamCheckRequest.create({
       data: { parentId: parent.id, submittedText: text, callerNumber: callerNumber || null, aiRiskLevel: v.level, aiExplanation: [...v.reasons, v.advice].join(" ") },
@@ -135,6 +137,7 @@ export const TOOLS = {
       const parent = await getParent();
       const at = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(a.scheduledAt) ? a.scheduledAt : `${a.scheduledAt}+05:30`);
       if (at.getTime() < Date.now() + 30 * 60_000) throw new HttpError(400, "That time has passed or is too soon. Ask for a time at least 30 minutes from now.");
+      await assertOffered(a.serviceType, parent.city);
       const payer = await db.user.findUniqueOrThrow({ where: { id: parent.payerId } });
       const sub = await activePlan(payer.id);
       const amount = a.serviceType === "EMERGENCY_SUPPORT" && sub ? 0 : servicePrice(a.serviceType, payer.currency);

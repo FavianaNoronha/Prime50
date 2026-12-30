@@ -8,7 +8,7 @@ const fits = async (page: Page) => expect(await page.evaluate(() => document.doc
 
 test("a family saves a doctor, books a visit to them and chooses the ride", async ({ page }) => {
   test.slow(); await noTiles(page); await page.setViewportSize({ width: 375, height: 850 });
-  await as(page, "ananya", "/dashboard/health"); await mode(page, "Family");
+  await as(page, "ananya", "/dashboard/health"); await mode(page, "Normal");
   const box = page.getByRole("region", { name: "Doctors and insurance" });
   await box.getByLabel("Doctor’s name").fill("Dr. Sample Rao"); await box.getByLabel("Clinic or hospital").fill("Sample Heart Clinic");
   await box.getByRole("button", { name: "Save doctor" }).click();
@@ -22,7 +22,7 @@ test("a family saves a doctor, books a visit to them and chooses the ride", asyn
   await page.getByLabel("Date", { exact: true }).fill(new Date(Date.now() + 8 * 864e5).toISOString().slice(0, 10));
   await expect(page.getByRole("radio", { name: /family books and pays/ })).toBeChecked();
   await expect(page.getByRole("radio", { name: /scooter|two-wheeler|bike/i })).toHaveCount(0);
-  await page.getByRole("radio", { name: /companion books it/ }).check(); await page.getByRole("radio", { name: /^Auto/ }).check(); await fits(page); await shot(page, "ride-375");
+  await page.getByRole("radio", { name: /helper books it/ }).check(); await page.getByRole("radio", { name: /^Auto/ }).check(); await fits(page); await shot(page, "ride-375");
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByText("Dr. Sample Rao, Sample Heart Clinic")).toBeVisible(); await expect(page.getByText(/not in the total below/)).toBeVisible(); await shot(page, "ride-check-375");
   // The visit is booked first and paid for next. Paying has its own tests.
@@ -30,7 +30,7 @@ test("a family saves a doctor, books a visit to them and chooses the ride", asyn
   await page.goto(`/dashboard/visits/${(await booked.json()).booking.id}`);
 
   const ride = page.getByRole("region", { name: "The ride" });
-  await expect(ride).toContainText("The companion books the auto");
+  await expect(ride).toContainText("The helper books the auto");
   await ride.getByText("Change", { exact: true }).click(); await ride.getByLabel("Who arranges it?").selectOption("OWN_DRIVER"); await ride.getByRole("button", { name: "Save the ride" }).click();
   await expect(ride).toContainText("Your own driver takes them."); await fits(page); await shot(page, "visit-ride-375");
   await page.goto("/dashboard/doctor");

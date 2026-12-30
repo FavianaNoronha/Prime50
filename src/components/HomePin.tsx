@@ -84,7 +84,7 @@ export function HomePlace({ prefix = "", whose = "Home" }: { prefix?: string; wh
       <div><label className="label" htmlFor={`${prefix}address`}>{whose} address</label><input id={`${prefix}address`} name="address" className="field" required minLength={5} maxLength={300} /></div>
       <div><label className="label" htmlFor={`${prefix}pincode`}>Pincode</label><input id={`${prefix}pincode`} name="pincode" className="field" inputMode="numeric" pattern="[1-9][0-9]{5}" title="Six numbers" maxLength={6} value={pincode} onChange={(e) => setPincode(e.target.value)} /></div>
       <div className="space-y-3 sm:col-span-2">
-        {open && <><p className="font-semibold">Put a pin on the home</p><p className="text-sm text-muted">It takes a companion or an ambulance to the right door. We do not follow anyone&rsquo;s phone to find it.</p>
+        {open && <><p className="font-semibold">Put a pin on the home</p><p className="text-sm text-muted">It takes a helper or an ambulance to the right door. We do not follow anyone&rsquo;s phone to find it.</p>
         <PinPicker city={city} at={at} onPick={setAt} onPincode={setPincode} /></>}
         {open && at && <><input type="hidden" name="lat" value={at.lat} /><input type="hidden" name="lng" value={at.lng} /></>}
         {problem && ["outside", "later"].includes(problem.kind) ? <AreaWait key={`${city}${pincode}`} city={city} pincode={pincode} text={problem.text} /> : problem && <p role="alert" className="font-semibold text-sos">{problem.text}</p>}

@@ -20,7 +20,7 @@ export default function Page() {
       <Part title="Voice Wellness"><p>This is off unless the member switches it on. It compares their speaking pace with their own past. It is not a medical test, and it can be switched off at any time.</p></Part>
       <Part title="How it is protected"><p>Documents, photos and voice notes are encrypted where they are stored. So are helpers' papers and bank details. Passwords are kept only as a one-way code. We never ask for a full Aadhaar number, and we hide it if it is typed in a message.</p></Part>
       <Part title="Your choices"><p>You can see and correct your details in the app, switch off any consent, and <Link className="link" href="/delete-account">delete your account</Link>. Records of payments and visits stay for our accounts, without the name, address or any health details. For anything else, or to complain, <Link className="link" href="/contact">write to us</Link>{SITE.email && <> or email <a className="link" href={`mailto:${SITE.email}`}>{SITE.email}</a></>}.</p></Part>
-      <Part title="Cookies"><p>We use only the cookies that keep you signed in and remember your screen style. There is no advertising or tracking.</p></Part>
+      <Part title="Cookies"><p>We use only the cookies that keep you signed in and remember your text size. There is no advertising or tracking.</p></Part>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 // Single source of truth for prices, services, cities and hospitals.
 // Safe to import from client components: no secrets, no database access.
+import type { FeatureKey, Switches } from "./features";
 import type { City, CompanionTier, PayerSegment, PlanTier, ServiceType } from "@prisma/client";
 
 export const BRAND = process.env.NEXT_PUBLIC_BRAND_NAME || "Prime50";
@@ -41,7 +42,7 @@ export const SERVICES: ServiceDef[] = [
   },
   {
     type: "EMERGENCY_SUPPORT", layer: 1, minutes: 240, tier: "CARE_COMPANION", name: "Emergency hospitalisation support", inr: 2499, usd: 35, payoutInr: 1500,
-    blurb: "A companion at the hospital for admission forms, the cashless insurance desk, and family updates. Included in monthly plans.",
+    blurb: "A helper at the hospital for admission forms, the cashless insurance desk, and family updates. Included in monthly plans.",
     checklist: ["Reached hospital", "Called the family", "Admission form completed", "Cashless insurance request filed", "Attending doctor's name shared with family"],
   },
   {
@@ -50,12 +51,12 @@ export const SERVICES: ServiceDef[] = [
     checklist: ["Set UPI transaction limits", "Turned on spam call blocking", "Saved 1930 cyber helpline", "Practised one fake scam call"],
   },
   {
-    type: "LIFE_ADMIN_ERRAND", layer: 2, minutes: 120, tier: "CLUB_HOST", name: "Life-admin errand", inr: 699, usd: 10, payoutInr: 420,
-    blurb: "Bank KYC, Jeevan Pramaan, tax and utility bills, airport runs, or supervising a home repair.",
+    type: "LIFE_ADMIN_ERRAND", layer: 2, minutes: 120, tier: "CLUB_HOST", name: "Medicines and errands", inr: 699, usd: 10, payoutInr: 420,
+    blurb: "Medicines from the pharmacy, bank KYC, Jeevan Pramaan, tax and utility bills, airport runs, or supervising a home repair.",
     checklist: ["Confirmed documents needed", "Errand completed", "Receipts photographed", "Originals returned to member"],
   },
   {
-    type: "SOCIAL_MOBILITY", layer: 2, minutes: 120, tier: "CLUB_HOST", name: "Social outing", inr: 499, usd: 8, payoutInr: 300,
+    type: "SOCIAL_MOBILITY", layer: 2, minutes: 120, tier: "CLUB_HOST", name: "Company for an outing", inr: 499, usd: 8, payoutInr: 300,
     blurb: "Company to a walk, club meetup, temple, church or family function. The cab or auto is paid separately, at the actual fare.",
     checklist: ["Collected member from home", "Stayed with member at venue", "Dropped member home safely"],
   },
@@ -110,7 +111,7 @@ export const PLANS: PlanDef[] = [
   },
   {
     id: "COMPLETE", name: "Peace of Mind Complete", inr: 6999, usd: 89, period: "a month", credits: 8, popular: true,
-    points: ["8 visits or errands each month", "Everything in Essential", "Same companion wherever possible", "Weekly BP and sugar log"],
+    points: ["8 visits or errands each month", "Everything in Essential", "Same helper wherever possible", "Weekly BP and sugar log"],
     extra: ["Visits after the first 8 are charged one by one", "Home nursing, physiotherapy and attendants", "Medicines, hospital bills and tests"],
   },
   {
@@ -119,6 +120,9 @@ export const PLANS: PlanDef[] = [
     extra: ["Visits after the first 12 are charged one by one", "An extra hour on a visit", "The nurse's and physiotherapist's own fees", "Medicines, hospital bills and tests"],
   },
 ];
+/** A plan never lists something that is switched off. */
+const NEEDS: Record<string, FeatureKey> = { "Scam Shield with human call-back": "scam_shield", "Emergency support included": "EMERGENCY_SUPPORT", "Physio and nursing arranged": "HOME_NURSING_PHYSIO" };
+export const pointsOf = (p: PlanDef, on: Switches) => p.points.filter((x) => !NEEDS[x] || on[NEEDS[x]]);
 export const plan = (id: string) => PLANS.find((p) => p.id === id);
 export const planPrice = (id: string, currency: string) => {
   const p = plan(id);
@@ -174,7 +178,7 @@ export const SLOTS = ["MORNING", "AFTERNOON", "EVENING"] as const;
 
 export const STATUS_LABEL = {
   PENDING: "Confirmed",
-  ASSIGNED: "Companion assigned",
+  ASSIGNED: "Helper assigned",
   EN_ROUTE: "On the way",
   IN_PROGRESS: "Visit in progress",
   COMPLETED: "Dropped home",

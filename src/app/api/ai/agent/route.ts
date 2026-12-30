@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { body, rateLimit, requireUser, route } from "@/lib/api";
 import { agentTurn } from "@/lib/ai/agent";
+import { assertParent } from "@/lib/access";
+import { assertOn } from "@/lib/switches";
 
 const schema = z
   .object({
@@ -14,5 +16,7 @@ const schema = z
 export const POST = route(async (req) => {
   const user = await requireUser("PAYER", "PARENT");
   rateLimit(`agent:${user.id}`, 30, 60_000);
-  return agentTurn(user, await body(req, schema));
+  const input = await body(req, schema);
+  await assertOn("assistant", (await assertParent(user, input.parentId)).city);
+  return agentTurn(user, input);
 });

@@ -20,7 +20,14 @@ export async function as(page: Page, who: string, path?: string) {
   await page.waitForLoadState("networkidle");
   expect(await page.evaluate(() => String(window.speechSynthesis.speak)), "tests must never speak aloud").not.toContain("native code");
 }
-export const mode = async (page: Page, name: "Family" | "50+ Easy") => { await page.getByRole("group", { name: "Screen style" }).getByRole("button", { name }).click(); };
+/** Visitors have the text size in the top bar. After sign-in it is on a page of its own, so tests set it the way that button does. */
+export const mode = async (page: Page, name: "Normal" | "Large") => {
+  const bar = page.locator("header").getByRole("group", { name: "Text size" });
+  if (await bar.count()) return bar.getByRole("button", { name }).click();
+  const m = name === "Large" ? "senior" : "family";
+  await page.evaluate((v) => { document.documentElement.dataset.uiMode = v; document.cookie = `p50_mode=${v};path=/;max-age=31536000;samesite=lax`; localStorage.setItem("p50_mode", v); }, m);
+  expect((await page.request.patch("/api/user/ui-mode", { data: { mode: m } })).ok()).toBe(true);
+};
 
 /** Contrast of an element's text against the first solid colour behind it. */
 export const contrast = (page: Page, selector: string) => page.locator(selector).evaluateAll((els) => {

@@ -2,20 +2,19 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { LiveRefresh } from "@/components/LiveRefresh";
 import { MemberShell } from "@/components/MemberShell";
-import { SeniorHome } from "@/components/SeniorHome";
-import { ForceSenior } from "@/components/ForceSenior";
-import { memberContext, seniorProps } from "@/lib/member";
+import { MemberHome } from "@/components/MemberHome";
+import { memberContext, memberHome } from "@/lib/member";
+import { isMember } from "@/lib/view";
 
 export const metadata: Metadata = { title: "Home" };
 
 export default async function Page() {
-  const { user, parent } = await memberContext();
-  if (!parent) redirect("/dashboard");
+  const { user, parents, parent } = await memberContext();
+  if (!parent || !isMember(user, parent)) redirect("/dashboard");
   return (
     <MemberShell user={user} parent={parent}>
-      <ForceSenior />
       <LiveRefresh />
-      <SeniorHome {...await seniorProps(user, parent)} />
+      <MemberHome {...await memberHome(user, parents, parent)} />
     </MemberShell>
   );
 }

@@ -12,6 +12,7 @@ import { ErrorNote } from "./bits";
 const KEY = "p50_visit";
 /** Carries a visit prepared in the guide to the booking page. It stays in this browser tab, not in the address. */
 export const keepVisit = (v: Visit) => sessionStorage.setItem(KEY, JSON.stringify(v));
+export const hasVisit = () => !!sessionStorage.getItem(KEY);
 export function takeVisit(): Visit | null {
   const raw = sessionStorage.getItem(KEY);
   sessionStorage.removeItem(KEY);

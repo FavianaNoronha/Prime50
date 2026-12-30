@@ -62,7 +62,7 @@ test("someone with an account takes the visit through sign-in to the booking pag
   await page.getByLabel("Password").fill("demo1234");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.waitForURL(/\/dashboard\/book/);
-  await expect(page.getByText(/Life-admin errand for/)).toBeVisible();
+  await expect(page.getByText(/Medicines and errands for/)).toBeVisible();
   await expect(page.getByText("Kadri branch")).toBeVisible();
 });
 
@@ -71,7 +71,7 @@ test("#Elderlycare is for families and search, never on a parent's own screens",
   await page.goto("/");
   await expect(tag).toBeVisible();
   await expect(page.locator('meta[property="og:description"]')).toHaveAttribute("content", /#Elderlycare/);
-  await mode(page, "50+ Easy");
+  await mode(page, "Large");
   await expect(tag).toBeHidden();
   await as(page, "meera");
   await expect(tag).toHaveCount(0);
@@ -80,11 +80,11 @@ test("#Elderlycare is for families and search, never on a parent's own screens",
 test("the guide fits a phone in both styles, and stays away from staff and member screens", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 740 });
   await page.goto("/");
-  for (const m of ["Family", "50+ Easy"] as const) {
+  for (const m of ["Normal", "Large"] as const) {
     await mode(page, m);
     await page.getByRole("button", { name: "Ask a question" }).click();
     const guide = page.getByRole("dialog", { name: /guide/ });
-    if (m === "Family") { await guide.getByLabel("Your question").fill("Book a doctor visit tomorrow at 10 am to KMC"); await guide.getByRole("button", { name: "Send" }).click(); await guide.getByRole("button", { name: "Book this visit" }).click(); }
+    if (m === "Normal") { await guide.getByLabel("Your question").fill("Book a doctor visit tomorrow at 10 am to KMC"); await guide.getByRole("button", { name: "Send" }).click(); await guide.getByRole("button", { name: "Book this visit" }).click(); }
     await expect(guide.getByLabel("Who is the visit for?")).toBeVisible();
     expect(await guide.evaluate((d) => [...d.querySelectorAll("*")].filter((e) => e.checkVisibility() && !e.closest(".leaflet-container") && e.getBoundingClientRect().right > innerWidth + 1).length), m).toBe(0);
     expect(await guide.locator("button, input:not([type=hidden]), select").evaluateAll((els) => els.filter((e) => e.checkVisibility() && e.getBoundingClientRect().height < 43.5).map((e) => e.outerHTML.slice(0, 80))), m).toEqual([]);

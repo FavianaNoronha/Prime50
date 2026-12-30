@@ -11,6 +11,8 @@ import { Estimator } from "@/components/landing/Estimator";
 import { Moments } from "@/components/landing/Moments";
 import { UiPreview } from "@/components/landing/UiPreview";
 import { PartnerInquiry } from "@/components/landing/PartnerInquiry";
+import { offered } from "@/lib/features";
+import { switchesFor } from "@/lib/switches";
 
 const SAMPLE = {
   fullName: "Your name here", memberCardNumber: "P50-GOA-0050", bloodGroup: "B+", allergies: "Penicillin", preferredHospital: "Your choice",
@@ -26,6 +28,7 @@ const VISIT = [
 ];
 
 export default async function Page() {
+  const on = await switchesFor(), services = SERVICES.filter((s) => offered(on, s.type)), layers = ([1, 2, 3] as const).filter((l) => services.some((s) => s.layer === l));
   const qr = await cardQr(SAMPLE);
   return (
     <>
@@ -33,7 +36,7 @@ export default async function Page() {
         <div className="relative z-10 mx-auto max-w-6xl px-4 pb-6 pt-12 lg:pb-20 lg:pt-16">
           <div className="max-w-[33rem]">
             <h1 className="display text-[3.4rem] sm:text-7xl">If you&rsquo;re 50+, you&rsquo;re eligible.</h1>
-            <p className="mt-5 max-w-[31rem] text-lg text-ink">You spent fifty years taking care of everyone else. {BRAND} is the club that takes the hospital queues, bank errands and suspicious calls off your day, and keeps your children in the loop wherever they live.</p>
+            <p className="mt-5 max-w-[31rem] text-lg text-ink">You spent fifty years taking care of everyone else. {BRAND} is the club that takes the hospital queues, medicine runs and bank errands off your day, and keeps your children in the loop wherever they live.</p>
             <div className="mt-7 flex flex-wrap gap-3">
               <a href="#eligible" className="btn btn-primary">Check eligibility and prices</a>
               <Link href="/register" className="btn btn-quiet">Set it up for a parent</Link>
@@ -48,7 +51,7 @@ export default async function Page() {
       <section id="eligible" className="mx-auto max-w-6xl px-4 py-16">
         <h2 className="display text-4xl sm:text-5xl">Are they eligible? What does it cost?</h2>
         <p className="mb-6 mt-3 max-w-prose text-ink-2">Fifty is the only requirement. Try one visit first. Plans can be cancelled any month.</p>
-        <Estimator />
+        <Estimator on={on} />
       </section>
 
       <section className="bg-teal-deep text-white">
@@ -87,13 +90,13 @@ export default async function Page() {
       <section className="border-y border-line bg-white">
         <div className="mx-auto max-w-6xl px-4 py-16">
           <h2 className="display text-4xl sm:text-5xl">What a companion can do</h2>
-          <div className="mt-8 grid gap-10 lg:grid-cols-3">
-            {([1, 2, 3] as const).map((l) => (
+          <div className={`mt-8 grid gap-10 ${layers.length > 2 ? "lg:grid-cols-3" : "lg:grid-cols-2"}`}>
+            {layers.map((l) => (
               <div key={l}>
                 <h3 className="display text-3xl text-teal">{LAYERS[l].name}</h3>
                 <p className="mb-4 text-sm text-muted">{LAYERS[l].line}</p>
                 <ul>
-                  {SERVICES.filter((s) => s.layer === l).map((s) => (
+                  {services.filter((s) => s.layer === l).map((s) => (
                     <li key={s.type} className="border-t border-line py-4">
                       <div className="flex items-baseline justify-between gap-3">
                         <p className="font-semibold">{s.name}</p>
@@ -110,7 +113,7 @@ export default async function Page() {
         </div>
       </section>
 
-      <section className="bg-sage"><div className="mx-auto max-w-6xl px-4 py-16 lg:py-20"><div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-6"><div className="max-w-[34rem] sm:pb-10"><h2 className="display text-4xl sm:text-6xl">For the days between visits</h2><p className="mt-4 text-lg">Living in another city should not mean guessing how they are. These small things keep you in each other&rsquo;s day.</p></div><FatherAndDaughter className="w-full max-w-[24rem]" /></div><div className="-mt-8"><Moments /></div></div></section>
+      <section className="bg-sage"><div className="mx-auto max-w-6xl px-4 py-16 lg:py-20"><div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-6"><div className="max-w-[34rem] sm:pb-10"><h2 className="display text-4xl sm:text-6xl">For the days between visits</h2><p className="mt-4 text-lg">Living in another city should not mean guessing how they are. These small things keep you in each other&rsquo;s day.</p></div><FatherAndDaughter className="w-full max-w-[24rem]" /></div><div className="-mt-8"><Moments on={on} /></div></div></section>
 
       <section className="mx-auto max-w-6xl px-4 py-16">
         <h2 className="display text-4xl sm:text-5xl">Who we send to the door</h2>
@@ -119,8 +122,8 @@ export default async function Page() {
             [BadgeCheck, "Checked before the first visit", "A photo ID check and a police check are both complete before a companion can be assigned. The app blocks it otherwise."],
             [Stethoscope, "Trained in nursing and physiotherapy", "We hire nursing and physiotherapy graduates from colleges in Mangalore, Manipal, Goa and Hyderabad."],
             [RefreshCw, "A backup within 4 hours", "If a home attendant cannot come, we send a replacement within four hours."],
-            [FileCheck2, "Clear about what we are not", "Companions help, note and accompany. They do not diagnose, prescribe or decide on treatment. Nursing and physio come from licensed partners."],
-          ] as const).map(([Icon, t, x]) => (
+            [FileCheck2, "Clear about what we are not", "Companions help, note and accompany. They do not diagnose, prescribe or decide on treatment."],
+          ] as const).filter(([, t]) => on.HOME_ATTENDANT || !t.startsWith("A backup")).map(([Icon, t, x]) => (
             <div key={t} className="flex gap-4"><span aria-hidden className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-teal text-white"><Icon size={26} /></span><div><h3 className="text-lg font-semibold">{t}</h3><p className="mt-1 max-w-prose text-ink-2">{x}</p></div></div>
           ))}
         </div>

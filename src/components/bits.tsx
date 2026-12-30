@@ -12,7 +12,7 @@ export function Avatar({ name, big, photo }: { name: string; big?: boolean; phot
 
 export function StatusTag({ status }: { status: BookingStatus }) {
   const tone = status === "CANCELLED" ? "" : status === "PENDING" ? "tag-clay" : "tag-teal";
-  return <span className={`tag ${tone}`}>{status === "PENDING" ? "Choosing a companion" : STATUS_LABEL[status]}</span>;
+  return <span className={`tag ${tone}`}>{status === "PENDING" ? "Choosing a helper" : STATUS_LABEL[status]}</span>;
 }
 
 export function PageHead({ title, sub, children }: { title: string; sub?: string; children?: ReactNode }) {

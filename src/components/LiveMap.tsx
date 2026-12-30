@@ -14,7 +14,7 @@ export function LiveMap({ visit, member, home, area, tall = false }: { visit: Li
   const el = useRef<HTMLDivElement>(null), kit = useRef<MapKit | null>(null), shown = useRef("");
   const [pos, setPos] = useState<Position | null>(null), [toHome, setToHome] = useState<{ min: number; live: boolean } | null>(null);
   const [ready, setReady] = useState(false), [failed, setFailed] = useState(false);
-  const id = visit?.id, status = visit?.status, who = visit?.companion ?? "Your companion";
+  const id = visit?.id, status = visit?.status, who = visit?.companion ?? "Your helper";
 
   useEffect(() => {
     if (!id) { setPos(null); setToHome(null); return; }
@@ -47,12 +47,12 @@ export function LiveMap({ visit, member, home, area, tall = false }: { visit: Li
   return (
     <section className="card overflow-hidden" aria-label="Live location">
       <div className="p-5 pb-3"><h2 className="font-semibold text-muted">On the map</h2>
-        {!visit ? <p className="mt-1">Nobody is on the way right now. When a companion sets out and shares their location, you see them here.</p>
+        {!visit ? <p className="mt-1">Nobody is on the way right now. When a helper sets out and shares their location, you see them here.</p>
           : pos ? <p className="mt-1">{status === "EN_ROUTE" ? `${who} is on the way to ${member}.` : `${who} is with ${member}.`} <span className="text-sm text-muted">{pos.stale ? `Last seen ${fmtDateTime(pos.at)}` : `Updated at ${fmtTime(pos.at)}`}{pos.accuracy ? `, within about ${Math.max(10, Math.round(pos.accuracy / 10) * 10)} m` : ""}.</span></p>
           : <p className="mt-1">{who} is not sharing their location right now.</p>}
         {pos && toHome && !pos.stale && <p className="mt-1 text-lg font-semibold">{toHome.live ? `About ${toHome.min} minutes from home, with traffic` : `Roughly ${toHome.min} minutes from home, not counting traffic`}</p>}
       </div>
-      {failed ? <p className="px-5 pb-3">The map did not load. Please try again in a minute.</p> : <div ref={el} role="application" aria-label={`Map of ${member}'s home and companion`} className={`z-0 w-full bg-mist ${tall ? "h-[26rem]" : "h-72"}`} />}
+      {failed ? <p className="px-5 pb-3">The map did not load. Please try again in a minute.</p> : <div ref={el} role="application" aria-label={`Map of ${member}'s home and helper`} className={`z-0 w-full bg-mist ${tall ? "h-[26rem]" : "h-72"}`} />}
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1 p-4 pt-3 text-sm">
         {home ? <span className="flex items-center gap-1.5"><span aria-hidden className="size-3 rounded-full" style={{ background: RED }} /> {member}&rsquo;s home</span> : <span>There is no home pin for {member} yet, so this shows the area.</span>}
         {pos && <span className="flex items-center gap-1.5"><span aria-hidden className="size-3 rounded-full" style={{ background: TEAL }} /> {who}</span>}

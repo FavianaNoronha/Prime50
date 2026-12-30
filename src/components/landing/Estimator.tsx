@@ -2,11 +2,12 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Check } from "lucide-react";
-import { MIN_AGE, PLANS, REGIONS, regionOf, type Currency, type Region } from "@/lib/catalog";
+import { MIN_AGE, PLANS, REGIONS, pointsOf, regionOf, type Currency, type Region } from "@/lib/catalog";
 import { money } from "@/lib/format";
 import { PODS } from "@/lib/zones";
+import type { Switches } from "@/lib/features";
 
-export function Estimator() {
+export function Estimator({ on }: { on: Switches }) {
   const [age, setAge] = useState("68");
   const [city, setCity] = useState<Region>("hyderabad");
   const [currency, setCurrency] = useState<Currency>("INR");
@@ -53,7 +54,7 @@ export function Estimator() {
             {p.popular && <p className="text-sm text-white/85">Our suggested plan</p>}
             <p className="mt-3"><span className="font-mono text-2xl font-semibold">{money(currency === "INR" ? p.inr : p.usd, currency)}</span> <span className={`text-sm ${p.popular ? "text-white/85" : "text-muted"}`}>{p.period}</span></p>
             <ul className="mb-5 mt-4 space-y-2 text-sm">
-              {p.points.map((x) => <li key={x} className="flex gap-2"><Check size={17} className="mt-0.5 shrink-0" aria-hidden />{x}</li>)}
+              {pointsOf(p, on).map((x) => <li key={x} className="flex gap-2"><Check size={17} className="mt-0.5 shrink-0" aria-hidden />{x}</li>)}
             </ul>
             <Link href="/register" className={`btn mt-auto ${p.popular ? "bg-white text-teal-deep hover:bg-sage" : "btn-quiet"}`}>{p.id === "PAY_PER_VISIT" ? "Book one visit" : "Choose plan"}</Link>
           </article>

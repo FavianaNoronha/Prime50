@@ -8,6 +8,7 @@ import { notifyFamily } from "@/lib/notifications";
 import { saveUpload } from "@/lib/storage";
 import { logVoice } from "@/lib/voice-log";
 import { LANG_NAMES } from "@/lib/yaadein";
+import { assertOn } from "@/lib/switches";
 
 const schema = z.object({
   parentId: z.string(), promptText: z.string().trim().min(3).max(200), language: z.enum(LANG_NAMES),
@@ -26,6 +27,7 @@ export const POST = route(async (req) => {
   rateLimit(`yaadein:${user.id}`, 10, 60_000);
   const { data: d, file } = await bodyWithFiles(req, schema);
   const parent = await assertParent(user, d.parentId);
+  await assertOn("yaadein", parent.city);
   const audio = file("audio"), photo = file("photo");
   if (!audio && d.transcript.length < 3) throw new HttpError(400, "Please record or write your memory first.");
   const [audioUrl, photoUrl, en] = await Promise.all([

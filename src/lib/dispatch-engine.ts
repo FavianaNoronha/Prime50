@@ -87,7 +87,7 @@ export async function dispatchBackup(bookingId: string) {
       if (!(e instanceof HttpError)) throw e; // busy or not suitable: try the next person
     }
   }
-  await notifyOps(`P1: no companion is free for ${b.parent.fullName}, ${fmtDateTime(b.scheduledAt)}. Someone must be found within ${BACKUP_SLA_HOURS} hours.`, { parentId: b.parentId, bookingId: b.id });
+  await notifyOps(`P1: no helper is free for ${b.parent.fullName}, ${fmtDateTime(b.scheduledAt)}. Someone must be found within ${BACKUP_SLA_HOURS} hours.`, { parentId: b.parentId, bookingId: b.id });
   return null;
 }
 
@@ -118,7 +118,7 @@ export async function rescheduleBooking(user: User, bookingId: string, when: Dat
     await tx.bookingEvent.create({ data: { bookingId: b.id, companionId: b.companionId, kind: "RESCHEDULED", byName: user.name, note: `Moved from ${fmtDateTime(b.scheduledAt)} to ${fmtDateTime(when)}` } });
     return keep;
   });
-  await notifyFamily(b.parent, `Moved: ${firstName(b.parent.fullName)}'s visit is now on ${fmtDateTime(when)}.${b.companion ? (kept ? ` ${b.companion.user.name} is still coming.` : " We are choosing a new companion.") : ""}`, b.id);
+  await notifyFamily(b.parent, `Moved: ${firstName(b.parent.fullName)}'s visit is now on ${fmtDateTime(when)}.${b.companion ? (kept ? ` ${b.companion.user.name} is still coming.` : " We are choosing a new helper.") : ""}`, b.id);
   if (b.companion) await notifyOther(contactOf(b.companion.user), kept ? `Visit moved: ${b.parent.fullName} is now on ${fmtDateTime(when)}.` : `The visit with ${b.parent.fullName} on ${fmtDateTime(b.scheduledAt)} has moved to someone else.`, { bookingId: b.id });
   return { scheduledAt: when, companionKept: kept };
 }

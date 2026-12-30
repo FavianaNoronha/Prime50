@@ -19,7 +19,7 @@ export function ReportView({ r }: { r: VisitReport }) {
       {r.nextFollowUpDate && <p><span className="text-muted">Next review:</span> <strong>{fmtDate(r.nextFollowUpDate)}</strong></p>}
       {r.prescriptionImageUrl && <a href={r.prescriptionImageUrl} target="_blank" rel="noreferrer" className="block w-fit">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={r.prescriptionImageUrl} alt="Prescription photo" className="max-h-72 rounded-lg border border-line" /><span className="link">Open full size</span></a>}
       <details className="text-sm"><summary className="cursor-pointer text-muted">Companion&rsquo;s original notes ({r.languageDetected})</summary><p className="mt-2 whitespace-pre-wrap">{r.rawNotes}</p></details>
-      <p className="text-sm text-muted">Written from the companion&rsquo;s notes and checked by them. Follow the prescription and your doctor if anything differs.</p>
+      <p className="text-sm text-muted">Written from the helper&rsquo;s notes and checked by them. Follow the prescription and your doctor if anything differs.</p>
     </div>
   );
 }

@@ -4,7 +4,6 @@ import { FileText } from "lucide-react";
 import { Doctors } from "@/components/Doctors";
 import { hospitalsNear } from "@/lib/hospitals";
 import { JsonForm } from "@/components/JsonForm";
-import { EasyBar } from "@/components/MemberShell";
 import { ParentSwitcher } from "@/components/ParentSwitcher";
 import { VitalsChart } from "@/components/VitalsChart";
 import { WellnessSwitch } from "@/components/Wellness";
@@ -16,8 +15,12 @@ import { firstName, fmtDate } from "@/lib/format";
 import { REFILL_AT, toMedView } from "@/lib/meds";
 import { withParent } from "@/lib/member";
 import { voiceTrend } from "@/lib/wellness";
+import { switchesFor } from "@/lib/switches";
+import { isMember } from "@/lib/view";
+import { ActionButton } from "@/components/ActionButton";
+import { MedList } from "@/components/MedList";
 
-export const metadata: Metadata = { title: "Health vault" };
+export const metadata: Metadata = { title: "Health" };
 
 export default async function Page() {
   const { user, parents, parent } = await withParent();
@@ -30,7 +33,7 @@ export default async function Page() {
     db.memberDoctor.findMany({ where: { parentId: parent.id }, orderBy: { createdAt: "asc" } }),
     hospitalsNear(parent.city),
   ]);
-  const trend = voiceTrend(voice);
+  const trend = voiceTrend(voice), on = await switchesFor(parent.city), member = isMember(user, parent), name = firstName(parent.fullName);
   vitals.reverse();
   const bp = vitals.filter((v) => v.systolic && v.diastolic), sugar = vitals.filter((v) => v.bloodSugar);
   const meds = medRows.map(toMedView);
@@ -38,9 +41,14 @@ export default async function Page() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 pb-28">
-      <EasyBar user={user} parent={parent} />
-      <PageHead title="Health vault" sub={`${parent.fullName}. Blood group ${parent.bloodGroup ?? "not recorded"}. Allergies: ${parent.allergies ?? "not recorded"}.`}><div className="flex flex-wrap gap-2"><ParentSwitcher parents={parents.map((p) => ({ id: p.id, name: firstName(p.fullName) }))} current={parent.id} /><Link href="/dashboard/doctor" className="btn btn-primary">Summary for the doctor</Link></div></PageHead>
+      <PageHead title="Health" sub={`${parent.fullName}. Blood group ${parent.bloodGroup ?? "not recorded"}. Allergies: ${parent.allergies ?? "not recorded"}.`}><div className="flex flex-wrap gap-2"><ParentSwitcher parents={parents.map((p) => ({ id: p.id, name: firstName(p.fullName) }))} current={parent.id} /><Link href="/dashboard/doctor" className="btn btn-primary">Summary for the doctor</Link></div></PageHead>
       <div className="space-y-6">
+        <section className="card p-5" aria-label="Medicines today">
+          <div className="mb-3 flex items-baseline justify-between gap-3"><h2 className="display text-3xl">Medicines today</h2><p className="font-mono text-sm">{meds.filter((m) => m.taken).length} of {meds.length} taken</p></div>
+          <MedList meds={meds} />
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-sm"><span>{parent.medAlertsAt ? (member ? "If something is not ticked, we remind you, then tell your family an hour later." : `If something is not ticked, we remind ${name}, then tell you an hour later.`) : member ? "Would you like a reminder when a medicine is not ticked?" : `Would you like to know when ${name} has not ticked off a medicine?`}</span><ActionButton key={String(!!parent.medAlertsAt)} url={`/api/parents/${parent.id}/med-alerts`} data={{ on: !parent.medAlertsAt }} className={parent.medAlertsAt ? "link cursor-pointer" : "btn btn-quiet"}>{parent.medAlertsAt ? "Turn alerts off" : "Turn alerts on"}</ActionButton></div>
+        </section>
+
         <section className="card p-5">
           <h2 className="display mb-4 text-3xl">Readings</h2>
           {vitals.length ? (
@@ -57,7 +65,7 @@ export default async function Page() {
         </section>
 
         <section className="card p-5">
-          <h2 className="display mb-3 text-3xl">Medicines</h2>
+          <h2 className="display mb-3 text-3xl">Medicine list and refills</h2>
           {byName.length ? (
             <ul className="divide-y divide-line">
               {byName.map((g) => (
@@ -78,7 +86,7 @@ export default async function Page() {
 
         <Doctors key={parent.id} parent={parent} doctors={doctors} name={firstName(parent.fullName)} hospitals={[...new Set([...listed.map((h) => h.name), ...REGIONS[regionOf(parent.city)].hospitals])]} />
 
-        <section className="card p-5" aria-label="Voice Wellness">
+        {on.voice_wellness && <section className="card p-5" aria-label="Voice Wellness">
           <h2 className="display text-3xl">Voice Wellness</h2>
           <p className="mb-4 max-w-prose text-muted">Compares {firstName(parent.fullName)}&rsquo;s speaking pace with their own past, from voice postcards and the voice helper. It is not a medical test and does not diagnose anything.</p>
           {parent.voiceWellnessOptIn && <>
@@ -91,7 +99,7 @@ export default async function Page() {
           </>}
           {!parent.voiceWellnessOptIn && <p>It is off, and nothing is measured. If {firstName(parent.fullName)} agrees, we keep the pace and the length of pauses from each clip, never a score of their health. Only the family can see it.</p>}
           <WellnessSwitch parentId={parent.id} on={parent.voiceWellnessOptIn} name={firstName(parent.fullName)} isMember={user.role === "PARENT" || parent.relation === "Self"} hasLogin={!!parent.userId} />
-        </section>
+        </section>}
 
         <section className="card p-5">
           <h2 className="display mb-3 text-3xl">Visit reports</h2>

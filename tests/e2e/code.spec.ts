@@ -10,7 +10,7 @@ test("an admin sets up the phone code, saves backup codes and reaches the desk",
   await db.user.create({ data: { email, name: "Desk Person", role: "ADMIN", passwordHash: hashPassword("a-long-password") } });
   try {
     await page.goto("/login");
-    await mode(page, "Family").catch(() => {});
+    await mode(page, "Normal").catch(() => {});
     await page.getByLabel("Email").fill(email);
     await page.getByLabel("Password").fill("a-long-password");
     await page.locator("form").getByRole("button", { name: "Sign in" }).click();

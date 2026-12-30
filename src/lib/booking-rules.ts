@@ -88,11 +88,11 @@ export function cancelOutcome(b: CancelInput, chosen?: UserReason, now = new Dat
 export function explainCancel(o: CancelOutcome, b: Pick<CancelInput, "paymentStatus" | "currency" | "price">): string[] {
   const why: Record<CancellationReason, string> = {
     USER_EARLY: "More than 4 hours before the visit: free to cancel.",
-    USER_LATE: "Between 1 and 4 hours before the visit: half is charged, because a companion has kept this time free.",
-    USER_LAST_MIN: "Less than 1 hour before the visit, or the companion is already on the way: most or all of it is charged.",
+    USER_LATE: "Between 1 and 4 hours before the visit: half is charged, because a helper has kept this time free.",
+    USER_LAST_MIN: "Less than 1 hour before the visit, or the helper is already on the way: most or all of it is charged.",
     MEDICAL_EMERGENCY_WAIVER: "Medical emergency: nothing is charged, whatever the time.",
-    COMPANION_NO_SHOW: "The companion did not come: you pay nothing for this visit, and we send someone else.",
-    PARENT_REFUSED_AT_DOOR: "The companion reached the door, so the visit is charged.",
+    COMPANION_NO_SHOW: "The helper did not come: you pay nothing for this visit, and we send someone else.",
+    PARENT_REFUSED_AT_DOOR: "The helper reached the door, so the visit is charged.",
     WEATHER_CLUB_CANCEL: "Cancelled for the weather. Nothing is charged.",
   };
   const lines = [why[o.reason]];
@@ -103,7 +103,7 @@ export function explainCancel(o: CancelOutcome, b: Pick<CancelInput, "paymentSta
     lines.push(o.fee ? `Charge: ${money(o.fee, b.currency)}.` : "Charge: nothing.");
   }
   if (o.goodwillBack) lines.push(`${money(o.goodwillBack, b.currency)} goodwill credit comes back.`);
-  if (o.payoutInr) lines.push("The companion is paid for the time they kept for you.");
+  if (o.payoutInr) lines.push("The helper is paid for the time they kept for you.");
   return lines;
 }
 

@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { cookies } from "next/headers";
 import type { ParentProfile, User } from "@prisma/client";
 import { db } from "./db";
@@ -19,8 +20,8 @@ export async function assertParent(user: User, parentId: string) {
 }
 
 /** The member currently selected in the dashboard. Falls back to the first one. */
-export async function currentParent(user: User): Promise<{ parents: ParentProfile[]; parent: ParentProfile | null }> {
+export const currentParent = cache(async (user: User): Promise<{ parents: ParentProfile[]; parent: ParentProfile | null }> => {
   const parents = await parentsFor(user);
   const chosen = (await cookies()).get("p50_parent")?.value;
   return { parents, parent: parents.find((p) => p.id === chosen) ?? parents[0] ?? null };
-}
+});

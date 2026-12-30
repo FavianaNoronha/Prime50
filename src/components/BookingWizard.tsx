@@ -12,19 +12,24 @@ import { takeVisit } from "./FirstVisitForm";
 import { ErrorNote } from "./bits";
 
 interface Quote { amount: number; base: number; currency: string; goodwill?: number; company?: string; percent?: number }
-interface Props { parentId: string; parentName: string; hospitals: string[]; doctors: { id: string; name: string; clinic: string; speciality: string | null }[]; preferred: string | null; currency: string; credits: number; online: boolean; hasPlan: boolean; goodwill: number }
+export interface WizardProps {
+  /** The kinds of visit that are switched on here. */
+  services: ServiceType[];
+  /** A visit the member asked for. The family only checks it and pays. */
+  ask?: { id: string; serviceType: ServiceType; date: string; time: string; place: string; notes: string | null };
+  parentId: string; parentName: string; hospitals: string[]; doctors: { id: string; name: string; clinic: string; speciality: string | null }[]; preferred: string | null; currency: string; credits: number; online: boolean; hasPlan: boolean; goodwill: number }
 
-export function BookingWizard(p: Props) {
+export function BookingWizard(p: WizardProps) {
   const router = useRouter();
-  const [step, setStep] = useState(1);
-  const [type, setType] = useState<ServiceType>("OPD_ESCORT");
-  const [date, setDate] = useState("");
-  const [time, setTime] = useState("10:00");
-  const own = p.doctors[0], start = own?.clinic ?? p.preferred ?? "";
-  const [place, setPlace] = useState(start);
+  const [step, setStep] = useState(p.ask ? 3 : 1);
+  const [type, setType] = useState<ServiceType>(p.ask?.serviceType ?? "OPD_ESCORT");
+  const [date, setDate] = useState(p.ask?.date ?? "");
+  const [time, setTime] = useState(p.ask?.time ?? "10:00");
+  const own = p.ask ? p.doctors.find((d) => d.clinic === p.ask!.place) : p.doctors[0], start = own?.clinic ?? p.preferred ?? "";
+  const [place, setPlace] = useState(p.ask?.place ?? start);
   const [doctor, setDoctor] = useState(own?.name ?? ""), [picked, setPicked] = useState(own?.id ?? "");
-  const [ride, setRide] = useState<Ride>("FAMILY"), [vehicle, setVehicle] = useState<Vehicle>("CAB");
-  const [notes, setNotes] = useState("");
+  const [ride, setRide] = useState<Ride>(p.ask ? "HELPER" : "FAMILY"), [vehicle, setVehicle] = useState<Vehicle>("CAB");
+  const [notes, setNotes] = useState(p.ask?.notes ?? "");
   const [code, setCode] = useState("");
   const [quote, setQuote] = useState<Quote | null>(null);
   const [payWith, setPayWith] = useState<"credit" | "checkout" | "later">(p.credits >= 1 ? "credit" : p.online ? "checkout" : "later");
@@ -33,7 +38,7 @@ export function BookingWizard(p: Props) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const checkout = useCheckout(() => router.push(`/dashboard/visits/${created}`));
-  const s = service(type);
+  const s = service(type), offered = SERVICES.filter((x) => p.services.includes(x.type));
   const free = !!s.quote || (type === "EMERGENCY_SUPPORT" && p.hasPlan);
   const base = free ? 0 : p.currency === "USD" ? s.usd : s.inr;
   const goodwill = quote?.goodwill ?? Math.min(p.goodwill, base);
@@ -54,7 +59,8 @@ export function BookingWizard(p: Props) {
   useEffect(() => {
     const v = takeVisit();
     if (!v) return;
-    setType(v.serviceType); setDate(v.date); setTime(v.time); setPlace(v.place); setNotes(v.notes ?? ""); setDoctor(""); setPicked(""); setStep(3);
+    setType(v.serviceType); setDate(v.date); setTime(v.time); setPlace(v.place); setNotes(v.notes ?? ""); setDoctor(p.doctors.find((d) => d.clinic === v.place)?.name ?? ""); setPicked(p.doctors.find((d) => d.clinic === v.place)?.id ?? ""); if (v.ride) setRide(v.ride); setStep(3);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const shown = useRef(step);
   useEffect(() => {
@@ -79,7 +85,7 @@ export function BookingWizard(p: Props) {
       let id = created;
       if (!id) {
         const { booking } = await call<{ booking: { id: string } }>("/api/bookings", "POST", {
-          parentId: p.parentId, serviceType: type, date, time, hospitalOrLocation: place, doctorName: (type === "OPD_ESCORT" && doctor.trim()) || undefined, ...(needsRide(type) && { ride, vehicle }), specialNotes: notes || undefined,
+          parentId: p.parentId, serviceType: type, date, time, hospitalOrLocation: place, doctorName: (type === "OPD_ESCORT" && doctor.trim()) || undefined, ...(needsRide(type) && { ride, vehicle }), specialNotes: notes || undefined, requestId: p.ask?.id,
           payWith: total > 0 ? payWith : "later", benefitCode: quote?.company ? code : undefined,
         });
         id = booking.id;
@@ -101,11 +107,11 @@ export function BookingWizard(p: Props) {
 
       {step === 1 && (
         <div className="space-y-7">
-          {([1, 2, 3] as const).map((l) => (
+          {([1, 2, 3] as const).filter((l) => offered.some((x) => x.layer === l)).map((l) => (
             <fieldset key={l} className="min-w-0">
               <legend className="mb-2 font-semibold">{LAYERS[l].name}</legend>
               <div className="card divide-y divide-line overflow-hidden">
-                {SERVICES.filter((x) => x.layer === l).map((x) => (
+                {offered.filter((x) => x.layer === l).map((x) => (
                   <label key={x.type} className={`flex cursor-pointer items-start gap-3 p-4 max-sm:[[data-ui-mode=senior]_&]:flex-wrap ${type === x.type ? "bg-[#dcefe9]" : "hover:bg-mist"}`}>
                     <input type="radio" name="service" className="mt-1.5 size-4 shrink-0 accent-teal" checked={type === x.type} onChange={() => choose(x.type)} />
                     <span className="flex-1"><span className="font-semibold">{x.name}</span><span className="block text-sm text-ink-2">{x.blurb}</span></span>
@@ -145,10 +151,10 @@ export function BookingWizard(p: Props) {
               {rideFor(type, ride).vehicle && <fieldset className="space-y-1 border-t border-line pt-3"><legend className="sr-only">Cab or auto</legend>
                 {VEHICLE_KEYS.map((k) => <label key={k} className="flex min-h-[var(--tap)] cursor-pointer items-start gap-2 py-1"><input type="radio" name="vehicle" className="mt-1.5 size-4 shrink-0 accent-teal" checked={vehicle === k} onChange={() => setVehicle(k)} /><span><span className="font-semibold">{VEHICLES[k].label}</span><span className="block text-sm">{VEHICLES[k].help}</span></span></label>)}
               </fieldset>}
-              <p className="text-sm">The fare is not part of the visit price. For safety, a companion never takes {p.parentName} on a two-wheeler and never drives your car.</p>
+              <p className="text-sm">The fare is not part of the visit price. For safety, a helper never takes {p.parentName} on a two-wheeler and never drives your car.</p>
             </div>
           )}
-          <div><label className="label" htmlFor="b-notes">Anything the companion should know? (optional)</label><textarea id="b-notes" className="field" rows={3} maxLength={500} placeholder="Wheelchair at the entrance, papers to carry, questions for the doctor" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
+          <div><label className="label" htmlFor="b-notes">Anything the helper should know? (optional)</label><textarea id="b-notes" className="field" rows={3} maxLength={500} placeholder="Wheelchair at the entrance, papers to carry, questions for the doctor" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
           <div className="flex gap-3"><button type="button" className="btn btn-quiet" onClick={() => setStep(1)}>Back</button><button className="btn btn-primary">Continue</button></div>
         </form>
       )}

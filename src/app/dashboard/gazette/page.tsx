@@ -1,7 +1,6 @@
 import type { CSSProperties } from "react";
 import type { Metadata } from "next";
 import { PrintNow } from "@/components/PrintButton";
-import { EasyBar } from "@/components/MemberShell";
 import { ParentSwitcher } from "@/components/ParentSwitcher";
 import { PageHead } from "@/components/bits";
 import { BRAND, CITY_KEYS, SLOTS, SLOT_LABEL, regionOf, service } from "@/lib/catalog";
@@ -9,11 +8,13 @@ import { db } from "@/lib/db";
 import { firstName, fmtDayLong, fmtTime, initials, istDayStart } from "@/lib/format";
 import { withParent } from "@/lib/member";
 import { callQr } from "@/lib/qr";
+import { pageOn } from "@/lib/switches";
 
 export const metadata: Metadata = { title: "Sunday Fridge Gazette" };
 
 export default async function Page() {
   const { user, parents, parent } = await withParent();
+  await pageOn("gazette", parent.city);
   const from = istDayStart(), to = istDayStart(7);
   const near = CITY_KEYS.filter((c) => regionOf(c) === regionOf(parent.city));
   const [visits, meds, card, event, lastCompanion] = await Promise.all([
@@ -34,7 +35,6 @@ export default async function Page() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 pb-28">
       <div className="no-print">
-        <EasyBar user={user} parent={parent} />
         <PageHead title="Sunday Fridge Gazette" sub="The week on one page, in large print. Put it on the fridge."><div className="flex flex-wrap gap-2"><ParentSwitcher parents={parents.map((p) => ({ id: p.id, name: firstName(p.fullName) }))} current={parent.id} /><PrintNow>Print Sunday Fridge Gazette</PrintNow></div></PageHead>
       </div>
       <article className="print-sheet gazette" style={{ "--gz": fit } as CSSProperties} aria-label="Sunday Fridge Gazette">

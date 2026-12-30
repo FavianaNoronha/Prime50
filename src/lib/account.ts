@@ -32,7 +32,7 @@ async function eraseMember(p: ParentProfile) {
     db.visitReport.deleteMany({ where: ids }), db.visitReview.deleteMany({ where: of }), db.companionPreference.deleteMany({ where: of }),
     db.scamCheckRequest.deleteMany({ where: of }), db.sosAlert.deleteMany({ where: of }), db.memoryPostcard.deleteMany({ where: of }),
     db.chaiCheckIn.deleteMany({ where: of }), db.chaiEscalation.deleteMany({ where: of }), db.voiceWellnessLog.deleteMany({ where: of }),
-    db.whatsappLink.deleteMany({ where: of }), db.familyLink.deleteMany({ where: of }), db.familyTask.deleteMany({ where: of }), db.careMessage.deleteMany({ where: of }), db.memberDoctor.deleteMany({ where: of }),
+    db.whatsappLink.deleteMany({ where: of }), db.familyLink.deleteMany({ where: of }), db.familyTask.deleteMany({ where: of }), db.visitRequest.deleteMany({ where: of }), db.careMessage.deleteMany({ where: of }), db.memberDoctor.deleteMany({ where: of }),
     db.agentMessage.deleteMany({ where: { conversation: of } }), db.agentConversation.deleteMany({ where: of }),
     db.notificationLog.deleteMany({ where: { OR: [of, ids] } }),
     db.visitExpense.updateMany({ where: of, data: { receiptUrl: null, what: "Removed" } }),

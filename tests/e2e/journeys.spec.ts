@@ -2,11 +2,11 @@
 import { expect } from "@playwright/test";
 import { as, contrast, mode, test } from "./helpers";
 
-test("13. switching to 50+ Easy makes text and buttons large, and stays after a reload", async ({ page }) => {
+test("13. choosing large text makes text and buttons large, and stays after a reload", async ({ page }) => {
   await page.goto("/");
   const html = page.locator("html");
   await expect(html).toHaveAttribute("data-ui-mode", "family");
-  await mode(page, "50+ Easy");
+  await mode(page, "Large");
   await expect(html).toHaveAttribute("data-ui-mode", "senior");
   const size = () => page.evaluate(() => parseFloat(getComputedStyle(document.body).fontSize));
   expect(await size()).toBeGreaterThanOrEqual(20);
@@ -90,7 +90,8 @@ test("15. Meera's morning reaches her son", async ({ page }) => {
 
   await as(page, "rohan", "/dashboard");
   await expect(page.locator("html")).toHaveAttribute("data-ui-mode", "family");
-  await expect(page.getByText(/Meera had chai at/)).toBeVisible();
+  await expect(page.getByText("Meera is well.")).toBeVisible();
+  await page.goto("/dashboard/health");
   await expect(page.getByRole("button", { name: new RegExp(`${med}.*: taken`) }).first()).toBeVisible();
   await page.goto("/dashboard/yaadein");
   await expect(page.getByText("We ate hot neer dosa")).toBeVisible();
@@ -129,7 +130,7 @@ test("17. the Fridge Gazette fits on one sheet", async ({ page }) => {
   expect(pdf.match(/\/Type\s*\/Page\b(?!s)/g)).toHaveLength(1);
 });
 
-test("18. 50+ Easy is AAA contrast and works from the keyboard", async ({ page }) => {
+test("18. the member's home is AAA contrast and works from the keyboard", async ({ page }) => {
   await as(page, "meera");
   for (const c of await contrast(page, "h1, h2, .btn-primary, .btn-brass, .btn-quiet, .btn-sos, .tile, .stamp")) expect(c.ratio, c.text).toBeGreaterThanOrEqual(c.text.length ? 7 : 0);
   const reached = new Set<string>();
@@ -138,9 +139,9 @@ test("18. 50+ Easy is AAA contrast and works from the keyboard", async ({ page }
     reached.add(await page.evaluate(() => (document.activeElement as HTMLElement).innerText?.replace(/\s+/g, " ").trim().slice(0, 60) ?? ""));
   }
   const all = [...reached].join("|");
-  for (const name of [/Listen to this morning/, /Chai|medicines/, /medicines/, /Yaadein/, /SOS|Emergency/i]) expect(all).toMatch(name);
-  await page.getByRole("link", { name: /Yaadein/ }).focus();
+  for (const name of [/Listen to this morning/, /Chai|medicines/, /medicines/, /Book a helper/, /More/, /SOS|Emergency/i]) expect(all).toMatch(name);
+  await page.getByRole("link", { name: /medicines/ }).focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { name: /Yaadein/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Today.s medicines/ })).toBeVisible();
   expect(await page.evaluate(() => { const s = getComputedStyle(document.activeElement ?? document.body); return s.outlineStyle; })).toBeTruthy();
 });
