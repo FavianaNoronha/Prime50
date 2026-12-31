@@ -23,7 +23,7 @@ const PAGES: Record<string, string[]> = {
   meera: ["/parent", "/dashboard/more", "/dashboard/details", "/dashboard/book", "/dashboard/visits", "/parent#yaadein", "/parent#medicines", "/parent#scam", "/dashboard/health", "/dashboard/yaadein", "/dashboard/documents", "/dashboard/whatsapp", "/dashboard/family", "/dashboard/care", "/dashboard/benefits", "/dashboard/doctor", "/help"],
   savio: ["/companion", "COMPANION_VISIT", "/companion/profile", "/companion/earnings", "/help"],
   nithin: ["/companion", "/companion/earnings"],
-  admin: ["/admin", "/admin/dispatch", "/admin/alerts", "/admin/quality", "/admin/clubs", "/admin/areas", "/admin/companions", "/admin/care", "ADMIN_CARE", "/admin/messages", "/admin/cases", "/admin/payouts", "/admin/team", "/admin/features", "ADMIN_HELPER", "/account"],
+  admin: ["/admin", "/admin/dispatch", "/admin/alerts", "/admin/quality", "/admin/clubs", "/admin/areas", "/admin/companions", "/admin/care", "ADMIN_CARE", "/admin/messages", "/admin/cases", "/admin/payouts", "/admin/payouts/months", "/admin/payouts/rules", "/admin/team", "/admin/features", "ADMIN_HELPER", "/account"],
 };
 for (const [who, list] of Object.entries(PAGES))
   test(`every ${who} screen fits a phone and a laptop in both styles`, async ({ page }) => {

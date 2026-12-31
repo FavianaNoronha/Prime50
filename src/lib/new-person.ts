@@ -9,6 +9,8 @@ import { db } from "./db";
 import { TIER_KEYS } from "./dispatch-rules";
 import { notifyFamily } from "./notifications";
 import { firstName } from "./format";
+import { payRules } from "./pay";
+import { startHours } from "./pay-rules";
 
 // Somebody who has proved a mobile number or a Google account and is not with us yet. The proof waits in a signed cookie while they fill in a few details.
 const COOKIE = "p50_new", MIN = 30;
@@ -63,7 +65,7 @@ export async function finishJoining(p: Proved, d: z.infer<typeof finishSchema>) 
   const contact = "phone" in p ? {} : { phone: d.phone || null };
   if (d.as === "HELPER") {
     if (!("phone" in p) && !d.phone) throw new HttpError(400, "Please enter a phone number we can reach you on.");
-    const user = await db.user.create({ data: { ...who, ...contact, ...noPassword(), name: d.name, role: "COMPANION", companion: { create: { city: d.city, languages: d.languages, qualification: d.qualification, tier: d.tier, isActive: false, takingJobs: false, appliedAt: new Date() } } } });
+    const user = await db.user.create({ data: { ...who, ...contact, ...noPassword(), name: d.name, role: "COMPANION", companion: { create: { city: d.city, languages: d.languages, qualification: d.qualification, tier: d.tier, isActive: false, takingJobs: false, appliedAt: new Date(), ...startHours(await payRules()) } } } });
     return { user, home: "/companion/start" };
   }
   const nri = d.payerSegment === "NRI", email = !("email" in p) && d.email ? await free(d.email.toLowerCase()) : undefined;

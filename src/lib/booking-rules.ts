@@ -4,11 +4,9 @@ import { money } from "./format";
 
 const HOUR = 3600_000;
 export const GOODWILL = { INR: 250, USD: 3 };
-export const OVERTIME = { INR: 250, USD: 3 };
-/** Working assumptions: the plan names a travel allowance and overtime, but no amounts for the companion. */
-export const TRAVEL_INR = 150;
-export const OVERTIME_PAYOUT_INR = 150;
-export const MAX_OVERTIME_HOURS = 4;
+/** Extra time comes in half hours. */
+export const EXTRA_MIN = 30;
+export const MAX_EXTRA_MIN = 240;
 export const RESCHEDULE_HOURS = 2;
 export const NO_SHOW_AFTER_MIN = 15;
 export const BACKUP_SLA_HOURS = 4;
@@ -35,7 +33,8 @@ export interface CancelInput {
   currency: string;
   paymentStatus: PaymentStatus;
   goodwillUsed: number;
-  payoutInr: number;
+  /** What the helper would earn, what they get when a family cancels late, and how late that is. */
+  helper: { visit: number; travel: number; late: number; lateHours: number };
 }
 export interface CancelOutcome {
   reason: CancellationReason;
@@ -67,8 +66,10 @@ export function cancelOutcome(b: CancelInput, chosen?: UserReason, now = new Dat
       : reason === "USER_LAST_MIN" ? (travelled ? 0 : 25)
       : reason === "PARENT_REFUSED_AT_DOOR" ? 0
       : 100;
-  const share = !b.hasCompanion ? 0 : reason === "USER_LATE" ? 0.4 : reason === "USER_LAST_MIN" || reason === "PARENT_REFUSED_AT_DOOR" ? 0.75 : 0;
-  const travelInr = !b.hasCompanion ? 0 : share === 0.75 || (reason === "MEDICAL_EMERGENCY_WAIVER" && band !== "USER_EARLY") ? TRAVEL_INR : 0;
+  // The helper's side has its own clock. They kept the time free, whatever the family is charged and whatever the reason.
+  const byUs = reason === "COMPANION_NO_SHOW", h = b.helper;
+  const payoutInr = !b.hasCompanion || byUs ? 0 : reason === "PARENT_REFUSED_AT_DOOR" ? h.visit : travelled || b.scheduledAt.getTime() - now.getTime() < h.lateHours * HOUR ? Math.min(h.late, h.visit) : 0;
+  const travelInr = b.hasCompanion && !byUs && travelled ? h.travel : 0;
   const back = Math.round((b.price * refundPercent) / 100);
   const paid = b.paymentStatus === "PAID", credit = b.paymentStatus === "PLAN_CREDIT";
   // A checkout nobody finished, for a visit nobody was sent to, was never really booked.
@@ -79,7 +80,7 @@ export function cancelOutcome(b: CancelInput, chosen?: UserReason, now = new Dat
     refund: paid ? back : 0,
     creditBack: credit ? (refundPercent === 100 ? 1 : refundPercent === 50 ? 0.5 : 0) : 0,
     goodwillBack: Math.round((b.goodwillUsed * refundPercent) / 100),
-    payoutInr: Math.round(b.payoutInr * share), travelInr,
+    payoutInr, travelInr,
     paymentStatus: paid ? (back > 0 ? "REFUND_DUE" : "PAID") : owed ? (fee > 0 ? "PAY_LATER" : "NOT_REQUIRED") : OWED.includes(b.paymentStatus) ? "NOT_REQUIRED" : credit && refundPercent === 100 ? "NOT_REQUIRED" : b.paymentStatus,
   };
 }
@@ -120,7 +121,7 @@ export function rescheduleProblem(b: { status: BookingStatus; scheduledAt: Date;
   return null;
 }
 
-/** An extra hour is free on Peace of Mind Complete. */
-export const overtimePrice = (currency: string, plan?: PlanTier | null) => (plan === "COMPLETE" ? 0 : inCurrency(OVERTIME, currency));
+/** Half an hour more. It is free on Peace of Mind Complete. */
+export const overtimePrice = (currency: string, inr: number, plan?: PlanTier | null) => (plan === "COMPLETE" ? 0 : inCurrency({ INR: inr, USD: 3 }, currency));
 /** A plan member's urgent visit goes ahead even when money does not. */
 export const graceApplies = (serviceType: ServiceType, hasPlan: boolean) => hasPlan && URGENT.includes(serviceType);

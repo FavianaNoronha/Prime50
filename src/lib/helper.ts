@@ -11,6 +11,9 @@ import { notifyOps, notifyOther } from "./notifications";
 import { contactOf } from "./phone";
 import { removeUpload, saveUpload, seal, unseal } from "./storage";
 import { ALL_DAY, PAPERS, PAPER_KINDS, isAccount, isIfsc, isUpi, worksAt, type PaperKind } from "./work-rules";
+import { weekFrom } from "./pay-rules";
+import { readRules } from "./pay";
+import { letGo } from "./let-go";
 import { roughly, type Point } from "./zones";
 
 export const mine = (user: User) => db.companionProfile.findUniqueOrThrow({ where: { userId: user.id } });
@@ -78,18 +81,35 @@ export async function whyNotYet(c: CompanionProfile) {
 export const hoursSchema = z.object({ workDays: z.array(z.coerce.number().int().min(0).max(6)).min(1, "please choose at least one day"), workFrom: z.number().int().min(0).max(1410), workTo: z.number().int().min(30).max(ALL_DAY) });
 export async function setHours(user: User, d: z.infer<typeof hoursSchema>) {
   if (d.workTo - d.workFrom < 60) throw new HttpError(400, "The end must be at least an hour after the start.");
-  await db.companionProfile.update({ where: { userId: user.id }, data: { ...d, workDays: [...new Set(d.workDays)].sort().join(",") } });
+  await notGuaranteed(user);
+  await db.companionProfile.update({ where: { userId: user.id }, data: { ...d, week: null, workDays: [...new Set(d.workDays)].sort().join(",") } });
+}
+const notGuaranteed = async (user: User) => { if ((await mine(user)).workType === "GUARANTEED") throw new HttpError(400, "You have a guaranteed minimum, so your days are fixed. Please ask our desk to change them, or add leave."); };
+export const slotsSchema = z.object({ picks: z.array(z.string().regex(/^[0-6]-\d$/)).min(1, "please choose at least one slot").max(42) });
+export async function setSlots(user: User, picks: string[]) {
+  await notGuaranteed(user);
+  const hours = weekFrom(await readRules(), picks);
+  if (!hours.week) throw new HttpError(400, "Please choose at least one slot.");
+  await db.companionProfile.update({ where: { userId: user.id }, data: hours });
 }
 /** Roughly where they set out from. Kept to about 100 metres, and empty takes it away. */
 export const setBase = (user: User, at: Point | null) => { const p = at && roughly(at); return db.companionProfile.update({ where: { userId: user.id }, data: { baseLat: p?.lat ?? null, baseLng: p?.lng ?? null } }); };
-export const leaveSchema = z.object({ fromDay: z.iso.date("please choose the first day"), toDay: z.iso.date("please choose the last day") });
+export const leaveSchema = z.object({ fromDay: z.iso.date("please choose the first day"), toDay: z.iso.date("please choose the last day"), sick: z.boolean().optional() });
 export async function addLeave(user: User, d: z.infer<typeof leaveSchema>) {
   if (d.toDay < d.fromDay || d.fromDay < istDate()) throw new HttpError(400, "Please check the two dates.");
   const c = await mine(user), from = new Date(`${d.fromDay}T00:00:00+05:30`), to = new Date(new Date(`${d.toDay}T00:00:00+05:30`).getTime() + 86400_000);
   if (to.getTime() - from.getTime() > 90 * 86400_000) throw new HttpError(400, "For more than 90 days, please talk to our desk.");
-  const visit = await db.booking.findFirst({ where: { companionId: c.id, status: { in: ["ASSIGNED", "EN_ROUTE"] }, scheduledAt: { gte: from, lt: to } }, include: { parent: true }, orderBy: { scheduledAt: "asc" } });
-  if (visit) throw new HttpError(409, `You have already accepted a visit with ${firstName(visit.parent.fullName)} on ${fmtDate(visit.scheduledAt)}. Please ask our desk under Help to move it first.`);
+  if (d.sick && d.fromDay > istDate(new Date(Date.now() + 86400_000))) throw new HttpError(400, "For days later than tomorrow, please add planned leave.");
+  const visits = await db.booking.findMany({ where: { companionId: c.id, status: { in: ["ASSIGNED", "EN_ROUTE"] }, scheduledAt: { gte: from, lt: to } }, include: { parent: true }, orderBy: { scheduledAt: "asc" } });
+  const onTheWay = visits.find((v) => v.status === "EN_ROUTE");
+  if (onTheWay) throw new HttpError(409, `You are on the way to ${firstName(onTheWay.parent.fullName)}. Please call our desk, so someone else can go.`);
+  const { noticeDays } = await readRules(), first = visits[0];
+  if (first && !d.sick && d.fromDay < istDate(new Date(Date.now() + noticeDays * 86400_000))) throw new HttpError(409, `You have already accepted a visit with ${firstName(first.parent.fullName)} on ${fmtDate(first.scheduledAt)}. We need ${noticeDays} days to find someone else. If you are ill, choose “I am ill”. For anything else, please ask our desk under Help.`);
   await db.helperLeave.create({ data: { ...d, companionId: c.id } });
+  // The leave is saved first, so nobody offers the same person their own visit again.
+  for (const v of visits) await letGo(v, user.name);
+  if (d.sick) await notifyOps(`${user.name} is ill until ${fmtDate(new Date(`${d.toDay}T12:00:00+05:30`))}.${visits.length ? ` ${visits.length === 1 ? "1 visit needs" : `${visits.length} visits need`} someone else.` : ""}`);
+  return { moved: visits.length };
 }
 export const dropLeave = async (user: User, id: string) => db.helperLeave.deleteMany({ where: { id, companion: { userId: user.id } } });
 

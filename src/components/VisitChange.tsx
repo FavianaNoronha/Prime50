@@ -95,7 +95,7 @@ export function MoveVisit({ id, companion }: { id: string; companion: string | n
   );
 }
 
-/** One tap: yes or no to an extra hour. */
+/** One tap: yes or no to extra time. */
 export function OvertimeAsk({ id, companion, member, price, currency }: { id: string; companion: string; member: string; price: number; currency: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -105,10 +105,10 @@ export function OvertimeAsk({ id, companion, member, price, currency }: { id: st
     try { await call(`/api/bookings/${id}/extend`, "POST", { approve }); router.refresh(); } catch (e) { setError((e as Error).message); setBusy(false); }
   };
   return (
-    <section className="mb-6 rounded-[14px] bg-clay-soft p-4" aria-label="Extra hour">
+    <section className="mb-6 rounded-[14px] bg-clay-soft p-4" aria-label="Extra time">
       <p className="flex gap-2 text-lg font-semibold"><Clock3 size={22} className="mt-0.5 shrink-0 text-clay" aria-hidden /> The doctor is running late</p>
-      <p className="mt-1">{companion} can stay one more hour with {member} for {price ? money(price, currency) : "no extra charge"}.</p>
-      <div className="mt-3 flex flex-wrap gap-3"><button type="button" className="btn btn-primary" disabled={busy} onClick={() => void say(true)}>Yes, stay another hour</button><button type="button" className="btn btn-quiet" disabled={busy} onClick={() => void say(false)}>No, bring them home</button></div>
+      <p className="mt-1">{companion} can stay half an hour more with {member} for {price ? money(price, currency) : "no extra charge"}.</p>
+      <div className="mt-3 flex flex-wrap gap-3"><button type="button" className="btn btn-primary" disabled={busy} onClick={() => void say(true)}>Yes, stay half an hour more</button><button type="button" className="btn btn-quiet" disabled={busy} onClick={() => void say(false)}>No, bring them home</button></div>
       <ErrorNote>{error}</ErrorNote>
     </section>
   );

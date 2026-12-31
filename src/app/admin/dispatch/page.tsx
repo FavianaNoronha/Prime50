@@ -34,7 +34,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
   const seen = await db.booking.groupBy({ by: ["parentId", "companionId"], where: { parentId: { in: open.map((b) => b.parentId) }, companionId: { not: null }, status: { in: ["COMPLETED", "REPORT_SENT"] } }, _count: true });
   const ranked = new Map(await Promise.all(open.map(async (b) => [b.id, await rankForVisit(b, companions, prefs.filter((p) => p.parentId === b.parentId), new Map(seen.filter((s) => s.parentId === b.parentId).map((s) => [s.companionId!, s._count])))] as const)));
   const away = (t: { min: number; live: boolean } | null) => (t ? `${t.live ? "" : "roughly "}${t.min} min away` : null);
-  const free = (b: (typeof bookings)[number]) => (ranked.get(b.id) ?? []).filter(({ c }) => c.takingJobs && worksAt(c, c.leave, b)).slice(0, 3);
+  const free = (b: (typeof bookings)[number]) => (ranked.get(b.id) ?? []).filter(({ c, full }) => !full && c.takingJobs && worksAt(c, c.leave, b)).slice(0, 3);
   const options = (b: (typeof bookings)[number]) =>
     (ranked.get(b.id) ?? [])
       .map(({ c, shared, favourite, backup, trip }) => ({ id: c.id, label: `${c.takingJobs ? "" : "Not taking jobs: "}${c.penaltyFlags ? `${c.penaltyFlags} missed: ` : ""}${favourite ? "♥ Favourite: " : backup ? "Backup: " : ""}${c.user.name}, ${CITIES[c.city].label.split(" (")[0]}, ${shared.length ? shared.join("/") : "no shared language"}, ${ratingText(c)}, ${trip ? `${away(trip)}, ` : ""}${TIERS[c.tier].name.toLowerCase()}` }));

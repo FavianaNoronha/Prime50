@@ -9,25 +9,26 @@ import { findCode, parseInbound } from "@/lib/whatsapp-inbound";
 
 const now = new Date("2027-01-10T10:00:00+05:30");
 const inHours = (h: number) => new Date(now.getTime() + h * 3600_000);
-const visit = (h: number, extra: Partial<CancelInput> = {}): CancelInput => ({ status: "ASSIGNED", scheduledAt: inHours(h), hasCompanion: true, price: 1000, currency: "INR", paymentStatus: "PAID", goodwillUsed: 0, payoutInr: 600, ...extra });
+const visit = (h: number, extra: Partial<CancelInput> = {}): CancelInput => ({ status: "ASSIGNED", scheduledAt: inHours(h), hasCompanion: true, price: 1000, currency: "INR", paymentStatus: "PAID", goodwillUsed: 0, helper: { visit: 450, travel: 60, late: 225, lateHours: 12 }, ...extra });
 
 describe("19. cancellation bands", () => {
   it("more than 4 hours: everything back, nothing to the companion", () => {
-    expect(cancelOutcome(visit(4.01), undefined, now)).toMatchObject({ reason: "USER_EARLY", fee: 0, refund: 1000, payoutInr: 0, travelInr: 0 });
+    expect(cancelOutcome(visit(4.01), undefined, now)).toMatchObject({ reason: "USER_EARLY", fee: 0, refund: 1000, payoutInr: 225, travelInr: 0 });
+    expect(cancelOutcome(visit(12.1), undefined, now), "early enough for the helper too").toMatchObject({ fee: 0, payoutInr: 0, travelInr: 0 });
     expect(cancelOutcome(visit(9, { paymentStatus: "PLAN_CREDIT" }), undefined, now)).toMatchObject({ creditBack: 1, fee: 0 });
   });
   it("1 to 4 hours: half, and 40% to the companion", () => {
-    for (const h of [4, 2, 1]) expect(cancelOutcome(visit(h), undefined, now)).toMatchObject({ reason: "USER_LATE", fee: 500, refund: 500, payoutInr: 240 });
+    for (const h of [4, 2, 1]) expect(cancelOutcome(visit(h), undefined, now)).toMatchObject({ reason: "USER_LATE", fee: 500, refund: 500, payoutInr: 225 });
     expect(cancelOutcome(visit(2, { paymentStatus: "PLAN_CREDIT" }), undefined, now).creditBack).toBe(0.5);
   });
   it("under 1 hour or on the way: 75 to 100% is charged, and 75% plus travel to the companion", () => {
-    expect(cancelOutcome(visit(0.9), undefined, now)).toMatchObject({ reason: "USER_LAST_MIN", fee: 750, refund: 250, payoutInr: 450, travelInr: 150 });
+    expect(cancelOutcome(visit(0.9), undefined, now)).toMatchObject({ reason: "USER_LAST_MIN", fee: 750, refund: 250, payoutInr: 225, travelInr: 0 });
     expect(cancelOutcome(visit(6, { status: "EN_ROUTE" }), undefined, now)).toMatchObject({ reason: "USER_LAST_MIN", fee: 1000, refund: 0 });
     expect(timingBand("ASSIGNED", inHours(-1), now)).toBe("USER_LAST_MIN");
   });
   it("a medical emergency is free at any time, and we carry the travel", () => {
     for (const h of [9, 2, 0.2]) expect(cancelOutcome(visit(h), "MEDICAL_EMERGENCY_WAIVER", now)).toMatchObject({ fee: 0, refund: 1000 });
-    expect(cancelOutcome(visit(0.2, { status: "EN_ROUTE" }), "MEDICAL_EMERGENCY_WAIVER", now)).toMatchObject({ fee: 0, travelInr: 150 });
+    expect(cancelOutcome(visit(0.2, { status: "EN_ROUTE" }), "MEDICAL_EMERGENCY_WAIVER", now)).toMatchObject({ fee: 0, travelInr: 60 });
   });
   it("a no-show costs the family nothing", () => expect(cancelOutcome(visit(-1), "COMPANION_NO_SHOW", now)).toMatchObject({ fee: 0, refund: 1000, payoutInr: 0 }));
   it("an unpaid late cancellation is owed, not refunded", () => {
@@ -43,8 +44,8 @@ it("a visit moves once, and only until 2 hours before", () => {
   expect(rescheduleProblem({ ...b, scheduledAt: inHours(2) }, now)).toMatch(/2 hours/);
   expect(rescheduleProblem({ ...b, rescheduledCount: 1 }, now)).toMatch(/once/);
 });
-it("extra hours and payment grace", () => {
-  expect([overtimePrice("INR", "ESSENTIAL"), overtimePrice("INR"), overtimePrice("INR", "COMPLETE")]).toEqual([250, 250, 0]);
+it("extra time and payment grace", () => {
+  expect([overtimePrice("INR", 250, "ESSENTIAL"), overtimePrice("INR", 250), overtimePrice("INR", 250, "COMPLETE")]).toEqual([250, 250, 0]);
   expect([graceApplies("OPD_ESCORT", true), graceApplies("OPD_ESCORT", false), graceApplies("LIFE_ADMIN_ERRAND", true)]).toEqual([true, false, false]);
 });
 

@@ -8,6 +8,8 @@ import { CHAI_LADDER, nextRung } from "./chai-ladder";
 import { db } from "./db";
 import { firstName, fmtTime, istClock, istDate } from "./format";
 import { notifyCircle, notifyFamily, notifyMember, notifyOps, notifyOther } from "./notifications";
+import { payRules } from "./pay";
+import { asLevel, payFor } from "./pay-rules";
 import { raiseSos } from "./sos";
 
 export interface Gps { lat: number; lng: number }
@@ -50,7 +52,7 @@ export async function refusalSettled(user: User, id: string) {
 export async function escalateEmergency(user: User, id: string, reason: string, gps?: Gps) {
   const b = await own(user, id);
   if (b.status !== "IN_PROGRESS") throw new HttpError(400, "You can do this once the visit has started. Before that, please call 112 and then our ops desk.");
-  const first = await db.booking.updateMany({ where: { id: b.id, escalatedAt: null }, data: { escalatedAt: new Date(), serviceType: "EMERGENCY_SUPPORT" } });
+  const first = await db.booking.updateMany({ where: { id: b.id, escalatedAt: null }, data: { escalatedAt: new Date(), serviceType: "EMERGENCY_SUPPORT", payInr: payFor(await payRules(), "EMERGENCY_SUPPORT", asLevel(b.payLevel)) } });
   if (first.count) {
     await raiseSos(user, b.parent, `${reason}, during the ${service(b.serviceType).name.toLowerCase()} visit at ${b.hospitalOrLocation}`);
     await db.bookingEvent.create({ data: { bookingId: b.id, companionId: b.companionId, kind: "EMERGENCY", byName: user.name, note: `${reason} (was: ${service(b.serviceType).name})`, lat: gps?.lat, lng: gps?.lng } });

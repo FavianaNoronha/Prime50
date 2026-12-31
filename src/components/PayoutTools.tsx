@@ -4,12 +4,12 @@ import { useState } from "react";
 import { call } from "@/lib/client";
 import { ErrorNote } from "./bits";
 
-export function MakePayouts() {
+export function MakePayouts({ upTo }: { upTo: string }) {
   const router = useRouter();
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  return <div className="text-right"><button type="button" className="btn btn-primary" disabled={busy} onClick={async () => { setBusy(true); setError(""); try { setNote((await call<{ message: string }>("/api/admin/payouts", "POST")).message); router.refresh(); } catch (e) { setError((e as Error).message); } setBusy(false); }}>Prepare payouts up to Sunday</button>{note && <p role="status" className="mt-2 max-w-sm text-sm">{note}</p>}<ErrorNote>{error}</ErrorNote></div>;
+  return <div className="text-right"><button type="button" className="btn btn-primary" disabled={busy} onClick={async () => { setBusy(true); setError(""); try { setNote((await call<{ message: string }>("/api/admin/payouts", "POST")).message); router.refresh(); } catch (e) { setError((e as Error).message); } setBusy(false); }}>Prepare payouts up to {upTo}</button>{note && <p role="status" className="mt-2 max-w-sm text-sm">{note}</p>}<ErrorNote>{error}</ErrorNote></div>;
 }
 
 type Bank = { kind: "UPI"; holder: string; upi: string } | { kind: "BANK"; holder: string; account: string; ifsc: string };

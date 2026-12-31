@@ -38,8 +38,9 @@ if (url.startsWith("file:")) {
     }
     // New columns that must be different for everyone are added here first. They start empty, so there is nothing to lose, and Prisma does not have to ask.
     let copied = older;
-    for (const [table, column] of [["Booking", "slotKey"], ["User", "phoneLogin"], ["User", "googleId"]]) {
-      if ((await columns(table)).includes(column)) continue;
+    for (const [table, column] of [["Booking", "slotKey"], ["User", "phoneLogin"], ["User", "googleId"], ["Payout", "advanceKey"]]) {
+      const has = await columns(table);
+      if (!has.length || has.includes(column)) continue; // a table that is not there yet is made below, complete
       if (!copied) { copyFileSync(file, `${file}.${new Date().toISOString().slice(0, 10)}.before-update`); copied = true; }
       await db.$executeRawUnsafe(`ALTER TABLE "${table}" ADD COLUMN "${column}" TEXT`);
       await db.$executeRawUnsafe(`CREATE UNIQUE INDEX "${table}_${column}_key" ON "${table}"("${column}")`);

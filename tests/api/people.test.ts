@@ -213,7 +213,7 @@ describe("pay", () => {
     await sharmila.ok("/api/helper/bank", "PUT", { kind: "BANK", holder: "Sharmila Test", account: "123456789012", ifsc: "sbin0001234" });
     expect(JSON.stringify(await db.helperBank.findUniqueOrThrow({ where: { companionId: sharmilaId } }))).not.toContain("123456789012");
     expect(await sharmila.ok("/companion/earnings")).toContain("ending 9012");
-    await visit(sharmilaId, { status: "REPORT_SENT", scheduledAt: new Date(Date.now() - 20 * 864e5) });
+    await visit(sharmilaId, { status: "REPORT_SENT", scheduledAt: new Date(Date.now() - 35 * 864e5) }); // a month that is over
     // Two people press the button at the same moment.
     await Promise.all([admin("/api/admin/payouts", "POST"), admin("/api/admin/payouts", "POST")]);
     await admin.ok("/api/admin/payouts", "POST");

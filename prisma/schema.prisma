@@ -297,6 +297,12 @@ model CompanionProfile {
   workFrom          Int                   @default(0) // minutes after midnight IST
   workTo            Int                   @default(1440)
   takingJobs        Boolean               @default(true) // their own switch for new job requests
+  week              String? // the slots they chose, as "weekday:from-to" in minutes. Empty means workDays and the two times count
+  workType          String                @default("FLEXIBLE") // or GUARANTEED: whole days with a monthly minimum
+  guaranteedFrom    String? // YYYY-MM-DD
+  guaranteedTo      String? // the last day, once it has ended
+  payLevel          String                @default("STANDARD") // STANDARD, SILVER, GOLD or PLATINUM
+  monthClosed       String? // YYYY-MM, the last month whose bonuses and level were worked out
   scheduleVersion   Int                   @default(0) // raised inside each assignment, so two cannot happen at once
   createdAt         DateTime              @default(now())
   bookings          Booking[]
@@ -310,6 +316,8 @@ model CompanionProfile {
   leave             HelperLeave[]
   bank              HelperBank?
   payouts           Payout[]
+  extras            PayExtra[]
+  levelChanges      LevelChange[]
 }
 
 // Helper records. Families never see any of these.
@@ -344,6 +352,7 @@ model HelperLeave {
   companion   CompanionProfile @relation(fields: [companionId], references: [id], onDelete: Cascade)
   fromDay     String // YYYY-MM-DD in India
   toDay       String
+  sick        Boolean          @default(false)
   createdAt   DateTime         @default(now())
 
   @@index([companionId, toDay])
@@ -359,6 +368,43 @@ model HelperBank {
   updatedAt   DateTime         @updatedAt
 }
 
+/// How helpers are paid. The newest row counts and older ones stay as the history.
+model PayRule {
+  id        String   @id @default(cuid())
+  json      String // checked by rulesSchema in lib/pay-rules.ts
+  madeBy    String
+  createdAt DateTime @default(now())
+}
+
+/// Money that does not come from one visit: loyalty bonuses and the difference up to a guaranteed minimum.
+model PayExtra {
+  id          String           @id @default(cuid())
+  companionId String
+  companion   CompanionProfile @relation(fields: [companionId], references: [id])
+  kind        String // LOYALTY or GUARANTEE
+  day         String // YYYY-MM-DD, the last day of its month
+  amount      Int
+  note        String
+  key         String           @unique // so a month is never counted twice
+  createdAt   DateTime         @default(now())
+
+  @@index([companionId, day])
+}
+
+/// Every change of level or of the way someone works, with the reason.
+model LevelChange {
+  id          String           @id @default(cuid())
+  companionId String
+  companion   CompanionProfile @relation(fields: [companionId], references: [id], onDelete: Cascade)
+  from        String
+  to          String
+  reason      String
+  byName      String
+  createdAt   DateTime         @default(now())
+
+  @@index([companionId, createdAt])
+}
+
 model Payout {
   id          String           @id @default(cuid())
   companionId String
@@ -366,6 +412,11 @@ model Payout {
   amount      Int // rupees
   status      String           @default("READY") // READY or SENT
   upTo        String // the last day it covers
+  kind        String           @default("WORK") // or ADVANCE, drawn before the month is over
+  advance     Int              @default(0) // earlier advances taken off this one
+  settled     Boolean          @default(false) // for an ADVANCE: it has been taken off a later payout
+  advanceKey  String?          @unique // one advance a month for each helper
+  gigFee      Int              @default(0) // the gig worker welfare fee. Our cost, never taken from the helper
   reference   String? // from the bank or UPI app
   madeBy      String
   sentBy      String?
@@ -482,6 +533,9 @@ model Booking {
   currency           String
   paymentStatus      PaymentStatus       @default(UNPAID)
   benefitCode        String?
+  payInr             Int? // what the helper earns for it, fixed when they accept. Empty on visits from before levels
+  travelInr          Int? // and for travel, on top
+  payLevel           String? // their level at that moment
   assignedAt         DateTime?
   enRouteAt          DateTime?
   etaAt              DateTime? // when the helper on the way expects to arrive
@@ -504,6 +558,7 @@ model Booking {
   refundAmount       Int                 @default(0)
   overtimeStatus     String? // REQUESTED, APPROVED or DECLINED
   overtimeHours      Int                 @default(0)
+  overtimeMin        Int                 @default(0) // extra time the family agreed to, in half hours
   addOnAmount        Int                 @default(0)
   addOnPaid          Int                 @default(0)
   backupDueAt        DateTime? // P1: a new companion is promised by this time
@@ -1140,6 +1195,9 @@ model JobOffer {
   companion   CompanionProfile @relation(fields: [companionId], references: [id], onDelete: Cascade)
   forTime     DateTime // the visit time that was offered. A moved visit may be offered to the same person again
   status      String           @default("OPEN") // OPEN, ACCEPTED, DECLINED, EXPIRED or WITHDRAWN
+  payInr      Int? // what we told them they would earn
+  travelInr   Int?
+  payLevel    String?
   expiresAt   DateTime
   answeredAt  DateTime?
   createdAt   DateTime         @default(now())

@@ -24,7 +24,7 @@ describe("job requests", () => {
     const b = await book(), o = (await open(b.id))!;
     expect(o.companionId).toBe(sharmilaId);
     const list = await sharmila.ok("/companion");
-    expect(list).toContain("Accept"); expect(list).toContain("₹600");
+    expect(list).toContain("Accept"); expect(list).toContain(`₹${o.payInr! + o.travelInr!}`);
     for (const secret of ["Secret Hospital", "insulin"]) expect(list, secret).not.toContain(secret);
     const note = await db.notificationLog.findFirstOrThrow({ where: { bookingId: b.id, body: { startsWith: "New job request" } } });
     expect(note.body).not.toMatch(/Meera|Secret|Temple Road|insulin/);
@@ -104,6 +104,7 @@ describe("job requests", () => {
     expect((await nithin(`/api/bookings/${b.id}/arrived`, "POST", {})).status).toBe(403);
     await sharmila.ok(`/api/bookings/${b.id}/arrived`, "POST", {});
     expect(await rohan.ok(`/dashboard/visits/${b.id}`)).toContain("Arrived at");
+    await db.booking.update({ where: { id: b.id }, data: { scheduledAt: new Date() } }); // so it is in this month's pay
     await sharmila.ok(`/api/bookings/${b.id}/status`, "PATCH", { status: "IN_PROGRESS" });
     await sharmila.ok(`/api/bookings/${b.id}/status`, "PATCH", { status: "COMPLETED" });
     const said = (await db.notificationLog.findMany({ where: { bookingId: b.id, userId: mum.payerId } })).map((x) => x.body).join(" ");

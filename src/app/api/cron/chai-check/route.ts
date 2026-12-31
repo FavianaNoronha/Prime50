@@ -7,6 +7,7 @@ import { fromIst, istDate } from "@/lib/format";
 import { runGate } from "@/lib/gate";
 import { runMedAlerts } from "@/lib/med-alerts";
 import { runOffers } from "@/lib/offers";
+import { closeMonths } from "@/lib/pay";
 import { remindRenewals } from "@/lib/plan-reminders";
 import { runSos } from "@/lib/sos";
 
@@ -25,7 +26,7 @@ export const POST = route(async (req) => {
   const now = at ? fromIst(istDate(), at) : undefined;
   const sos = at ? [] : await runSos();
   const steps = await runChaiLadder(now), medicines = await runMedAlerts(now);
-  if (cron) { await remindExpiring(); await remindRenewals(); }
+  if (cron) { await remindExpiring(); await remindRenewals(); await closeMonths(); }
   const gate = await runGate(now);
   const cases = at ? 0 : await runCases();
   const offers = at ? [] : await runOffers();

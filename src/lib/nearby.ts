@@ -5,6 +5,9 @@ import { regionOf } from "./catalog";
 import { checked, hospitalsNear } from "./hospitals";
 import { comingLeave, worksAt } from "./helper";
 import { rankCompanions, type Pref } from "./match";
+import { istDayStart } from "./format";
+import { fullDay } from "./pay-rules";
+import { payRules } from "./pay";
 import { sameName } from "./names";
 import { contactOf } from "./phone";
 import { trips, type Trip } from "./travel";
@@ -19,16 +22,18 @@ export const baseOf = (c: Pick<CompanionProfile, "baseLat" | "baseLng">) => poin
 /** The one order for sending helpers: the family's own choices first, then travel time from where each person starts. */
 export async function rankForVisit<C extends CompanionProfile>(b: { serviceType: ServiceType; scheduledAt: Date; parent: ParentProfile }, all: C[], prefs: Pref[], visits: Map<string, number>, now = new Date()) {
   const home = pointOf(b.parent), able = all.filter((c) => policeOk(c, b.scheduledAt)), times = new Map<string, Trip>();
+  const [rules, theirs] = await Promise.all([payRules(), db.booking.groupBy({ by: ["companionId"], where: { companionId: { in: able.map((c) => c.id) }, status: { in: ["ASSIGNED", "EN_ROUTE", "IN_PROGRESS", "COMPLETED", "REPORT_SENT"] }, scheduledAt: { gte: istDayStart(0, b.scheduledAt), lt: istDayStart(1, b.scheduledAt) } }, _count: true })]);
+  const busy = new Map(theirs.map((t) => [t.companionId!, t._count])), day = { visits: busy, room: new Set(able.filter((c) => fullDay(rules, c) && (busy.get(c.id) ?? 0) < rules.dayVisits).map((c) => c.id)) };
   const measure = async (list: C[], live: boolean) => {
     const from = list.filter((c) => baseOf(c));
     if (!home || !from.length) return;
     (await trips(from.map((c) => baseOf(c)!), [home], { live })).forEach(([t], i) => times.set(from[i].id, t));
   };
-  const rank = () => rankCompanions(b.parent, able, prefs, b.serviceType, visits, new Map([...times].map(([k, t]) => [k, t.min])));
+  const rank = () => rankCompanions(b.parent, able, prefs, b.serviceType, visits, new Map([...times].map(([k, t]) => [k, t.min])), day);
   await measure(able.filter((c) => regionOf(c.city) === regionOf(b.parent.city)), false);
   let order = rank();
   if (b.scheduledAt.getTime() - now.getTime() < SOON_MS) { await measure(order.slice(0, LIVE_FOR).map((x) => x.c), true); order = rank(); }
-  return order.map((x) => ({ ...x, trip: times.get(x.c.id) ?? null }));
+  return order.map((x) => ({ ...x, trip: times.get(x.c.id) ?? null, full: (busy.get(x.c.id) ?? 0) >= rules.dayVisits }));
 }
 
 const FRESH_MS = 10 * 60_000, NEAR_KM = 5, TOP = 3;

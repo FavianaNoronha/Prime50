@@ -6,7 +6,7 @@ import { assertParent } from "./access";
 import { benefitProblem } from "./benefits";
 import { canMove } from "./booking-state";
 import { discounted, service, servicePrice } from "./catalog";
-import { BACKUP_SLA_HOURS, GOODWILL, MAX_OVERTIME_HOURS, NO_SHOW_AFTER_MIN, OVERTIME_PAYOUT_INR, cancelOutcome, explainCancel, graceApplies, inCurrency, overtimePrice, visitTimeProblem, type CancelInput, type UserReason } from "./booking-rules";
+import { BACKUP_SLA_HOURS, GOODWILL, EXTRA_MIN, MAX_EXTRA_MIN, NO_SHOW_AFTER_MIN, cancelOutcome, explainCancel, graceApplies, inCurrency, overtimePrice, visitTimeProblem, type CancelInput, type UserReason } from "./booking-rules";
 import { dispatchBackup, findClash } from "./dispatch-engine";
 import { firstName, fmtDateTime, fmtTime, money } from "./format";
 import { offerNext } from "./offers";
@@ -16,6 +16,9 @@ import { doctorAt } from "./doctors";
 import { needsRide, rideFor, rideTask, type Ride, type Vehicle } from "./rides";
 import { startCode } from "./start-code";
 import { assertOffered } from "./switches";
+import { visitPay } from "./earnings";
+import { readRules } from "./pay";
+import type { PayRules } from "./pay-rules";
 
 export const activePlan = (payerId: string) =>
   db.subscription.findFirst({ where: { payerId, status: "ACTIVE", renewsAt: { gt: new Date() } }, orderBy: { createdAt: "desc" } });
@@ -138,8 +141,8 @@ const load = async (id: string): Promise<Full> => {
   if (!b) throw new HttpError(404, "Booking not found.");
   return b;
 };
-const cancelInput = (b: Full): CancelInput => ({
-  status: b.status, scheduledAt: b.scheduledAt, hasCompanion: !!b.companionId, price: b.priceAmount, currency: b.currency, paymentStatus: b.paymentStatus, goodwillUsed: b.goodwillUsed, payoutInr: service(b.serviceType).payoutInr,
+const cancelInput = (b: Full, r: PayRules): CancelInput => ({
+  status: b.status, scheduledAt: b.scheduledAt, hasCompanion: !!b.companionId, price: b.priceAmount, currency: b.currency, paymentStatus: b.paymentStatus, goodwillUsed: b.goodwillUsed, helper: { visit: visitPay(b), travel: b.travelInr ?? r.travelInr, late: r.lateCancelInr, lateHours: r.lateCancelHours },
 });
 
 /** Who may use which reason. A companion can only say they cannot come, or that they were turned away. */
@@ -160,7 +163,7 @@ async function checkCancel(user: User, b: Full, reason?: UserReason) {
 export async function quoteCancel(user: User, id: string, reason?: UserReason) {
   const b = await load(id);
   await checkCancel(user, b, reason);
-  const input = cancelInput(b), o = cancelOutcome(input, reason);
+  const input = cancelInput(b, await readRules()), o = cancelOutcome(input, reason);
   return { reason: o.reason, fee: o.fee, refund: o.refund, creditBack: o.creditBack, currency: b.currency, lines: explainCancel(o, input) };
 }
 
@@ -174,7 +177,7 @@ export async function cancelBooking(user: User, id: string, { reason, expectFee,
   const b = await load(id);
   await checkCancel(user, b, reason);
   if (reason === "COMPANION_NO_SHOW") return reportNoShow(user, b, note);
-  const o = cancelOutcome(cancelInput(b), reason);
+  const o = cancelOutcome(cancelInput(b, await readRules()), reason);
   // The clock moves while people decide. Nobody is charged more than the figure they agreed to.
   if (expectFee !== undefined && o.fee > expectFee) throw new HttpError(409, "The time left has changed, and so has the charge. Please look at it again.");
   await db.$transaction(async (tx) => {
@@ -197,7 +200,7 @@ export async function cancelBooking(user: User, id: string, { reason, expectFee,
 
 /** The visit lives on: the family pays nothing for it, and the next suitable companion is sent. */
 async function reportNoShow(user: User, b: Full, note?: string) {
-  const o = cancelOutcome(cancelInput(b), "COMPANION_NO_SHOW");
+  const o = cancelOutcome(cancelInput(b, await readRules()), "COMPANION_NO_SHOW");
   const gift = inCurrency(GOODWILL, b.currency), who = b.companion!;
   // If the time has already passed, the new companion needs an hour to get there.
   const soonest = new Date(Math.ceil((Date.now() + 60 * 60_000) / 300_000) * 300_000);
@@ -205,7 +208,7 @@ async function reportNoShow(user: User, b: Full, note?: string) {
   await db.$transaction(async (tx) => {
     const done = await tx.booking.updateMany({
       where: { id: b.id, status: b.status, companionId: b.companionId, paymentStatus: b.paymentStatus },
-      data: { slotKey: null, status: "PENDING", companionId: null, assignedAt: null, enRouteAt: null, arrivedAt: null, refusedAt: null, etaAt: null, startProof: null, helperNote: null, scheduledAt: at, backupDueAt: new Date(Date.now() + BACKUP_SLA_HOURS * 3600_000), refundAmount: { increment: o.refund }, paymentStatus: o.paymentStatus, goodwillUsed: 0, ...NO_LOCATION },
+      data: { slotKey: null, status: "PENDING", companionId: null, payInr: null, travelInr: null, payLevel: null, assignedAt: null, enRouteAt: null, arrivedAt: null, refusedAt: null, etaAt: null, startProof: null, helperNote: null, scheduledAt: at, backupDueAt: new Date(Date.now() + BACKUP_SLA_HOURS * 3600_000), refundAmount: { increment: o.refund }, paymentStatus: o.paymentStatus, goodwillUsed: 0, ...NO_LOCATION },
     });
     if (!done.count) throw new HttpError(409, "This visit just changed. Please refresh.");
     await returnCredits(tx, b.payerId, o.creditBack);
@@ -224,17 +227,17 @@ async function reportNoShow(user: User, b: Full, note?: string) {
 /** Wiped whenever a visit ends, so nobody's position outlives it. */
 const NO_LOCATION = { liveLat: null, liveLng: null, liveAccuracy: null, liveAt: null };
 
-/** The companion asks for one more hour. On Peace of Mind Complete it is given at once, otherwise the family is asked. */
+/** The companion asks for another half hour. On Peace of Mind Complete it is given at once, otherwise the family is asked. */
 export async function requestOvertime(user: User, id: string) {
   const b = await load(id);
   if (b.companion?.userId !== user.id) throw new HttpError(403, "That visit is not yours.");
   if (b.status !== "IN_PROGRESS") throw new HttpError(400, "You can ask for more time once the visit has started.");
   if (b.overtimeStatus === "REQUESTED") throw new HttpError(400, "The family has already been asked. Please wait for their answer.");
-  if (b.overtimeHours >= MAX_OVERTIME_HOURS) throw new HttpError(400, "Please call our ops desk to go on longer.");
-  const price = overtimePrice(b.currency, (await activePlan(b.payerId))?.planTier);
+  if (b.overtimeMin + b.overtimeHours * 60 >= MAX_EXTRA_MIN) throw new HttpError(400, "Please call our ops desk to go on longer.");
+  const price = await extraPrice(b);
   await db.booking.update({ where: { id: b.id }, data: { overtimeStatus: "REQUESTED" } });
   if (price === 0) return approveOvertime(b, user.name, 0);
-  await notifyFamily(b.parent, `The doctor is running late. ${user.name} asks to stay one more hour with ${firstName(b.parent.fullName)} for ${money(price, b.currency)}. Open the visit to say yes.`, b.id);
+  await notifyFamily(b.parent, `The doctor is running late. ${user.name} asks to stay half an hour more with ${firstName(b.parent.fullName)} for ${money(price, b.currency)}. Open the visit to say yes.`, b.id);
   return { status: "REQUESTED", price };
 }
 
@@ -242,23 +245,26 @@ export async function answerOvertime(user: User, id: string, approve: boolean) {
   const b = await load(id);
   await assertParent(user, b.parentId);
   if (b.overtimeStatus !== "REQUESTED" || b.status !== "IN_PROGRESS") throw new HttpError(400, "Nobody is asking for more time on this visit.");
-  if (approve) return approveOvertime(b, user.name, overtimePrice(b.currency, (await activePlan(b.payerId))?.planTier));
+  if (approve) return approveOvertime(b, user.name, await extraPrice(b));
   await db.booking.update({ where: { id: b.id }, data: { overtimeStatus: "DECLINED" } });
-  if (b.companion) await notifyOther(contactOf(b.companion.user), `The family cannot add an hour. Please see ${firstName(b.parent.fullName)} home, or call our ops desk if that is not possible.`, { bookingId: b.id });
-  await notifyOps(`Extra hour declined for ${b.parent.fullName}. Please check they can get home.`, { parentId: b.parentId, bookingId: b.id });
+  if (b.companion) await notifyOther(contactOf(b.companion.user), `The family cannot add time. Please see ${firstName(b.parent.fullName)} home, or call our ops desk if that is not possible.`, { bookingId: b.id });
+  await notifyOps(`Extra time declined for ${b.parent.fullName}. Please check they can get home.`, { parentId: b.parentId, bookingId: b.id });
   return { status: "DECLINED", price: 0 };
 }
 
+const extraPrice = async (b: Full) => overtimePrice(b.currency, (await readRules()).familyHalfHourInr, (await activePlan(b.payerId))?.planTier);
+
 async function approveOvertime(b: Full, by: string, price: number) {
+  const { halfHourInr } = await readRules();
   const clash = await db.$transaction(async (tx) => {
-    const done = await tx.booking.updateMany({ where: { id: b.id, status: "IN_PROGRESS", overtimeStatus: "REQUESTED" }, data: { overtimeStatus: "APPROVED", overtimeHours: { increment: 1 }, durationMin: { increment: 60 }, addOnAmount: { increment: price } } });
+    const done = await tx.booking.updateMany({ where: { id: b.id, status: "IN_PROGRESS", overtimeStatus: "REQUESTED" }, data: { overtimeStatus: "APPROVED", overtimeMin: { increment: EXTRA_MIN }, durationMin: { increment: EXTRA_MIN }, addOnAmount: { increment: price } } });
     if (!done.count) throw new HttpError(409, "This was already answered.");
-    await tx.bookingEvent.create({ data: { bookingId: b.id, companionId: b.companionId, kind: "OVERTIME", byName: by, note: price ? `1 hour, ${money(price, b.currency)}` : "1 hour, included in the plan", payoutInr: OVERTIME_PAYOUT_INR } });
-    return b.companionId ? findClash(tx, b.companionId, { scheduledAt: b.scheduledAt, durationMin: b.durationMin + 60 }, { bookingId: b.id }) : null;
+    await tx.bookingEvent.create({ data: { bookingId: b.id, companionId: b.companionId, kind: "OVERTIME", byName: by, note: price ? `Half an hour, ${money(price, b.currency)}` : "Half an hour, included in the plan", payoutInr: halfHourInr } });
+    return b.companionId ? findClash(tx, b.companionId, { scheduledAt: b.scheduledAt, durationMin: b.durationMin + EXTRA_MIN }, { bookingId: b.id }) : null;
   });
-  if (clash) await notifyOps(`${b.companion!.user.name} is staying an hour longer with ${b.parent.fullName}, which runs into their ${clash.what} at ${fmtDateTime(clash.scheduledAt)}. Please move one of them.`, { parentId: b.parentId, bookingId: b.id });
-  await notifyFamily(b.parent, `One more hour is added to ${firstName(b.parent.fullName)}'s visit${price ? ` for ${money(price, b.currency)}` : ", included in your plan"}.`, b.id);
-  if (b.companion && price) await notifyOther(contactOf(b.companion.user), `The family said yes to one more hour with ${firstName(b.parent.fullName)}.`, { bookingId: b.id });
+  if (clash) await notifyOps(`${b.companion!.user.name} is staying longer with ${b.parent.fullName}, which runs into their ${clash.what} at ${fmtDateTime(clash.scheduledAt)}. Please move one of them.`, { parentId: b.parentId, bookingId: b.id });
+  await notifyFamily(b.parent, `Half an hour is added to ${firstName(b.parent.fullName)}'s visit${price ? ` for ${money(price, b.currency)}` : ", included in your plan"}.`, b.id);
+  if (b.companion && price) await notifyOther(contactOf(b.companion.user), `The family said yes to half an hour more with ${firstName(b.parent.fullName)}.`, { bookingId: b.id });
   return { status: "APPROVED", price };
 }
 

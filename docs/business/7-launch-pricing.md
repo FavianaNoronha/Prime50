@@ -58,7 +58,7 @@ The sums in the tier table are right. These points need care before using it:
 | --- | --- | --- |
 | Plans | ₹3,499 with 3 visits, ₹6,999 with 8 visits | ₹1,499 with none, ₹4,999 with 4, ₹8,999 with 8, plus GST |
 | Single visit | ₹999 for a doctor visit, ₹499 to ₹699 for others | ₹749 for 2 hours |
-| Helper pay | ₹600 for a doctor visit, ₹300 to ₹420 for most others | ₹450, or a ₹12,000 retainer |
+| Helper pay | ₹450 for two hours at the first level, plus ₹60 travel. See [Helper pay](9-helper-pay.md) | ₹450, or a ₹12,000 retainer |
 | GST shown | No | Yes |
 | Prepay discounts | No | 10% quarterly, 15% annual |
 | Errand limit | ₹2,000 a visit, with a receipt photo | The same |

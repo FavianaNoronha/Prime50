@@ -5,10 +5,11 @@ import { assertParent } from "./access";
 import { BACKUP_SLA_HOURS, rescheduleProblem } from "./booking-rules";
 import { BRAND, service } from "./catalog";
 import { db } from "./db";
-import { TIERS, TRAVEL_BUFFER_MIN, tierCan, tooClose, type Slot } from "./dispatch-rules";
-import { firstName, fmtDateTime } from "./format";
+import { TIERS, tierCan, tooClose, type Slot } from "./dispatch-rules";
+import { firstName, fmtDateTime, money } from "./format";
 import { comingLeave, worksAt } from "./helper";
 import { rankForVisit } from "./nearby";
+import { offerPay, readRules } from "./pay";
 import { policeOk } from "./work-rules";
 import { visitsWith, whyNotUsual } from "./usual";
 import { notifyFamily, notifyOps, notifyOther } from "./notifications";
@@ -30,13 +31,14 @@ export async function findClash(tx: Tx, companionId: string, slot: Slot, skip: {
     ...visits.map((v) => ({ what: "visit", scheduledAt: v.scheduledAt, durationMin: v.status === "IN_PROGRESS" ? Math.max(v.durationMin, Math.ceil((Date.now() - v.scheduledAt.getTime()) / 60_000)) : v.durationMin })),
     ...clubs.map((e) => ({ what: "club event", scheduledAt: e.eventDate, durationMin: CLUB_MIN })),
   ];
-  return busy.find((b) => tooClose(b, slot)) ?? null;
+  const { gapMin } = await readRules(tx);
+  return busy.find((b) => tooClose(b, slot, gapMin)) ?? null;
 }
 
 /** Takes a lock on one companion's calendar, so two assignments at the same moment are checked one after the other. */
 const lockCalendar = (tx: Tx, id: string) => tx.companionProfile.update({ where: { id }, data: { scheduleVersion: { increment: 1 } }, include: { user: true } });
 
-export async function place(tx: Tx, b: Booking, companionId: string, from: ("PENDING" | "ASSIGNED")[] = ["PENDING", "ASSIGNED"]) {
+export async function place(tx: Tx, b: Booking, companionId: string, from: ("PENDING" | "ASSIGNED")[] = ["PENDING", "ASSIGNED"], agreed?: { payInr: number; travelInr: number; payLevel: string }) {
   const c = await lockCalendar(tx, companionId);
   if (!c.isActive || !c.aadhaarVerified || !c.policeVerified) throw new HttpError(400, "Only active, fully verified companions can be assigned.");
   if (!policeOk(c, b.scheduledAt)) throw new HttpError(400, `${c.user.name}'s police check will have run out by then. Ask for a new certificate first.`);
@@ -44,18 +46,19 @@ export async function place(tx: Tx, b: Booking, companionId: string, from: ("PEN
   const blocked = await tx.companionPreference.findUnique({ where: { parentId_companionId: { parentId: b.parentId, companionId } } });
   if (blocked?.preference === "DO_NOT_MATCH") throw new HttpError(400, `This family has asked for someone other than ${c.user.name}.`);
   const clash = await findClash(tx, companionId, b, { bookingId: b.id });
-  if (clash) throw new HttpError(409, `${c.user.name} has a ${clash.what} at ${fmtDateTime(clash.scheduledAt)}. We keep ${TRAVEL_BUFFER_MIN} minutes for travel on each side.`);
+  if (clash) throw new HttpError(409, `${c.user.name} has a ${clash.what} at ${fmtDateTime(clash.scheduledAt)}. We keep ${(await readRules(tx)).gapMin} minutes for travel between visits.`);
   const helperNote = await whyNotUsual(tx, b, c);
-  const done = await tx.booking.updateMany({ where: { id: b.id, status: { in: from } }, data: { companionId, status: "ASSIGNED", assignedAt: new Date(), arrivedAt: null, etaAt: null, helperNote } });
+  const pay = agreed ?? (await offerPay(c, b.serviceType, tx));
+  const done = await tx.booking.updateMany({ where: { id: b.id, status: { in: from } }, data: { companionId, ...pay, status: "ASSIGNED", assignedAt: new Date(), arrivedAt: null, etaAt: null, helperNote } });
   if (!done.count) throw new HttpError(409, "This visit just changed. Please refresh.");
   await tx.jobOffer.updateMany({ where: { bookingId: b.id, status: "OPEN" }, data: { status: "WITHDRAWN", answeredAt: new Date() } });
-  return { ...c, helperNote };
+  return { ...c, helperNote, earns: pay.payInr + pay.travelInr };
 }
 
 /** Tells the family who is coming, and the companion where to go. */
-export async function announce(b: Booking & { parent: ParentProfile }, c: CompanionProfile & { user: User; helperNote: string | null }) {
+export async function announce(b: Booking & { parent: ParentProfile }, c: CompanionProfile & { user: User; helperNote: string | null; earns: number }) {
   await notifyFamily(b.parent, `${c.user.name} (${c.qualification}) will be with ${firstName(b.parent.fullName)} on ${fmtDateTime(b.scheduledAt)}. ID and police checks are done.${c.helperNote ? ` ${c.helperNote}` : ""}`, b.id);
-  await notifyOther(contactOf(c.user), `New visit: ${b.parent.fullName}, ${fmtDateTime(b.scheduledAt)}, ${b.hospitalOrLocation}.`, { bookingId: b.id });
+  await notifyOther(contactOf(c.user), `New visit: ${b.parent.fullName}, ${fmtDateTime(b.scheduledAt)}, ${b.hospitalOrLocation}. You earn ${money(c.earns, "INR")}.`, { bookingId: b.id });
 }
 
 export async function assignCompanion(bookingId: string, companionId: string) {
@@ -77,8 +80,8 @@ export async function dispatchBackup(bookingId: string) {
     db.companionPreference.findMany({ where: { parentId: b.parentId } }),
     visitsWith(b.parentId),
   ]);
-  for (const { c } of await rankForVisit(b, all, prefs, seen)) {
-    if (failed.includes(c.id) || !worksAt(c, c.leave, b)) continue;
+  for (const { c, full } of await rankForVisit(b, all, prefs, seen)) {
+    if (full || failed.includes(c.id) || !worksAt(c, c.leave, b)) continue;
     try {
       await assignCompanion(b.id, c.id);
       await db.bookingEvent.create({ data: { bookingId: b.id, companionId: c.id, kind: "BACKUP", byName: BRAND, note: `${c.user.name} takes over this visit.` } });
@@ -111,7 +114,7 @@ export async function rescheduleBooking(user: User, bookingId: string, when: Dat
     }
     const done = await tx.booking.updateMany({
       where: { id: b.id, status: b.status, companionId: b.companionId, rescheduledCount: b.rescheduledCount },
-      data: { slotKey: null, scheduledAt: when, rescheduledCount: { increment: user.role === "ADMIN" ? 0 : 1 }, ...(b.companionId && !keep && { companionId: null, status: "PENDING", assignedAt: null }) },
+      data: { slotKey: null, scheduledAt: when, rescheduledCount: { increment: user.role === "ADMIN" ? 0 : 1 }, ...(b.companionId && !keep && { companionId: null, payInr: null, travelInr: null, payLevel: null, status: "PENDING", assignedAt: null }) },
     });
     if (!done.count) throw new HttpError(409, "This visit just changed. Please refresh.");
     await tx.jobOffer.updateMany({ where: { bookingId: b.id, status: "OPEN" }, data: { status: "WITHDRAWN", answeredAt: new Date() } });

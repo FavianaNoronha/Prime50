@@ -22,12 +22,14 @@ As of 27 December 2026, commit `44a63f1`. Prime50 is a working web app with inve
 ## For helpers
 
 - Apply on a phone with a photo, ID, police certificate and training certificate, and take five short lessons.
-- Set hours, leave and bank details. Accept or decline jobs. See what is earned and paid.
+- Choose slots or full days, leave and bank details. Accept or decline jobs, with the pay shown first.
+- See each month's visits and pay, the level reached and what is left to the next. Ask for an advance.
 - Nobody gets a job before the desk approves them.
 
 ## For the desk
 
 - Check applications, answer SOS alerts, handle complaints, find replacements and prepare payouts.
+- See every helper's month, and change every rate and level.
 - Three access areas: customers, helpers, and money and business. Admins sign in with a second code.
 - Pages for hospital discharges and employers.
 

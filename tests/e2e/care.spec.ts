@@ -13,7 +13,7 @@ test("a family saves a doctor, books a visit to them and chooses the ride", asyn
   await box.getByLabel("Doctor’s name").fill("Dr. Sample Rao"); await box.getByLabel("Clinic or hospital").fill("Sample Heart Clinic");
   await box.getByRole("button", { name: "Save doctor" }).click();
   await expect(box.getByRole("listitem")).toContainText("Sample Heart Clinic");
-  await box.getByLabel("TPA, if there is one").fill("Sample TPA"); await box.getByRole("button", { name: "Save these" }).click();
+  await box.getByLabel("TPA, if there is one").fill("Sample TPA"); await Promise.all([page.waitForResponse((r) => r.request().method() === "PATCH" || r.request().method() === "PUT"), box.getByRole("button", { name: "Save these" }).click()]);
   await page.reload(); await expect(box.getByLabel("TPA, if there is one")).toHaveValue("Sample TPA"); await fits(page); await shot(page, "doctors-375");
 
   await page.goto("/dashboard/book"); await page.getByRole("button", { name: "Continue" }).click();

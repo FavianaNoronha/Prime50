@@ -1,0 +1,2 @@
+import Link from "next/link";
+export const PayoutNav = ({ at }: { at: "send" | "months" | "rules" }) => <nav aria-label="Helper pay" className="mb-6 flex flex-wrap gap-2">{([["send", "/admin/payouts", "Send money"], ["months", "/admin/payouts/months", "Month by month"], ["rules", "/admin/payouts/rules", "Rates and levels"]] as const).map(([k, href, t]) => <Link key={k} href={href} aria-current={k === at ? "page" : undefined} className={`btn ${k === at ? "btn-primary" : "btn-quiet"}`}>{t}</Link>)}</nav>;

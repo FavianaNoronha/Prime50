@@ -7,6 +7,7 @@ import { announce, findClash, place } from "./dispatch-engine";
 import { fmtDateTime, fmtDay, fmtTime, money } from "./format";
 import { comingLeave, worksAt } from "./helper";
 import { rankForVisit } from "./nearby";
+import { offerPay } from "./pay";
 import { visitsWith } from "./usual";
 import { notifyOps, notifyOther } from "./notifications";
 import { answerBy } from "./offer-rules";
@@ -24,18 +25,18 @@ export async function offerNext(bookingId: string, now = new Date()) {
     db.companionPreference.findMany({ where: { parentId: b.parentId } }),
     visitsWith(b.parentId),
   ]);
-  for (const { c } of await rankForVisit(b, all, prefs, seen, now)) {
-    if (asked.has(c.id) || !worksAt(c, c.leave, b) || (await findClash(db, c.id, b))) continue;
-    const expiresAt = answerBy(now, b.scheduledAt), s = service(b.serviceType);
+  for (const { c, full } of await rankForVisit(b, all, prefs, seen, now)) {
+    if (full || asked.has(c.id) || !worksAt(c, c.leave, b) || (await findClash(db, c.id, b))) continue;
+    const expiresAt = answerBy(now, b.scheduledAt), s = service(b.serviceType), pay = await offerPay(c, b.serviceType);
     const offer = await db.$transaction(async (tx) => {
       // Touching the visit first makes two timers wait for each other, so only one request goes out.
       const still = await tx.booking.updateMany({ where: { id: b.id, status: "PENDING", scheduledAt: b.scheduledAt }, data: { status: "PENDING" } });
       if (!still.count || (await tx.jobOffer.count({ where: { bookingId: b.id, status: "OPEN" } }))) return null;
-      return tx.jobOffer.create({ data: { bookingId: b.id, companionId: c.id, forTime: b.scheduledAt, expiresAt, createdAt: now } });
+      return tx.jobOffer.create({ data: { bookingId: b.id, companionId: c.id, forTime: b.scheduledAt, expiresAt, ...pay, createdAt: now } });
     });
     if (!offer) return null;
     // Nothing about the member goes out before the companion accepts.
-    await notifyOther(contactOf(c.user), `New job request: ${s.name}, ${fmtDateTime(b.scheduledAt)}, ${CITIES[b.parent.city].label}. You earn ${money(s.payoutInr, "INR")}. Please answer by ${fmtDay(expiresAt)}, ${fmtTime(expiresAt)}, in ${BRAND}.`, { bookingId: b.id });
+    await notifyOther(contactOf(c.user), `New job request: ${s.name}, ${fmtDateTime(b.scheduledAt)}, ${CITIES[b.parent.city].label}. You earn ${money(pay.payInr + pay.travelInr, "INR")}. Please answer by ${fmtDay(expiresAt)}, ${fmtTime(expiresAt)}, in ${BRAND}.`, { bookingId: b.id });
     return offer;
   }
   // Ops hears once for each visit time. The visit stays open, so someone who switches on later is still asked.
@@ -69,7 +70,7 @@ export async function acceptOffer(user: User, id: string) {
     const won = await tx.jobOffer.updateMany({ where: { id, status: "OPEN", expiresAt: { gt: new Date() } }, data: { status: "ACCEPTED", answeredAt: new Date() } });
     const b = won.count ? await tx.booking.findFirst({ where: { id: o.bookingId, status: "PENDING", scheduledAt: o.forTime }, include: { parent: true } }) : null;
     if (!b) throw new HttpError(409, "Sorry, this job is no longer open. We will send you the next one.");
-    return { b, c: await place(tx, b, o.companionId, ["PENDING"]) };
+    return { b, c: await place(tx, b, o.companionId, ["PENDING"], o.payInr !== null ? { payInr: o.payInr, travelInr: o.travelInr ?? 0, payLevel: o.payLevel ?? "STANDARD" } : undefined) };
   });
   await announce(b, c);
   return { bookingId: b.id };
@@ -95,7 +96,7 @@ export async function openOffers(companionId: string) {
   const rows = await db.jobOffer.findMany({ where: { companionId, status: "OPEN", expiresAt: { gt: new Date() }, booking: { status: "PENDING" } }, include: { booking: { include: { parent: { select: { city: true, languages: true } } } } }, orderBy: { expiresAt: "asc" } });
   return rows.map((o) => {
     const s = service(o.booking.serviceType);
-    return { id: o.id, expiresAt: o.expiresAt.toISOString(), service: s.name, at: o.forTime.toISOString(), minutes: o.booking.durationMin, area: CITIES[o.booking.parent.city].label, languages: o.booking.parent.languages, payInr: s.payoutInr };
+    return { id: o.id, expiresAt: o.expiresAt.toISOString(), service: s.name, at: o.forTime.toISOString(), minutes: o.booking.durationMin, area: CITIES[o.booking.parent.city].label, languages: o.booking.parent.languages, payInr: (o.payInr ?? s.payoutInr) + (o.travelInr ?? 0), travelInr: o.travelInr ?? 0 };
   });
 }
 export type OfferView = Awaited<ReturnType<typeof openOffers>>[number];

@@ -44,12 +44,12 @@ export function AskOvertime({ id, state }: { id: string; state: string | null })
   const router = useRouter();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  if (state === "REQUESTED") return <p className="flex gap-2 rounded-lg bg-clay-soft p-3"><Clock3 size={20} className="shrink-0 text-clay" aria-hidden /> We have asked the family about one more hour. Please wait for their answer.</p>;
+  if (state === "REQUESTED") return <p className="flex gap-2 rounded-lg bg-clay-soft p-3"><Clock3 size={20} className="shrink-0 text-clay" aria-hidden /> We have asked the family about another half hour. Please wait for their answer.</p>;
   return (
     <div>
-      <button type="button" className="btn btn-quiet w-full" disabled={busy} onClick={async () => { setBusy(true); setError(""); try { await call(`/api/bookings/${id}/extend`, "POST", {}); router.refresh(); } catch (e) { setError((e as Error).message); } setBusy(false); }}><Clock3 size={20} aria-hidden /> Running late: ask for 1 more hour</button>
-      {state === "APPROVED" && <p className="mt-1 text-sm font-semibold text-teal">The last extra hour was approved.</p>}
-      {state === "DECLINED" && <p className="mt-1 text-sm font-semibold text-clay-deep">The family said no to the extra hour. Please bring them home, or call our ops desk.</p>}
+      <button type="button" className="btn btn-quiet w-full" disabled={busy} onClick={async () => { setBusy(true); setError(""); try { await call(`/api/bookings/${id}/extend`, "POST", {}); router.refresh(); } catch (e) { setError((e as Error).message); } setBusy(false); }}><Clock3 size={20} aria-hidden /> Running late: ask for half an hour more</button>
+      {state === "APPROVED" && <p className="mt-1 text-sm font-semibold text-teal">The extra time was approved.</p>}
+      {state === "DECLINED" && <p className="mt-1 text-sm font-semibold text-clay-deep">The family said no to the extra time. Please bring them home, or call our ops desk.</p>}
       <ErrorNote>{error}</ErrorNote>
     </div>
   );

@@ -49,7 +49,9 @@ The later [launch pricing blueprint](7-launch-pricing.md) makes this analysis ex
 
 ### A margin check on the plans in the app
 
-The app assumes a helper earns ₹600 for a doctor visit and ₹300 to ₹420 for most others. Hospital emergencies pay ₹1,500. If every visit in a plan is a doctor visit:
+> Helper pay changed on 31 December 2026. See [Helper pay](9-helper-pay.md). The table below uses the earlier amounts.
+
+The app assumed a helper earns ₹600 for a doctor visit and ₹300 to ₹420 for most others. Hospital emergencies pay ₹1,500. If every visit in a plan is a doctor visit:
 
 | Plan | Price | Helper pay | Left before all other costs |
 | --- | --- | --- | --- |

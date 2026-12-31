@@ -19,16 +19,16 @@ test("the family follows a visit on the map, and extra time shows up", async ({ 
   await page.getByRole("link", { name: /Maria/ }).first().click();
   await expect(page.locator(".leaflet-container")).toBeVisible();
   await expect(page.getByRole("link", { name: "Open in Google Maps" })).toHaveAttribute("href", /15\.28/);
-  // Clara is on Complete, so the extra hour is added at once.
+  // Clara is on Complete, so the extra time is added at once.
   const phone = await browser.newContext({ geolocation: { latitude: 15.2901, longitude: 73.991 }, permissions: ["geolocation"], viewport: { width: 375, height: 800 } }), savio = await phone.newPage();
   await as(savio, "savio", "/companion");
   await savio.getByRole("link", { name: /Maria/ }).first().click();
   await savio.getByRole("switch", { name: /Share my location/ }).check();
   await expect(savio.getByText("The family can see you on the map.")).toBeVisible();
-  await savio.getByRole("button", { name: /ask for 1 more hour/ }).click();
-  await expect(savio.getByText("The last extra hour was approved.")).toBeVisible();
+  await savio.getByRole("button", { name: /ask for half an hour more/ }).click();
+  await expect(savio.getByText("The extra time was approved.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Open in Google Maps" })).toHaveAttribute("href", /15\.2901/, { timeout: 20_000 });
-  await expect(page.getByText("1 hr, included")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("30 min, included")).toBeVisible({ timeout: 15_000 });
   await phone.close();
 });
 

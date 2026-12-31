@@ -107,7 +107,7 @@ export const PLANS: PlanDef[] = [
   {
     id: "ESSENTIAL", name: "Essential 50+ Concierge", inr: 3499, usd: 45, period: "a month", credits: 3,
     points: ["3 visits or errands each month", "Medicine tracker with refill alerts", "Scam Shield with human call-back", "Emergency support included"],
-    extra: ["Visits after the first 3 are charged one by one", "An extra hour on a visit", "Home nursing, physiotherapy and attendants", "Medicines, hospital bills and tests"],
+    extra: ["Visits after the first 3 are charged one by one", "Extra time on a visit", "Home nursing, physiotherapy and attendants", "Medicines, hospital bills and tests"],
   },
   {
     id: "COMPLETE", name: "Peace of Mind Complete", inr: 6999, usd: 89, period: "a month", credits: 8, popular: true,
@@ -117,7 +117,7 @@ export const PLANS: PlanDef[] = [
   {
     id: "RECOVERY_30", name: "30-day Recovery Pack", inr: 18999, usd: 229, period: "for 30 days", credits: 12,
     points: ["12 visits over 30 days", "Follow-up escorts after discharge", "Physio and nursing arranged", "Daily check-in message"],
-    extra: ["Visits after the first 12 are charged one by one", "An extra hour on a visit", "The nurse's and physiotherapist's own fees", "Medicines, hospital bills and tests"],
+    extra: ["Visits after the first 12 are charged one by one", "Extra time on a visit", "The nurse's and physiotherapist's own fees", "Medicines, hospital bills and tests"],
   },
 ];
 /** A plan never lists something that is switched off. */

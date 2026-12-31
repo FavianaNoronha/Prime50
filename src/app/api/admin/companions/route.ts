@@ -6,6 +6,8 @@ import { TIER_KEYS } from "@/lib/dispatch-rules";
 import { db } from "@/lib/db";
 import { hashPassword } from "@/lib/password";
 import { requireStaff } from "@/lib/staff";
+import { payRules } from "@/lib/pay";
+import { startHours } from "@/lib/pay-rules";
 
 const schema = z.object({
   name: z.string().trim().min(2).max(80), email: z.email(), phone: z.string().trim().min(6).max(20),
@@ -23,6 +25,6 @@ export const POST = route(async (req) => {
   const email = raw.toLowerCase();
   if (await db.user.findUnique({ where: { email } })) throw new HttpError(409, "Someone already uses that email.");
   const password = randomBytes(6).toString("base64url");
-  await db.user.create({ data: { name, email, phone, role: "COMPANION", passwordHash: hashPassword(password), companion: { create: profile } } });
+  await db.user.create({ data: { name, email, phone, role: "COMPANION", passwordHash: hashPassword(password), companion: { create: { ...profile, ...startHours(await payRules()) } } } });
   return { message: `Added. First password for ${email}: ${password}` };
 });

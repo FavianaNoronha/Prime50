@@ -132,13 +132,13 @@ describe("20. dispatch, extra time and clubs", () => {
     const b = await visit(mum, { status: "PENDING", scheduledAt: inHours(24 * 90) }), n = await visit(mum, { status: "PENDING", serviceType: "HOME_NURSING_PHYSIO", scheduledAt: inHours(24 * 91) });
     for (const [id, who] of [[b.id, "preethi"], [n.id, "sharmila"]]) expect((await admin(`/api/bookings/${id}/status`, "PATCH", { status: "ASSIGNED", companionId: (await companion(who)).id })).status, who).toBe(400);
   });
-  it("adds an hour after one tap from the family", async () => {
+  it("adds half an hour after one tap from the family", async () => {
     const b = await visit(mum, { companionId: (await companion("sharmila")).id, status: "IN_PROGRESS", scheduledAt: inHours(-2), durationMin: 180 });
     expect((await rohan(`/api/bookings/${b.id}/extend`, "POST", { approve: true })).status, "nobody asked yet").toBe(400);
     expect(await sharmila.ok(`/api/bookings/${b.id}/extend`, "POST", {})).toMatchObject({ status: "REQUESTED", price: 250 });
-    expect(await rohan.ok(`/dashboard/visits/${b.id}`)).toMatch(/Yes, stay another hour/);
+    expect(await rohan.ok(`/dashboard/visits/${b.id}`)).toMatch(/Yes, stay half an hour more/);
     expect(await rohan.ok(`/api/bookings/${b.id}/extend`, "POST", { approve: true })).toMatchObject({ status: "APPROVED" });
-    expect(await get(b.id)).toMatchObject({ durationMin: 240, overtimeHours: 1, addOnAmount: 250, status: "IN_PROGRESS" });
+    expect(await get(b.id)).toMatchObject({ durationMin: 210, overtimeMin: 30, addOnAmount: 250, status: "IN_PROGRESS" });
     expect((await rohan(`/api/bookings/${b.id}/extend`, "POST", { approve: true })).status, "a second tap must not add another").toBe(400);
     const c = await rohan.ok("/api/payments/checkout", "POST", { kind: "booking", bookingId: b.id, method: "UPI" });
     expect(c.amount).toBe(250);
@@ -146,10 +146,10 @@ describe("20. dispatch, extra time and clubs", () => {
     expect(await get(b.id)).toMatchObject({ addOnPaid: 250 });
     await db.booking.update({ where: { id: b.id }, data: { status: "COMPLETED" } });
   });
-  it("includes the hour on Peace of Mind Complete", async () => {
+  it("includes extra time on Peace of Mind Complete", async () => {
     const savio = await as("savio"), b = await visit(maria, { companionId: (await companion("savio")).id, status: "IN_PROGRESS", scheduledAt: inHours(-2), durationMin: 180, currency: "USD" });
     expect(await savio.ok(`/api/bookings/${b.id}/extend`, "POST", {})).toMatchObject({ status: "APPROVED", price: 0 });
-    expect(await get(b.id)).toMatchObject({ durationMin: 240, addOnAmount: 0 });
+    expect(await get(b.id)).toMatchObject({ durationMin: 210, addOnAmount: 0 });
     await db.booking.update({ where: { id: b.id }, data: { status: "COMPLETED" } });
   });
   it("moves a visit once for free", async () => {

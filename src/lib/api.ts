@@ -1,3 +1,4 @@
+import { tellFault } from "./faults";
 import "server-only";
 import { NextResponse } from "next/server";
 import { ZodError, type ZodType } from "zod";
@@ -26,6 +27,7 @@ export function route(fn: (req: Request, params: Record<string, string>) => Prom
         return NextResponse.json({ error: i ? `${i.path.join(".") || "Request"}: ${i.message}` : "Invalid request" }, { status: 400 });
       }
       console.error(e);
+      await tellFault(req.method, new URL(req.url).pathname);
       return NextResponse.json({ error: "Something went wrong on our side. Please try again." }, { status: 500 });
     }
   };
