@@ -1,9 +1,9 @@
-// The app as a pilot starts it: every extra part switched off. scripts/e2e.mjs runs this file with FEATURES_DEFAULT=off.
+// The app as a pilot starts it: every extra part switched off. scripts/e2e.mjs runs this file with TEST_FEATURES=off.
 import path from "node:path";
 import { expect, type Page } from "@playwright/test";
 import { as, contrast, mode, noTiles, test } from "./helpers";
 
-test.skip(process.env.FEATURES_DEFAULT !== "off", "needs FEATURES_DEFAULT=off");
+test.skip(process.env.TEST_FEATURES !== "off", "needs TEST_FEATURES=off");
 const shot = async (page: Page, name: string) => { if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `pilot-${name}.png`) }); };
 const sos = (page: Page) => page.getByRole("button", { name: "Emergency SOS" });
 
